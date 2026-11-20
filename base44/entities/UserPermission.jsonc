@@ -60,6 +60,11 @@
       "type": "string",
       "format": "date-time",
       "title": "Last Seen"
+    },
+    "campaign_reviewer": {
+      "type": "boolean",
+      "title": "Campaign Reviewer",
+      "default": false
     }
   },
   "required": [

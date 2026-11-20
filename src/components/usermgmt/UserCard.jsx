@@ -159,6 +159,19 @@ export default function UserCard({ user, permission, onRefresh, currentUserEmail
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
+          <label
+            className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg border ${user.role === "admin" || permission?.campaign_reviewer ? "bg-primary/10 border-primary/30 text-primary" : "border-border text-muted-foreground"} ${user.role === "admin" ? "cursor-default" : "cursor-pointer"}`}
+            title={user.role === "admin" ? "Admins always review campaign posts" : "Can approve campaign posts and is notified when one is sent for review"}
+          >
+            <input
+              type="checkbox"
+              className="h-3.5 w-3.5 accent-current"
+              checked={user.role === "admin" || !!permission?.campaign_reviewer}
+              disabled={user.role === "admin"}
+              onChange={e => updatePermission({ campaign_reviewer: e.target.checked })}
+            />
+            Campaign reviewer
+          </label>
           <span className="text-xs text-muted-foreground hidden sm:block">{allowedCount}/{MODULES.length} modules</span>
           <select
             value={role}

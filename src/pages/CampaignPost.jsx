@@ -52,7 +52,8 @@ export default function CampaignPost() {
     base44.entities.Audience.list("name").then(setAudiences).catch(() => {});
   }, [id]);
 
-  const isApprover = ["admin", "manager"].includes(user?.role);
+  const [isApprover, setIsApprover] = useState(user?.role === "admin");
+  useEffect(() => { base44.functions.invoke("campaignPost", { action: "am_reviewer" }).then(r => setIsApprover(!!r.data?.reviewer)).catch(() => {}); }, [user?.email]);
   const dirty = useMemo(() => post && draft && JSON.stringify(post) !== JSON.stringify(draft), [post, draft]);
   const set = (k, v) => setDraft(d => ({ ...d, [k]: v }));
   const setIn = (k, f, v) => setDraft(d => ({ ...d, [k]: { ...(d[k] || {}), [f]: v } }));
@@ -197,6 +198,14 @@ export default function CampaignPost() {
               onImagesSaved={async (imgs) => { setDraft(d => ({ ...d, images: imgs })); await save({ images: imgs, image: draft.image }); }} />
           )}
 
+          {/* New post without saved images: draw and save them in the background so the email has its header. */}
+          {tab !== "image" && post.status === "draft" && !draft.images?.email_url && (
+            <div className="hidden" aria-hidden="true">
+              <ImageMaker image={draft.image || {}} images={draft.images || {}} autoSave onChange={() => {}}
+                onImagesSaved={async (imgs) => { setDraft(d => ({ ...d, images: imgs })); await save({ images: imgs, image: draft.image }); }} />
+            </div>
+          )}
+
           {(tab === "linkedin_text" || tab === "facebook_text") && (() => {
             const li = tab === "linkedin_text";
             const text = draft[tab] || "";
@@ -289,7 +298,7 @@ export default function CampaignPost() {
                   <Button size="sm" variant="outline" disabled={!comment.trim() || !!busy} onClick={addComment}>Comment</Button>
                   {isApprover && post.status === "in_review" && <Button size="sm" variant="outline" disabled={!!busy} onClick={requestChanges}>Request changes</Button>}
                 </div>
-                {!isApprover && <p className="text-[11px] text-muted-foreground">Admins and managers approve posts.</p>}
+                {!isApprover && <p className="text-[11px] text-muted-foreground">Admins and campaign reviewers (ticked in Users) approve posts.</p>}
               </>
             )}
           </div>

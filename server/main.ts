@@ -192,7 +192,7 @@ async function serveStatic(url: URL): Promise<Response> {
 // data API answer 404 there. Comma-separated, empty = no public host.
 const PUBLIC_HOSTS = new Set((Deno.env.get("PUBLIC_HOSTS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
 const PUBLIC_FUNCTIONS = new Set((Deno.env.get("PUBLIC_FUNCTIONS") ??
-  "clientPortalAuth,getCompanyProfiles,wbrootSecurityReport,approvePublicQuote,getPublicQuote,getTicketStatus,submitHealthCheck,receiveInboundEmail,receiveSMS,incomingCall,outgoingCall,checkPartsApprovalReply,getBookingByRef,getAgentInstaller,campaignTrack,campaignPreferences,resendEvents,getArticle")
+  "clientPortalAuth,getCompanyProfiles,wbrootSecurityReport,approvePublicQuote,getPublicQuote,getTicketStatus,submitHealthCheck,receiveInboundEmail,receiveSMS,incomingCall,outgoingCall,checkPartsApprovalReply,getBookingByRef,getAgentInstaller,campaignTrack,campaignPreferences,resendEvents,getArticle,dailyBriefing")
   .split(",").map((s) => s.trim()).filter(Boolean));
 const PUBLIC_PAGES = /^\/(portal|ticket-status|view-quote|it-health-check)(\/|$)/;
 

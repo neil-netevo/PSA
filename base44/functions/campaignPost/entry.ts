@@ -5,7 +5,8 @@ import { companyFor } from '../../shared/company.ts';
 import { articleUrl, describeRules, slugify } from '../../shared/campaign.ts';
 
 const STAFF = ['admin', 'manager', 'sales'];
-const APPROVERS = ['admin', 'manager'];
+// Reviewers: admins, plus anyone with "Campaign reviewer" ticked in Users.
+const ADMINS = ['admin'];
 const EDITABLE = ['title', 'brief', 'audience_id', 'audience_name', 'email', 'linkedin_text', 'facebook_text', 'image', 'images', 'article', 'sources', 'topics', 'evergreen', 'reuse_gap_months'];
 const CONTENT = ['title', 'email', 'linkedin_text', 'facebook_text', 'image', 'images', 'article'];
 
@@ -44,8 +45,11 @@ const PART_SCHEMAS: Record<string, any> = {
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me().catch(() => null);
-  if (!user || !STAFF.includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
+  if (!user) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const sr = base44.asServiceRole;
+  const reviewerEmails = async () => (await sr.entities.UserPermission.filter({ campaign_reviewer: true }).catch(() => [])).map((x: any) => String(x.user_email || '').toLowerCase());
+  const isReviewer = ADMINS.includes(user.role) || (await reviewerEmails()).includes(String(user.email).toLowerCase());
+  if (!STAFF.includes(user.role) && !isReviewer) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const { action } = body;
   const now = () => new Date().toISOString();
@@ -93,24 +97,87 @@ Check any facts, dates and figures on the web before using them. Write these par
     return t.id;
   };
 
+  // Free stock photos: Pexels when a key is set, otherwise Openverse public-domain (CC0) photos, which need no key or credit.
+  const searchPhotos = async (query: string, count: number, orientation = 'landscape') => {
+    const key = Deno.env.get('PEXELS_API_KEY');
+    const q = encodeURIComponent(String(query || 'computer').slice(0, 80));
+    if (key) {
+      const r = await fetch(`https://api.pexels.com/v1/search?query=${q}&per_page=${count}&orientation=${orientation}`, { headers: { Authorization: key } });
+      if (!r.ok) throw new Error(`Pexels: ${r.status}`);
+      return ((await r.json()).photos || []).map((ph: any) => ({ id: ph.id, thumb: ph.src?.medium, full: ph.src?.large2x || ph.src?.large, photographer: ph.photographer, page: ph.url, alt: ph.alt }));
+    }
+    const aspect = orientation === 'square' ? 'square' : orientation === 'portrait' ? 'tall' : 'wide';
+    const ov = async (extra: string, qq = q) => {
+      const r = await fetch(`https://api.openverse.org/v1/images/?q=${qq}&license=cc0,pdm&aspect_ratio=${aspect}&mature=false&page_size=${count}${extra}`, { headers: { 'user-agent': 'NetevoPSA/1.0' } });
+      if (!r.ok) throw new Error(`Openverse: ${r.status}`);
+      return ((await r.json()).results || []).filter((x: any) => x.url && /^https:/.test(x.url));
+    };
+    // Openverse matches every word, so drop leading words until enough photos come back.
+    const words = String(query || 'computer').trim().split(/\s+/).slice(0, 5);
+    let res: any[] = [];
+    for (let i = 0; i < words.length && res.length < Math.min(count, 4); i++) {
+      const sub = encodeURIComponent(words.slice(i).join(' '));
+      res = [...res, ...(await ov('&source=stocksnap', sub))];
+      if (res.length < Math.min(count, 4)) res = [...res, ...(await ov('&size=large', sub))];
+    }
+    res = res.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, count);
+    return res.map((x: any) => ({ id: x.id, thumb: x.thumbnail || x.url, full: x.url, photographer: x.creator || x.source || '', page: x.foreign_landing_url, alt: x.title }));
+  };
+  const PHOTO_HOSTS = /(^|\.)(pexels\.com|stocksnap\.io|openverse\.org|staticflickr\.com|wikimedia\.org|rawpixel\.com)$/;
+
+  // Pick the first suitable free stock photo for the header graphic, or fall back to plain brand colour.
+  const headerPhoto = async (query?: string) => {
+    if (!query) return { layout: 'plain' };
+    try {
+      const ph = (await searchPhotos(query, 3))[0];
+      const url = ph?.full;
+      if (!url || !PHOTO_HOSTS.test(new URL(url).hostname)) return { layout: 'plain' };
+      const img = await fetch(url);
+      if (!img.ok) return { layout: 'plain' };
+      const type = img.headers.get('content-type') || 'image/jpeg';
+      const file = new File([new Uint8Array(await img.arrayBuffer())], 'photo.jpg', { type });
+      const up: any = await sr.integrations.Core.UploadFile({ file });
+      return { layout: 'photo', photo_url: up.file_url, photo_credit: ph.photographer || '' };
+    } catch { return { layout: 'plain' }; }
+  };
+
   try {
     // ── Build a post from an idea, or from a staff brief ──────────────────
-    if (action === 'build') {
+    if (action === 'build' || action === 'from_briefing') {
       let idea: any = null;
       if (body.idea_id) [idea] = await sr.entities.ContentIdea.filter({ id: body.idea_id });
+      let brief = body.brief || '';
+      // An item from the morning IT briefing: keep it as an idea, then rewrite it for clients.
+      if (action === 'from_briefing') {
+        const [b] = await sr.entities.DailyBriefing.filter({ id: body.briefing_id });
+        const it = b?.sections?.[body.section]?.items?.[body.item];
+        if (!it) return Response.json({ error: 'Briefing item not found' }, { status: 404 });
+        if (it.post_id) return Response.json({ success: true, post_id: it.post_id, existing: true });
+        idea = await sr.entities.ContentIdea.create({
+          headline: it.title, summary: it.summary, why: it.why_it_matters, status: 'accepted', origin: 'staff',
+          sources: (it.sources || []).map((x: any) => ({ title: x.name || x.url, url: x.url })),
+          topics: [b.sections[body.section].key], found_at: now(), created_by_name: user.full_name || user.email,
+        });
+        brief = `${brief ? brief + '\n' : ''}This comes from our internal IT news briefing, written for IT staff. Rewrite it for our clients, who are small business owners and staff, not IT people: explain any jargon in plain words, say what it means for their business, give 2-4 simple things they should do or look out for, and how we can help (e.g. we can check or patch this for them). Do not copy the source articles' wording.${it.compare ? ` How it compares with what's available: ${it.compare}` : ''}`;
+      }
       const audienceId = body.audience_id || idea?.audience_id;
       const [audience] = audienceId ? await sr.entities.Audience.filter({ id: audienceId }) : [null];
-      const ctx = { headline: idea?.headline || body.brief || 'Untitled', summary: idea?.summary, why: idea?.why, sources: idea?.sources, audience, brief: body.brief };
+      const ctx = { headline: idea?.headline || brief || 'Untitled', summary: idea?.summary, why: idea?.why, sources: idea?.sources, audience, brief };
       const g = await generate(ctx, ['email', 'linkedin_text', 'facebook_text', 'image', 'article']);
       const title = g.title || ctx.headline;
       const post = await sr.entities.Post.create({
         title, idea_id: idea?.id || null, audience_id: audience?.id || null, audience_name: audience?.name || null,
-        status: 'draft', brief: body.brief || '', email: g.email || {}, linkedin_text: g.linkedin_text || '', facebook_text: g.facebook_text || '',
-        image: { ...(g.image || {}), color: '#0b63f4', layout: 'photo' }, images: {}, article: g.article || {},
+        status: 'draft', brief, email: g.email || {}, linkedin_text: g.linkedin_text || '', facebook_text: g.facebook_text || '',
+        image: { ...(g.image || {}), color: '#0b63f4', ...(await headerPhoto(g.image?.photo_query)) }, images: {}, article: g.article || {},
         article_slug: `${slugify(g.article?.title || title)}-${Math.random().toString(36).slice(2, 6)}`,
         sources: idea?.sources || [], topics: idea?.topics || [], evergreen: false, reuse_gap_months: 12, comments: [], read_count: 0,
       });
       if (idea) await sr.entities.ContentIdea.update(idea.id, { status: 'used', post_id: post.id });
+      if (action === 'from_briefing') {
+        const [b] = await sr.entities.DailyBriefing.filter({ id: body.briefing_id });
+        const sections = b.sections.map((sec: any, si: number) => si !== body.section ? sec : { ...sec, items: sec.items.map((x: any, ii: number) => ii === body.item ? { ...x, post_id: post.id } : x) });
+        await sr.entities.DailyBriefing.update(b.id, { sections });
+      }
       return Response.json({ success: true, post_id: post.id });
     }
 
@@ -150,12 +217,16 @@ Check any facts, dates and figures on the web before using them. Write these par
       return Response.json({ success: true });
     }
 
+    if (action === 'am_reviewer') return Response.json({ reviewer: isReviewer });
+
     if (action === 'submit') {
       const p = await getPost();
       if (!p.email?.subject || !p.email?.body_html) return Response.json({ error: 'The email needs a subject and body first' }, { status: 400 });
       await syncTemplate(p, false);
       await sr.entities.Post.update(p.id, { status: 'in_review', submitted_by: user.email, submitted_at: now() });
-      const approvers = (await sr.entities.User.list('-created_date', 200).catch(() => [])).filter((u: any) => APPROVERS.includes(u.role) && u.email !== user.email);
+      const ticked = await reviewerEmails();
+      const approvers = (await sr.entities.User.list('-created_date', 200).catch(() => []))
+        .filter((u: any) => !u.disabled && (ADMINS.includes(u.role) || ticked.includes(String(u.email).toLowerCase())) && u.email !== user.email);
       for (const a of approvers) {
         await sr.functions.invoke('createNotification', {
           user_email: a.email, type: 'info', title: 'Campaign post to review',
@@ -166,7 +237,7 @@ Check any facts, dates and figures on the web before using them. Write these par
     }
 
     if (action === 'approve') {
-      if (!APPROVERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can approve posts' }, { status: 403 });
+      if (!isReviewer) return Response.json({ error: 'Only admins and campaign reviewers can approve posts' }, { status: 403 });
       const p = await getPost();
       if (!['in_review', 'draft'].includes(p.status)) return Response.json({ error: `Can't approve a post that is ${p.status}` }, { status: 400 });
       await syncTemplate({ ...p }, true);
@@ -178,7 +249,7 @@ Check any facts, dates and figures on the web before using them. Write these par
     }
 
     if (action === 'request_changes') {
-      if (!APPROVERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can review posts' }, { status: 403 });
+      if (!isReviewer) return Response.json({ error: 'Only admins and campaign reviewers can review posts' }, { status: 403 });
       const p = await getPost();
       if (p.template_id) await sr.entities.CampaignTemplate.update(p.template_id, { is_active: false }).catch(() => {});
       await sr.entities.Post.update(p.id, {
@@ -205,19 +276,15 @@ Check any facts, dates and figures on the web before using them. Write these par
 
     // ── Stock photos (Pexels, free) ───────────────────────────────────────
     if (action === 'photos') {
-      const key = Deno.env.get('PEXELS_API_KEY');
-      if (!key) return Response.json({ configured: false, photos: [] });
-      const q = encodeURIComponent(String(body.query || 'computer').slice(0, 80));
-      const r = await fetch(`https://api.pexels.com/v1/search?query=${q}&per_page=15&orientation=${body.orientation || 'landscape'}`, { headers: { Authorization: key } });
-      if (!r.ok) return Response.json({ configured: true, photos: [], error: `Pexels: ${r.status}` });
-      const j = await r.json();
-      return Response.json({ configured: true, photos: (j.photos || []).map((ph: any) => ({ id: ph.id, thumb: ph.src?.medium, full: ph.src?.large2x || ph.src?.large, photographer: ph.photographer, page: ph.url, alt: ph.alt })) });
+      try {
+        return Response.json({ configured: true, photos: await searchPhotos(body.query, 15, body.orientation || 'landscape') });
+      } catch (e) { return Response.json({ configured: true, photos: [], error: (e as Error).message }); }
     }
 
     // Copy a stock photo into our own files so the browser can draw it on a canvas.
     if (action === 'import_photo') {
       const u = new URL(String(body.url || ''));
-      if (u.protocol !== 'https:' || !/(^|\.)pexels\.com$/.test(u.hostname)) return Response.json({ error: 'Only Pexels photos can be imported' }, { status: 400 });
+      if (u.protocol !== 'https:' || !PHOTO_HOSTS.test(u.hostname)) return Response.json({ error: 'Only stock photos from the photo search can be imported' }, { status: 400 });
       const r = await fetch(u);
       const type = r.headers.get('content-type') || '';
       if (!r.ok || !type.startsWith('image/')) return Response.json({ error: 'Could not download photo' }, { status: 400 });

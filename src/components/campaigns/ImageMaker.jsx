@@ -195,7 +195,8 @@ function Slider({ label, value, min, max, step = 1, onChange, disabled, fmt = v 
   );
 }
 
-export default function ImageMaker({ image = {}, images = {}, onChange, onImagesSaved, disabled }) {
+export default function ImageMaker({ image = {}, images = {}, onChange, onImagesSaved, disabled, autoSave = false }) {
+  const autoSaved = useRef(false);
   const company = useCompany();
   const canvases = useRef({});
   const [photoImg, setPhotoImg] = useState(null);
@@ -216,7 +217,8 @@ export default function ImageMaker({ image = {}, images = {}, onChange, onImages
 
   const set = (k, v) => { onChange({ ...image, [k]: v }); setDirty(true); };
 
-  useEffect(() => { loadImage(company?.company_logo_url).then(setLogoImg); }, [company?.company_logo_url]);
+  const [logoDone, setLogoDone] = useState(false);
+  useEffect(() => { loadImage(company?.company_logo_url).then(i => { setLogoImg(i); setLogoDone(true); }); }, [company?.company_logo_url]);
   useEffect(() => { loadImage(image.photo_url).then(setPhotoImg); }, [image.photo_url]);
 
   useEffect(() => {
@@ -270,6 +272,16 @@ export default function ImageMaker({ image = {}, images = {}, onChange, onImages
     } finally { setBusy(""); }
   };
 
+  // A new post with no saved images: save the first render so the email has its header straight away.
+  useEffect(() => {
+    if (!autoSave || disabled || autoSaved.current || images?.email_url || !company) return;
+    if (image.layout !== "plain" && image.photo_url && !photoImg) return;
+    if (!logoDone) return;
+    autoSaved.current = true;
+    const t = setTimeout(() => { save().catch(() => { autoSaved.current = false; }); }, 800);
+    return () => clearTimeout(t);
+  }, [autoSave, disabled, images?.email_url, company, photoImg, logoDone, image.layout, image.photo_url]);
+
   const savedFor = (k) => images?.[k];
 
   return (
@@ -313,7 +325,7 @@ export default function ImageMaker({ image = {}, images = {}, onChange, onImages
             {photos?.length > 0 && (
               <div className="grid grid-cols-3 gap-1.5 max-h-56 overflow-y-auto">
                 {photos.map(ph => (
-                  <button key={ph.id} onClick={() => pick(ph)} disabled={disabled || !!busy} title={`Photo by ${ph.photographer} on Pexels`} className="aspect-video overflow-hidden rounded hover:ring-2 ring-primary">
+                  <button key={ph.id} onClick={() => pick(ph)} disabled={disabled || !!busy} title={ph.photographer ? `Photo by ${ph.photographer}` : (ph.alt || "")} className="aspect-video overflow-hidden rounded hover:ring-2 ring-primary">
                     <img src={ph.thumb} alt={ph.alt || ""} className="w-full h-full object-cover" />
                   </button>
                 ))}
@@ -323,7 +335,7 @@ export default function ImageMaker({ image = {}, images = {}, onChange, onImages
               <Upload className="h-3.5 w-3.5" /> Upload a photo
               <input type="file" accept="image/*" className="hidden" disabled={disabled} onChange={upload} />
             </label>
-            {image.photo_credit && <p className="text-[11px] text-muted-foreground">Photo: {image.photo_credit} / Pexels</p>}
+            {image.photo_credit && <p className="text-[11px] text-muted-foreground">Photo: {image.photo_credit}</p>}
           </div>
         )}
 

@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, Activity, P
 import { formatDate } from "@/lib/utils";
 import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
 import DailyTaskList from "@/components/dashboard/DailyTaskList";
+import MorningBriefingCard from "@/components/dashboard/MorningBriefingCard";
 import DashboardKpis from "@/components/dashboard/DashboardKpis";
 import AttentionPanel from "@/components/dashboard/AttentionPanel";
 import ActivityComparisonChart from "@/components/dashboard/ActivityComparisonChart";
@@ -305,6 +306,9 @@ export default function Dashboard() {
           {/* formatDate imported for use in overdue invoices */}
         </div>
       </div>
+
+      {/* Overnight IT briefing: read before the day's tasks */}
+      <MorningBriefingCard />
 
       {/* Headline figures */}
       <DashboardKpis kpis={insights?.kpis} />
