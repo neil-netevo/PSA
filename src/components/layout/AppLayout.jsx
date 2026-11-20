@@ -181,10 +181,16 @@ export default function AppLayout() {
       try {
         const parsed = JSON.parse(saved);
         // Restore icon functions from defaultNavItems by matching path
-        return parsed.map(item => {
-          const def = defaultNavItems.find(d => d.path === item.path);
-          return def || item;
-        }).filter(item => defaultNavItems.find(d => d.path === item.path));
+        const ordered = parsed
+          .map(item => defaultNavItems.find(d => d.path === item.path))
+          .filter(Boolean);
+        // Menu items added since the order was saved: put them in their default position.
+        defaultNavItems.forEach((def, i) => {
+          if (ordered.includes(def)) return;
+          const prev = defaultNavItems.slice(0, i).reverse().find(d => ordered.includes(d));
+          ordered.splice(prev ? ordered.indexOf(prev) + 1 : 0, 0, def);
+        });
+        return ordered;
       } catch { return defaultNavItems; }
     }
     return defaultNavItems;
@@ -277,13 +283,25 @@ export default function AppLayout() {
   const searchRef = useRef(null);
 
   const handleDragEnd = (result) => {
-    const { source, destination } = result;
-    if (!destination) return;
-    
+    const { source, destination, draggableId } = result;
+    if (!destination || destination.index === source.index) return;
+
+    // Drag indices refer to the visible list (hidden modules removed), so work out
+    // positions in the full list from the item paths rather than the raw indices.
     const items = Array.from(navItems);
-    const [reordered] = items.splice(source.index, 1);
-    items.splice(destination.index, 0, reordered);
-    
+    const from = items.findIndex(i => i.path === draggableId);
+    if (from < 0) return;
+    const [moved] = items.splice(from, 1);
+    const visibleAfter = visibleNavItems.filter(i => i.path !== draggableId);
+    const target = visibleAfter[destination.index]; // item that should end up just after the moved one
+    let to;
+    if (target) to = items.findIndex(i => i.path === target.path);
+    else {
+      const last = visibleAfter[visibleAfter.length - 1];
+      to = last ? items.findIndex(i => i.path === last.path) + 1 : items.length;
+    }
+    items.splice(to, 0, moved);
+
     setNavItems(items);
     localStorage.setItem("navItemsOrder", JSON.stringify(items.map(i => ({ path: i.path }))));
   };
