@@ -1,0 +1,109 @@
+{
+  "name": "UnifiConnection",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Name"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "mode": {
+      "type": "string",
+      "title": "Connection Type",
+      "enum": [
+        "site_manager",
+        "local"
+      ]
+    },
+    "base_url": {
+      "type": "string",
+      "title": "Console Address"
+    },
+    "encrypted_api_key": {
+      "type": "string",
+      "title": "API Key (encrypted)"
+    },
+    "api_key_hint": {
+      "type": "string",
+      "title": "API Key Ends With"
+    },
+    "console_id": {
+      "type": "string",
+      "title": "Console (Site Manager host id)"
+    },
+    "console_name": {
+      "type": "string",
+      "title": "Console Name"
+    },
+    "site_id": {
+      "type": "string",
+      "title": "Network Site Id"
+    },
+    "site_ref": {
+      "type": "string",
+      "title": "Site Reference"
+    },
+    "site_name": {
+      "type": "string",
+      "title": "Site Name"
+    },
+    "ca_pem": {
+      "type": "string",
+      "title": "Console Certificate (PEM)"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "last_checked_at": {
+      "type": "string",
+      "title": "Last Checked",
+      "format": "date-time"
+    },
+    "last_status": {
+      "type": "string",
+      "title": "Last Status"
+    },
+    "last_error": {
+      "type": "string",
+      "title": "Last Error"
+    },
+    "device_count": {
+      "type": "number",
+      "title": "Devices"
+    },
+    "capabilities": {
+      "type": "object",
+      "title": "Capabilities"
+    }
+  },
+  "required": [
+    "name",
+    "mode"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "name": "NetworkMonitorSample",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "title": "Session"
+    },
+    "at": {
+      "type": "string",
+      "title": "At",
+      "format": "date-time"
+    },
+    "ok": {
+      "type": "boolean",
+      "title": "Check Succeeded"
+    },
+    "error": {
+      "type": "string",
+      "title": "Error"
+    },
+    "devices_total": {
+      "type": "number",
+      "title": "Devices"
+    },
+    "devices_offline": {
+      "type": "number",
+      "title": "Offline"
+    },
+    "clients": {
+      "type": "number",
+      "title": "Clients"
+    },
+    "wan_latency_ms": {
+      "type": "number",
+      "title": "WAN Latency"
+    },
+    "packet_loss_pct": {
+      "type": "number",
+      "title": "Packet Loss"
+    },
+    "open_issues": {
+      "type": "number",
+      "title": "Open Issues"
+    },
+    "new_issues": {
+      "type": "array",
+      "title": "New Issues",
+      "items": {
+        "type": "object"
+      }
+    },
+    "resolved_issues": {
+      "type": "array",
+      "title": "Resolved Issues",
+      "items": {
+        "type": "object"
+      }
+    },
+    "device_metrics": {
+      "type": "array",
+      "title": "Device Metrics",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "session_id",
+    "at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "Network Monitor Poll",
+  "description": "Runs due checks for active Network Tools (UniFi) monitoring sessions and finishes sessions whose time is up. Does nothing when no session is running.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 1,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-11-20T00:00:00",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "network_monitor_poll",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "networkMonitorPoll",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

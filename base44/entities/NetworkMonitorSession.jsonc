@@ -1,0 +1,160 @@
+{
+  "name": "NetworkMonitorSession",
+  "type": "object",
+  "properties": {
+    "connection_id": {
+      "type": "string",
+      "title": "Connection"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "active",
+        "completed",
+        "stopped",
+        "failed"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "title": "Started",
+      "format": "date-time"
+    },
+    "ends_at": {
+      "type": "string",
+      "title": "Ends",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "string",
+      "title": "Ended",
+      "format": "date-time"
+    },
+    "interval_minutes": {
+      "type": "number",
+      "title": "Check Every (minutes)"
+    },
+    "started_by": {
+      "type": "string",
+      "title": "Started By"
+    },
+    "allow_actions": {
+      "type": "boolean",
+      "title": "Allow Fix Actions"
+    },
+    "ai_token_hash": {
+      "type": "string",
+      "title": "AI Token Hash"
+    },
+    "ai_token_hint": {
+      "type": "string",
+      "title": "AI Token Ends With"
+    },
+    "ai_access_until": {
+      "type": "string",
+      "title": "AI Access Until",
+      "format": "date-time"
+    },
+    "last_poll_at": {
+      "type": "string",
+      "title": "Last Check",
+      "format": "date-time"
+    },
+    "poll_count": {
+      "type": "number",
+      "title": "Checks"
+    },
+    "error_count": {
+      "type": "number",
+      "title": "Failed Checks"
+    },
+    "last_error": {
+      "type": "string",
+      "title": "Last Error"
+    },
+    "issues": {
+      "type": "array",
+      "title": "Issues",
+      "items": {
+        "type": "object"
+      }
+    },
+    "open_issue_count": {
+      "type": "number",
+      "title": "Open Issues"
+    },
+    "critical_count": {
+      "type": "number",
+      "title": "Critical"
+    },
+    "baseline": {
+      "type": "object",
+      "title": "First Snapshot"
+    },
+    "latest": {
+      "type": "object",
+      "title": "Latest Snapshot"
+    },
+    "ai_findings": {
+      "type": "array",
+      "title": "AI Findings",
+      "items": {
+        "type": "object"
+      }
+    },
+    "ai_analysis": {
+      "type": "object",
+      "title": "AI Analysis"
+    },
+    "actions_log": {
+      "type": "array",
+      "title": "Actions Taken",
+      "items": {
+        "type": "object"
+      }
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "connection_id",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
