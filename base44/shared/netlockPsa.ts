@@ -265,6 +265,8 @@ export async function ensureTenantForClient(b: Base44, client: any, opts: { name
         name, company: name, description: client?.notes ? String(client.notes).slice(0, 500) : `Client: ${name}`,
         ...(opts.contactPerson ? { contactPersonOne: opts.contactPerson } : {}),
       });
+      // The create answers { id, created }: read the tenant back for its name and guid.
+      tenant = (await get(`/v1/tenants/${tenant.id}`).catch(() => null)) || { ...tenant, name, company: name };
       created = true;
     }
   }
@@ -273,6 +275,7 @@ export async function ensureTenantForClient(b: Base44, client: any, opts: { name
   if (!location) {
     const locName = (client?.location && client.location.trim() && client.location.trim() !== '-') ? client.location.trim() : (client?.company_name ? 'Office' : 'Home');
     location = await post('/v1/locations', undefined, { tenantId: tenant.id, name: locName, description: `Default location for ${name || tenant.name}` });
+    location = (await get(`/v1/locations/${location.id}`).catch(() => null)) || { ...location, name: locName };
     locations = [location];
   }
   if (client?.id && String(client.netlock_tenant_id || '') !== String(tenant.id)) {

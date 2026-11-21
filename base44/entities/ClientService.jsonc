@@ -142,6 +142,10 @@
       "type": "string",
       "format": "date",
       "title": "First recurring invoice"
+    },
+    "monitoring_rule_id": {
+      "type": "string",
+      "title": "NetLock rule that adds the plan's sensors and jobs"
     }
   },
   "required": [

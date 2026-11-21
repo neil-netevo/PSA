@@ -31,7 +31,11 @@ export interface Plan {
   payg_default_mode: 'prepaid' | 'pay_after';
   remove_tools: string[];      // old tools from a previous provider to look for / remove
   remove_mode: 'check' | 'remove';
+  monitoring_sensor_ids: number[]; // NetLock sensors added on top of the policy once the contract is agreed
+  monitoring_job_ids: number[];    // NetLock scheduled jobs (scripts) added the same way
 }
+
+const ids = (v: any): number[] => (Array.isArray(v) ? [...new Set(v.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))] : []) as number[];
 
 /** The product's plan with defaults filled in for its kind. */
 export function planOf(product: any): Plan {
@@ -59,6 +63,8 @@ export function planOf(product: any): Plan {
     payg_default_mode: p.payg_default_mode === 'pay_after' ? 'pay_after' : 'prepaid',
     remove_tools: (Array.isArray(p.remove_tools) ? p.remove_tools : (paid ? DEFAULT_TOOL_IDS : [])).filter((id: string) => LEGACY_TOOLS.some((t) => t.id === id)),
     remove_mode: p.remove_mode === 'remove' ? 'remove' : 'check',
+    monitoring_sensor_ids: ids(p.monitoring_sensor_ids),
+    monitoring_job_ids: ids(p.monitoring_job_ids),
   };
 }
 
@@ -69,6 +75,7 @@ export const STEP_LABEL: Record<string, string> = {
   install: 'Install agents',
   legacy: 'Old tools from previous provider',
   contract: 'Contract',
+  monitoring: 'Monitoring and SLA',
   billing: 'Recurring billing',
   status_email: 'Daily service status email',
   monthly_report: 'Monthly managed report',
@@ -83,11 +90,17 @@ export function stepsFor(plan: Plan, price: number): { key: string; label: strin
   if (plan.netlock || plan.threatdown) keys.push('install');
   if (plan.remove_tools.length && (plan.netlock || plan.threatdown)) keys.push('legacy');
   if (plan.contract_template_id) keys.push('contract');
+  if (hasMonitoring(plan)) keys.push('monitoring');
   if (plan.frequency !== 'None' && price > 0) keys.push('billing');
   if (plan.kind === 'managed' && plan.status_email) keys.push('status_email');
   if (plan.kind === 'managed' && plan.monthly_report) keys.push('monthly_report');
   if (plan.kind === 'payg') keys.push('payg');
   return keys.map((key) => ({ key, label: STEP_LABEL[key], status: 'pending', detail: '' }));
+}
+
+/** Does the plan add anything once the contract is agreed (sensors, jobs, or an SLA that waits for the contract)? */
+export function hasMonitoring(plan: Plan): boolean {
+  return plan.kind === 'managed' && ((plan.netlock && (plan.monitoring_sensor_ids.length > 0 || plan.monitoring_job_ids.length > 0)) || (!!plan.sla_policy_id && !!plan.contract_template_id));
 }
 
 const addMonths = (d: string, m: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };

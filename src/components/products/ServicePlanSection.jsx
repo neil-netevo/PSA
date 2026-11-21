@@ -1,7 +1,111 @@
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import LegacyToolsPicker from "@/components/clients/LegacyToolsPicker";
+import { Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
+
+const errMsg = (e) => e?.response?.data?.error || e?.message || String(e);
+const SEVERITY = ["Low", "Medium", "High", "Critical"];
+
+/** Sensors and scheduled jobs a managed plan adds in NetLock once the contract is agreed. */
+function MonitoringPack({ plan, set }) {
+  const [cat, setCat] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const load = () => base44.functions.invoke("managedServices", { action: "monitoring_catalogue" })
+    .then(r => setCat(r.data || { sensors: [], jobs: [] })).catch(e => { setErr(errMsg(e)); setCat({ sensors: [], jobs: [] }); });
+  useEffect(() => { load(); }, []);
+  const sel = (plan.monitoring_sensor_ids || []).map(Number);
+  const jobs = (plan.monitoring_job_ids || []).map(Number);
+  const toggle = (key, list, id, on) => set({ [key]: on ? [...new Set([...list, id])] : list.filter(x => x !== id) });
+  const label = cat?.starter_label || "Netevo";
+  const starter = (cat?.sensors || []).filter(s => s.label === label);
+  const others = (cat?.sensors || []).filter(s => s.label !== label);
+  const addStarter = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await base44.functions.invoke("managedServices", { action: "starter_sensors" });
+      if (r.data?.error) throw new Error(r.data.error);
+      await load();
+      set({ monitoring_sensor_ids: [...new Set([...sel, ...(r.data.ids || [])])] });
+    } catch (e) { setErr(errMsg(e)); }
+    setBusy(false);
+  };
+  const Row = ({ s, list, k }) => (
+    <label className="flex items-start gap-2 text-sm cursor-pointer">
+      <input type="checkbox" className="mt-0.5 h-4 w-4" checked={list.includes(s.id)} onChange={e => toggle(k, list, s.id, e.target.checked)} />
+      <span>{s.name}
+        <span className="block text-[11px] text-muted-foreground">{[s.description, s.severity != null && SEVERITY[s.severity] ? `${SEVERITY[s.severity]} alert` : "", s.platform].filter(Boolean).join(" · ")}</span>
+      </span>
+    </label>
+  );
+  return (
+    <div className="space-y-2 border-t border-border pt-4">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Monitoring pack</p>
+      <p className="text-[11px] text-muted-foreground">Added to the client's NetLock tenant on top of the policy once the contract is set to Active (straight away if the plan has no contract). Alerts arrive in RMM Alerts. The SLA starts at the same time.</p>
+      {!cat ? <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading NetLock sensors…</p> : (
+        <div className="grid md:grid-cols-2 gap-x-5 gap-y-2">
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-foreground">{label} starter sensors</p>
+            {starter.length ? starter.map(s => <Row key={s.id} s={s} list={sel} k="monitoring_sensor_ids" />) : (
+              <div className="text-xs text-muted-foreground space-y-1.5">
+                <p>Seven Windows checks: drive space, memory, processor, ThreatDown stopped, unexpected shutdowns, blue screens and disk errors.</p>
+                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={addStarter}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Add them to NetLock"}</Button>
+              </div>
+            )}
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-foreground">Other sensors in NetLock</p>
+            {others.length ? others.map(s => <Row key={s.id} s={s} list={sel} k="monitoring_sensor_ids" />) : <p className="text-xs text-muted-foreground">None.</p>}
+            <p className="text-xs font-medium text-foreground pt-1">Scheduled scripts (NetLock jobs)</p>
+            {cat.jobs.length ? cat.jobs.map(j => <Row key={j.id} s={j} list={jobs} k="monitoring_job_ids" />) : <p className="text-xs text-muted-foreground">No jobs in NetLock yet. Make a script and a job in NetLock and it appears here.</p>}
+          </div>
+        </div>
+      )}
+      {err && <p className="text-xs text-red-600">{err}</p>}
+    </div>
+  );
+}
+
+/** The Netevo Essentials NetLock policy: branded tray icon and consent-only remote control. */
+function EssentialsPolicyPanel({ onMade }) {
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const call = async (apply) => {
+    if (apply) setBusy(true);
+    setErr("");
+    try {
+      const r = await base44.functions.invoke("managedServices", { action: "essentials_policy", apply });
+      if (r.data?.error) throw new Error(r.data.error);
+      setSt(r.data);
+      if (apply) onMade?.(r.data);
+    } catch (e) { setErr(errMsg(e)); if (!st) setSt({ exists: false }); }
+    setBusy(false);
+  };
+  useEffect(() => { call(false); }, []);
+  const Tick = ({ ok, children }) => <p className="flex items-center gap-1.5 text-xs">{ok ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />}{children}</p>;
+  return (
+    <div className="space-y-2 border-t border-border pt-4">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Netevo Essentials NetLock policy</p>
+      {!st ? <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking NetLock…</p> : !st.exists ? (
+        <p className="text-xs text-muted-foreground">Not in NetLock yet.</p>
+      ) : (
+        <div className="space-y-1">
+          <Tick ok={st.branded && st.icon}>Netevo tray icon{st.branded ? "" : " (still NetLock's wording)"}{st.icon ? "" : ", no logo"}</Tick>
+          <Tick ok={st.consent}>Remote control only after the user clicks Accept; no silent remote shell, files or registry</Tick>
+          <Tick ok={(st.buttons || []).length > 0}>Tray buttons: {(st.buttons || []).join(", ") || "none"}</Tick>
+          <p className="text-[11px] text-muted-foreground">Used by {st.tenants} client tenant{st.tenants !== 1 ? "s" : ""}. Clients moving to a paid plan switch policy automatically, with no reinstall.</p>
+        </div>
+      )}
+      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy || !st} onClick={() => call(true)}>
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : st?.exists ? "Update branding from Settings → Company" : "Create the policy in NetLock"}
+      </Button>
+      {err && <p className="text-xs text-red-600">{err}</p>}
+    </div>
+  );
+}
 
 const KINDS = [
   ["managed", "Managed service", "Paid plan: agents, monitoring, SLA, contract and recurring billing."],
@@ -150,6 +254,9 @@ export default function ServicePlanSection({ product, setProduct }) {
             />
           )}
           {(v("netlock", true) || v("threatdown", paid)) && <p className="text-[11px] text-muted-foreground -mt-2">This is the default for new installs on this plan. You confirm the client's authorisation each time before anything is removed.</p>}
+          {paid && v("netlock", true) && <MonitoringPack plan={plan} set={set} />}
+          {paid && !v("netlock", true) && <p className="text-[11px] text-muted-foreground">Tick NetLock to add a monitoring pack.</p>}
+          {kind === "essentials" && <EssentialsPolicyPanel onMade={() => setOpts(o => o && ({ ...o, netlock_policies: [...new Set([...(o.netlock_policies || []), "Netevo Essentials"])] }))} />}
           <p className="text-[11px] text-muted-foreground">Save the product to keep these settings.</p>
         </>
       )}

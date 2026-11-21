@@ -5,14 +5,21 @@
 // actions: options | plans | list | add | run_step | refresh | activate_billing | attach_deployment
 //          | set_payg_mode | end | remove_preview | remove | delete | unplanned | link_existing
 //          | legacy_netlock | legacy_netlock_results | legacy_tools | essentials_for_ticket
+//          | essentials_policy | monitoring_catalogue | starter_sensors | set_policy
 // Entity triggers: Invoice / Sale saved as Paid with a plan product on it → the plan is set up for the client.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGetAll, apiPost } from '../../shared/netlockApi.ts';
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
 import { isConfigured as tdConfigured, listSites } from '../../shared/threatdownApi.ts';
-import { KIND_LABEL, overallStatus, planOf, renewalDate, STEP_LABEL, stepsFor } from '../../shared/servicePlans.ts';
+import { hasMonitoring, KIND_LABEL, overallStatus, planOf, renewalDate, STEP_LABEL, stepsFor } from '../../shared/servicePlans.ts';
 import { LEGACY_TOOLS, legacyStandaloneScript } from '../../shared/legacyTools.ts';
 import { apiGet } from '../../shared/netlockApi.ts';
+import {
+  applyEssentialsPolicy, ensureStarterSensors, ESSENTIALS_POLICY, essentialsStatus, monitoringCatalogue,
+  removeMonitoringRule, setMonitoringRule, setTenantPolicy, STARTER_LABEL, tenantPolicyRule,
+} from '../../shared/netlockPolicies.ts';
+import { companyFor } from '../../shared/company.ts';
+import { publicBase } from '../../shared/campaign.ts';
 
 const STAFF = ['admin', 'manager', 'technician', 'sales'];
 const MANAGERS = ['admin', 'manager'];
@@ -62,18 +69,33 @@ Deno.serve(async (req) => {
         const changes: any = {};
         if (plan.kind === 'managed' && client.client_type !== 'Managed Services') changes.client_type = 'Managed Services';
         if (client.status !== 'Active') changes.status = 'Active';
-        if (plan.sla_policy_id && client.sla_policy_id !== plan.sla_policy_id) changes.sla_policy_id = plan.sla_policy_id;
+        // With a contract, the SLA starts in the monitoring step once the contract is agreed.
+        if (plan.sla_policy_id && !plan.contract_template_id && client.sla_policy_id !== plan.sla_policy_id) changes.sla_policy_id = plan.sla_policy_id;
         if (Object.keys(changes).length) { await db.Client.update(client.id, changes); Object.assign(client, changes); }
         const sla = client.sla_policy_id ? (await one('SLAPolicy', client.sla_policy_id))?.name : '';
-        r = { status: 'done', detail: [plan.kind === 'managed' ? 'Managed Services client' : `${client.client_type || 'Client'} (type unchanged)`, sla ? `SLA: ${sla}` : 'no SLA'].join(' · ') };
+        const slaNote = sla ? `SLA: ${sla}` : plan.sla_policy_id && plan.contract_template_id ? 'SLA starts when the contract is agreed' : 'no SLA';
+        r = { status: 'done', detail: [plan.kind === 'managed' ? 'Managed Services client' : `${client.client_type || 'Client'} (type unchanged)`, slaNote].join(' · ') };
         break;
       }
       case 'netlock': {
         const x = await ensureTenantForClient(b, client, { name: (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`).trim() || undefined, policyName: plan.netlock_policy || undefined });
         client.netlock_tenant_id = String(x.tenant.id);
-        const policyNote = plan.netlock_policy
-          ? (x.policy ? `policy ${x.policy} assigned` : x.created ? `policy "${plan.netlock_policy}" not found in NetLock` : 'existing tenant, policy left as it is')
-          : 'no policy set on the plan';
+        let policyNote = 'no policy set on the plan';
+        if (plan.netlock_policy) {
+          const rule = await tenantPolicyRule(Number(x.tenant.id));
+          if (!rule) {
+            const set = await setTenantPolicy(x.tenant, plan.netlock_policy).catch((e) => ({ error: errText(e) }));
+            policyNote = (set as any).error ? `policy not assigned: ${(set as any).error}` : `policy ${(set as any).to} assigned`;
+          } else if (rule.policyName.toLowerCase() === plan.netlock_policy.toLowerCase()) {
+            policyNote = `policy ${rule.policyName}`;
+          } else if (rule.policyName === ESSENTIALS_POLICY && plan.kind === 'managed') {
+            // Upgrade from the free plan: same agent, the paid plan's policy.
+            await setTenantPolicy(x.tenant, plan.netlock_policy);
+            policyNote = `policy changed from ${ESSENTIALS_POLICY} to ${plan.netlock_policy}`;
+          } else {
+            policyNote = `keeps its policy ${rule.policyName} (this plan uses ${plan.netlock_policy})`;
+          }
+        }
         r = { status: 'done', detail: `Tenant "${x.tenant.name}"${x.created ? ' created' : ''}, location ${x.location?.name || '-'} · ${policyNote}` };
         break;
       }
@@ -127,6 +149,29 @@ Deno.serve(async (req) => {
         r = c.status === 'Active'
           ? { status: 'done', detail: `Contract ${c.contract_number} is active` }
           : { status: 'action', detail: `Contract ${c.contract_number} is ${c.status}. Agree it with the client, then set it to Active.` };
+        break;
+      }
+      case 'monitoring': {
+        // Starts once the contract is agreed (or straight away on plans without a contract).
+        const contractId = svc.contract_id || upd.contract_id;
+        if (plan.contract_template_id) {
+          const c = contractId ? await one('Contract', contractId) : null;
+          if (c?.status !== 'Active') { r = { status: 'waiting', detail: `Starts when the contract is agreed${c ? ` (${c.contract_number} is ${c.status})` : ''}.` }; break; }
+        }
+        const parts: string[] = [];
+        if (plan.sla_policy_id) {
+          if (client.sla_policy_id !== plan.sla_policy_id) { await db.Client.update(client.id, { sla_policy_id: plan.sla_policy_id }); client.sla_policy_id = plan.sla_policy_id; }
+          parts.push(`SLA: ${(await one('SLAPolicy', plan.sla_policy_id))?.name || 'set'}`);
+        }
+        const nS = plan.monitoring_sensor_ids.length, nJ = plan.monitoring_job_ids.length;
+        if (plan.netlock && (nS || nJ || svc.monitoring_rule_id)) {
+          if (!client.netlock_tenant_id) { r = { status: 'action', detail: 'Set up the NetLock tenant first.' }; break; }
+          const tenant = await apiGet(`/v1/tenants/${parseInt(client.netlock_tenant_id)}`);
+          upd.monitoring_rule_id = await setMonitoringRule(tenant, svc.plan_name, plan.monitoring_sensor_ids, plan.monitoring_job_ids, svc.monitoring_rule_id);
+          upd.monitoring_rule_id = upd.monitoring_rule_id == null ? null : String(upd.monitoring_rule_id);
+          parts.unshift(`${nS} sensor${nS !== 1 ? 's' : ''}${nJ ? ` and ${nJ} scheduled job${nJ !== 1 ? 's' : ''}` : ''} on NetLock tenant "${tenant.name}"`);
+        }
+        r = { status: 'done', detail: parts.join(' · ') || 'Nothing to add' };
         break;
       }
       case 'billing': {
@@ -194,6 +239,14 @@ Deno.serve(async (req) => {
       steps.splice(at < 0 ? steps.length : at + 1, 0, existing
         ? { key: 'legacy', label: STEP_LABEL.legacy, status: 'skipped', detail: 'Not checked: client was set up before. Use Old tools to check through NetLock.' }
         : { key: 'legacy', label: STEP_LABEL.legacy, status: 'pending', detail: '' });
+    }
+    // Plans that gained a monitoring pack after this service was set up get the step too.
+    if (svc.status !== 'ended' && hasMonitoring(pl) && !steps.some((x: any) => x.key === 'monitoring')) {
+      const at = Math.max(steps.findIndex((x: any) => x.key === 'contract'), steps.findIndex((x: any) => x.key === 'legacy'), steps.findIndex((x: any) => x.key === 'install'));
+      const existing = svc.source_type === 'existing' || svc.status === 'active';
+      steps.splice(at < 0 ? steps.length : at + 1, 0, existing
+        ? { key: 'monitoring', label: STEP_LABEL.monitoring, status: 'skipped', detail: "Not applied: this client was set up before. Press Apply to add the plan's monitoring." }
+        : { key: 'monitoring', label: STEP_LABEL.monitoring, status: 'pending', detail: '' });
     }
     let upd: any = {};
     for (let i = 0; i < steps.length; i++) {
@@ -397,7 +450,8 @@ Deno.serve(async (req) => {
       const svc = await loadService();
       if (svc.recurring_schedule_id) await db.RecurringSchedule.update(svc.recurring_schedule_id, { is_active: false }).catch(() => {});
       for (const id of svc.deployment_ids || []) await db.AgentDeployment.update(id, { revoked: true }).catch(() => {});
-      const s = await db.ClientService.update(svc.id, { status: 'ended', ended_at: new Date().toISOString(), notes: [svc.notes, body.reason ? `Ended: ${body.reason}` : ''].filter(Boolean).join('\n') });
+      if (svc.monitoring_rule_id) await removeMonitoringRule(svc.monitoring_rule_id).catch(() => {});
+      const s = await db.ClientService.update(svc.id, { status: 'ended', monitoring_rule_id: null, ended_at: new Date().toISOString(), notes: [svc.notes, body.reason ? `Ended: ${body.reason}` : ''].filter(Boolean).join('\n') });
       return Response.json({ service: s });
     }
 
@@ -504,6 +558,10 @@ Deno.serve(async (req) => {
       let revoked = 0;
       for (const id of svc.deployment_ids || []) { await db.AgentDeployment.update(id, { revoked: true }).catch(() => {}); revoked++; }
       if (revoked) done.push(`${revoked} install link${revoked > 1 ? 's' : ''} switched off`);
+      if (svc.monitoring_rule_id) {
+        try { await removeMonitoringRule(svc.monitoring_rule_id); done.push("Plan's NetLock sensors and jobs taken off"); }
+        catch (e) { todo.push(`Remove the rule "PSA monitoring – ${svc.client_name}" in NetLock (${errText(e)})`); }
+      }
       if (o.status_email !== false && svc.kind === 'managed' && !f.otherManaged.length && f.sub && f.sub.enabled !== false) {
         await db.StatusReportSubscription.update(f.sub.id, { enabled: false, last_result: `Paused: ${svc.plan_name} removed` });
         done.push('Daily status email paused');
@@ -523,7 +581,7 @@ Deno.serve(async (req) => {
       }
       if (f.plan.threatdown && f.client?.threatdown_site_id) todo.push(`Uninstall ThreatDown in OneView (site ${f.client.threatdown_site_name || f.client.threatdown_site_id}) and release the licences`);
       const note = [svc.notes, `Removed ${today()} by ${user.full_name || user.email}${body.reason ? `: ${body.reason}` : ''}`, ...done.map((d) => `✓ ${d}`), ...todo.map((t) => `• To do: ${t}`)].filter(Boolean).join('\n');
-      const s = await db.ClientService.update(svc.id, { status: 'ended', ended_at: new Date().toISOString(), notes: note });
+      const s = await db.ClientService.update(svc.id, { status: 'ended', ended_at: new Date().toISOString(), notes: note, monitoring_rule_id: null });
       return Response.json({ service: s, done, todo });
     }
 
@@ -542,8 +600,41 @@ Deno.serve(async (req) => {
       }
       if (f.contract?.status === 'Draft') await db.Contract.delete(f.contract.id);
       for (const id of svc.deployment_ids || []) await db.AgentDeployment.update(id, { revoked: true }).catch(() => {});
+      if (svc.monitoring_rule_id) await removeMonitoringRule(svc.monitoring_rule_id).catch(() => {});
       await db.ClientService.delete(svc.id);
       return Response.json({ deleted: true });
+    }
+
+    // ── NetLock policy and monitoring pack for the plan screens.
+    if (body.action === 'essentials_policy') {
+      if (!body.apply) return Response.json(await essentialsStatus());
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can change NetLock policies' }, { status: 403 });
+      const co = await companyFor(b);
+      const base = publicBase() || 'https://portal.netevo.co.uk';
+      return Response.json(await applyEssentialsPolicy({
+        name: co.company_trading_name || co.company_name || 'Netevo', phone: co.company_phone || '', email: co.company_support_email || '',
+        website: co.website_url || '', portal: `${base}/portal`,
+      }));
+    }
+
+    if (body.action === 'monitoring_catalogue') return Response.json({ ...(await monitoringCatalogue()), starter_label: STARTER_LABEL });
+
+    if (body.action === 'starter_sensors') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can add NetLock sensors' }, { status: 403 });
+      return Response.json(await ensureStarterSensors());
+    }
+
+    // The tenant keeps a different policy from the plan's: switch it to the plan's on request.
+    if (body.action === 'set_policy') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can change a NetLock policy' }, { status: 403 });
+      const svc = await loadService();
+      const [client, product] = await Promise.all([one('Client', svc.client_id), one('Product', svc.product_id)]);
+      const plan = planOf(product);
+      if (!plan.netlock_policy) throw new Error('This plan has no NetLock policy set');
+      if (!client?.netlock_tenant_id) throw new Error('This client has no NetLock tenant yet');
+      const tenant = await apiGet(`/v1/tenants/${parseInt(client.netlock_tenant_id)}`);
+      await setTenantPolicy(tenant, plan.netlock_policy);
+      return Response.json({ service: await runSteps(svc, 'netlock') });
     }
 
     // Managed clients with no plan recorded yet, and what they're billed for, for the tidy-up screen.
@@ -578,8 +669,10 @@ Deno.serve(async (req) => {
       // Renewal: the schedule's next invoice is the natural renewal point for annual plans.
       const renew = sched?.frequency === 'Annually' && sched.next_run_date ? sched.next_run_date : renewalDate(plan, start);
       const steps = stepsFor(plan, Number(line?.price ?? product.sell_price ?? 0)).map((s) => ({
-        ...s, status: s.key === 'legacy' ? 'skipped' : 'done',
-        detail: s.key === 'legacy' ? 'Not checked: client was set up before. Use Old tools to check through NetLock.' : s.key === 'billing' && sched ? `Existing schedule: ${sched.name}` : 'Already in place before plans were recorded', at: new Date().toISOString(),
+        ...s, status: ['legacy', 'monitoring'].includes(s.key) ? 'skipped' : 'done',
+        detail: s.key === 'legacy' ? 'Not checked: client was set up before. Use Old tools to check through NetLock.'
+          : s.key === 'monitoring' ? "Not applied: this client was set up before. Press Apply to add the plan's monitoring."
+          : s.key === 'billing' && sched ? `Existing schedule: ${sched.name}` : 'Already in place before plans were recorded', at: new Date().toISOString(),
       }));
       const svc = await db.ClientService.create({
         client_id: client.id, client_name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim(),

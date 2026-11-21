@@ -402,6 +402,15 @@ function ServiceCard({ client, service, plan, tools = [], canManage, isAdmin, on
                   {st.key === "billing" && service.recurring_schedule_id && <Link to="/recurring" className="text-xs text-primary hover:underline">Open billing</Link>}
                   {st.key === "contract" && service.contract_id && <Link to="/contracts" className="text-xs text-primary hover:underline">Open contracts</Link>}
                   {st.key === "threatdown" && st.status === "action" && <Link to="/settings" className="text-xs text-primary hover:underline">Settings → Integrations</Link>}
+                  {st.key === "monitoring" && st.status === "skipped" && canManage && (
+                    <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!busy} onClick={() => act(st.key, { action: "run_step", service_id: service.id, step: "monitoring" })}>Apply</Button>
+                  )}
+                  {st.key === "monitoring" && st.status === "done" && (
+                    <button className="text-xs text-primary hover:underline" disabled={!!busy} onClick={() => act(st.key, { action: "run_step", service_id: service.id, step: "monitoring" })}>Re-apply plan</button>
+                  )}
+                  {st.key === "netlock" && /keeps its policy/.test(st.detail || "") && canManage && (
+                    <button className="text-xs text-primary hover:underline" disabled={!!busy} onClick={() => act(st.key, { action: "set_policy", service_id: service.id })}>Use the plan's policy</button>
+                  )}
                   {["failed", "action"].includes(st.status) && !["billing", "legacy"].includes(st.key) && (
                     <button className="text-xs text-primary hover:underline" disabled={!!busy} onClick={() => act(st.key, { action: "run_step", service_id: service.id, step: st.key })}>Retry</button>
                   )}
