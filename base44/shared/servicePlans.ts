@@ -2,6 +2,7 @@
 // take it (agents, monitoring, SLA, contract, billing). A ClientService is one plan for one client,
 // with a checklist of setup steps. Used by the managedServices function and the PSA screens.
 import { DEFAULT_TOOL_IDS, LEGACY_TOOLS } from './legacyTools.ts';
+import { normaliseTdProducts, type TdProductId } from './threatdownProducts.ts';
 
 export type PlanKind = 'managed' | 'essentials' | 'payg';
 
@@ -16,6 +17,8 @@ export interface Plan {
   kind: PlanKind;
   netlock: boolean;
   threatdown: boolean;
+  threatdown_products: TdProductId[]; // what goes on the client's OneView site
+  threatdown_servers: boolean;         // workstations and servers (not workstations only)
   netlock_policy: string;
   sla_policy_id: string;
   status_email: boolean;
@@ -29,6 +32,7 @@ export interface Plan {
   payg_block_minutes: number; // charged in blocks of this many minutes
   payg_min_minutes: number;   // minimum charge per session
   payg_default_mode: 'prepaid' | 'pay_after';
+  payg_low_credit_minutes: number; // warn when prepaid credit covers less than this much time
   remove_tools: string[];      // old tools from a previous provider to look for / remove
   remove_mode: 'check' | 'remove';
   monitoring_sensor_ids: number[]; // NetLock sensors added on top of the policy once the contract is agreed
@@ -48,6 +52,8 @@ export function planOf(product: any): Plan {
     kind,
     netlock: p.netlock ?? true,
     threatdown: p.threatdown ?? paid,
+    threatdown_products: normaliseTdProducts(p.threatdown_products),
+    threatdown_servers: !!p.threatdown_servers,
     netlock_policy: String(p.netlock_policy || (kind === 'managed' ? '' : 'Netevo Essentials')),
     sla_policy_id: String(p.sla_policy_id || ''),
     status_email: p.status_email ?? paid,
@@ -61,6 +67,7 @@ export function planOf(product: any): Plan {
     payg_block_minutes: Math.max(1, Number(p.payg_block_minutes ?? 15) || 15),
     payg_min_minutes: Math.max(0, Number(p.payg_min_minutes ?? 15) || 0),
     payg_default_mode: p.payg_default_mode === 'pay_after' ? 'pay_after' : 'prepaid',
+    payg_low_credit_minutes: Math.max(0, Number(p.payg_low_credit_minutes ?? 60) || 0),
     remove_tools: (Array.isArray(p.remove_tools) ? p.remove_tools : (paid ? DEFAULT_TOOL_IDS : [])).filter((id: string) => LEGACY_TOOLS.some((t) => t.id === id)),
     remove_mode: p.remove_mode === 'remove' ? 'remove' : 'check',
     monitoring_sensor_ids: ids(p.monitoring_sensor_ids),
@@ -103,7 +110,7 @@ export function hasMonitoring(plan: Plan): boolean {
   return plan.kind === 'managed' && ((plan.netlock && (plan.monitoring_sensor_ids.length > 0 || plan.monitoring_job_ids.length > 0)) || (!!plan.sla_policy_id && !!plan.contract_template_id));
 }
 
-const addMonths = (d: string, m: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
+export const addMonths = (d: string, m: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
 
 /** When the service renews or ends: the term, or a year for annual billing; monthly rolling has none. */
 export function renewalDate(plan: Plan, start: string): string | null {

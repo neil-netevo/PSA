@@ -1,4 +1,5 @@
 import EssentialsInstallCard from "@/components/tickets/EssentialsInstallCard";
+import PaygTicketCard from "@/components/tickets/PaygTicketCard";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { vatFor, lineRate } from "@/lib/vat";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -427,6 +428,9 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
       )}
 
       {/* Netevo Essentials install for this device */}
+      {/* Pay-as-you-go: cost of this ticket and the client's credit */}
+      {ticket?.id && client && <PaygTicketCard ticket={ticket} onTicketChange={onTicketChange} />}
+
       {ticket && client && <EssentialsInstallCard ticket={ticket} onTicketChange={onTicketChange} />}
 
       {/* Managed Devices */}

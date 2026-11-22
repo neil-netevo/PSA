@@ -146,6 +146,30 @@
     "monitoring_rule_id": {
       "type": "string",
       "title": "NetLock rule that adds the plan's sensors and jobs"
+    },
+    "end_at_renewal": {
+      "type": "boolean",
+      "title": "End on the renewal date"
+    },
+    "change_at_renewal": {
+      "type": "object",
+      "title": "Plan to change to on the renewal date"
+    },
+    "renewal_notified_for": {
+      "type": "string",
+      "title": "Renewal date staff were told about"
+    },
+    "agents_carried": {
+      "type": "boolean",
+      "title": "Agents kept from the previous plan"
+    },
+    "replaces_id": {
+      "type": "string",
+      "title": "Previous plan (service)"
+    },
+    "replaced_by_id": {
+      "type": "string",
+      "title": "Changed to (service)"
     }
   },
   "required": [

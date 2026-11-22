@@ -1,0 +1,34 @@
+{
+  "name": "Managed Services - Charge PAYG on Ticket Resolved",
+  "description": "When a pay-as-you-go client's ticket is resolved or closed, its recorded time is charged: from prepaid credit, or as a draft invoice to send.",
+  "trigger": {
+    "condition": "${ (.trigger.changed_fields | index(\"status\") != null) }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "Ticket"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "managed_services_charge_payg_on_ticket_resolved",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "managedServices",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

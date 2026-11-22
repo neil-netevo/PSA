@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RenewalModal, ScheduledNote } from "@/components/clients/RenewalActions";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -338,10 +339,24 @@ function LegacyNetlockModal({ service, plan, tools, startMode, onClose, onChange
   );
 }
 
-function ServiceCard({ client, service, plan, tools = [], canManage, isAdmin, onChange, onDeleted }) {
+function ServiceCard({ client, service, plan, plans = [], tools = [], canManage, isAdmin, onChange, onDeleted, onReload }) {
   const [busy, setBusy] = useState("");
   const [modal, setModal] = useState(null);
   const [msg, setMsg] = useState("");
+  // Show what will be added to the client's ThreatDown site, then add it.
+  const addTdProducts = async () => {
+    setBusy("threatdown"); setMsg("");
+    try {
+      const p = await call({ action: "threatdown_products", service_id: service.id, preview: true });
+      const what = [...p.adds, ...(p.servers ? ["cover for servers"] : [])];
+      if (!what.length) { setMsg("The site already has everything on this plan."); }
+      else if (confirm(`Add to ThreatDown site "${p.site}":\n\n• ${what.join("\n• ")}\n\nFor ${p.seats} device${p.seats === 1 ? "" : "s"}, paid, usage-billed. This changes what ThreatDown bills you for this site. Nothing is removed.`)) {
+        const r = await call({ action: "threatdown_products", service_id: service.id });
+        onChange(r.service);
+      }
+    } catch (e) { setMsg(errMsg(e)); }
+    setBusy("");
+  };
   const act = async (label, payload) => {
     setBusy(label); setMsg("");
     try { const r = await call(payload); onChange(r.service); } catch (e) { setMsg(errMsg(e)); }
@@ -363,6 +378,7 @@ function ServiceCard({ client, service, plan, tools = [], canManage, isAdmin, on
         </div>
         <StatusBadge status={service.status} />
       </div>
+      {!ended && <div className="mt-1"><ScheduledNote service={service} canManage={canManage} onDone={onChange} /></div>}
 
       {service.kind === "payg" && !ended && (
         <div className="mt-2 flex items-center gap-2 flex-wrap text-xs">
@@ -401,7 +417,10 @@ function ServiceCard({ client, service, plan, tools = [], canManage, isAdmin, on
                   )}
                   {st.key === "billing" && service.recurring_schedule_id && <Link to="/recurring" className="text-xs text-primary hover:underline">Open billing</Link>}
                   {st.key === "contract" && service.contract_id && <Link to="/contracts" className="text-xs text-primary hover:underline">Open contracts</Link>}
-                  {st.key === "threatdown" && st.status === "action" && <Link to="/settings" className="text-xs text-primary hover:underline">Settings → Integrations</Link>}
+                  {st.key === "threatdown" && st.status === "action" && !st.td_missing && <Link to="/settings" className="text-xs text-primary hover:underline">Settings → Integrations</Link>}
+                  {st.key === "threatdown" && st.status === "action" && st.td_missing && canManage && (
+                    <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!busy} onClick={addTdProducts}>Add to ThreatDown site</Button>
+                  )}
                   {st.key === "monitoring" && st.status === "skipped" && canManage && (
                     <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!busy} onClick={() => act(st.key, { action: "run_step", service_id: service.id, step: "monitoring" })}>Apply</Button>
                   )}
@@ -428,6 +447,7 @@ function ServiceCard({ client, service, plan, tools = [], canManage, isAdmin, on
           <button className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1" disabled={!!busy} onClick={() => act("refresh", { action: "refresh", service_id: service.id })}>
             <RefreshCw className={`h-3 w-3 ${busy === "refresh" ? "animate-spin" : ""}`} /> Check again
           </button>
+          {canManage && <button className="text-xs text-primary hover:underline flex items-center gap-1" disabled={!!busy} onClick={() => setModal("renewal")}>Renew, change or end</button>}
           {canManage && <button className="text-xs text-muted-foreground hover:text-red-600 ml-auto" disabled={!!busy} onClick={() => setModal("remove")}>Remove service</button>}
         </div>
       )}
@@ -435,6 +455,7 @@ function ServiceCard({ client, service, plan, tools = [], canManage, isAdmin, on
       {(modal === "legacy_check" || modal === "legacy_remove") && <LegacyNetlockModal service={service} plan={plan || {}} tools={tools} startMode={modal === "legacy_remove" ? "remove" : "check"} onClose={() => setModal(null)} onChange={onChange} />}
       {modal === "email" && <EmailInstallModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
       {modal === "remove" && <RemoveServiceModal service={service} isAdmin={isAdmin} onClose={() => setModal(null)} onDone={(s, deletedId) => { if (deletedId) onDeleted?.(deletedId); else if (s) onChange(s); }} />}
+      {modal === "renewal" && <RenewalModal service={service} plans={plans} onClose={() => setModal(null)} onDone={(s, reload) => { if (reload) onReload?.(); else if (s) onChange(s); }} />}
       {modal === "usb" && <UsbModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
     </div>
   );
@@ -481,7 +502,7 @@ export default function ManagedServicesPanel({ client, onServicesChange }) {
           {client.client_type === "Managed Services" && " This client is marked Managed Services but has no plan recorded; add it here, or link existing clients in bulk on the Managed Services page."}
         </p>
       )}
-      {live.map(s => <ServiceCard key={s.id} client={client} service={s} plan={planFor(s)} tools={tools} canManage={canManage} isAdmin={user?.role === "admin"} onChange={replace} onDeleted={(id) => setServices(l => l.filter(x => x.id !== id))} />)}
+      {live.map(s => <ServiceCard key={s.id} client={client} service={s} plan={planFor(s)} plans={plans} tools={tools} canManage={canManage} isAdmin={user?.role === "admin"} onChange={replace} onReload={load} onDeleted={(id) => setServices(l => l.filter(x => x.id !== id))} />)}
       <div className="flex items-center gap-3">
         <Button size="sm" className="gap-1.5" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add service</Button>
         {ended.length > 0 && <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowEnded(v => !v)}>{showEnded ? "Hide" : "Show"} {ended.length} ended</button>}

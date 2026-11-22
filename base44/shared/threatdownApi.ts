@@ -80,7 +80,7 @@ export async function getToken(): Promise<{ token: string; base: string }> {
   throw new ThreatDownError(`Could not get a ThreatDown token. Last response: ${last}`);
 }
 
-async function call(method: "GET" | "POST", path: string, body?: any): Promise<any> {
+async function call(method: "GET" | "POST" | "PUT", path: string, body?: any): Promise<any> {
   const { token, base } = await getToken();
   const r = await fetch(`${base}${path}`, {
     method,
@@ -97,6 +97,7 @@ async function call(method: "GET" | "POST", path: string, body?: any): Promise<a
 }
 export const tdGet = (path: string) => call("GET", path);
 export const tdPost = (path: string, body: any) => call("POST", path, body);
+export const tdPut = (path: string, body: any) => call("PUT", path, body);
 
 /** First array found in a response: the list itself or {sites|endpoints|machines|items|data|results}. */
 export function listOf(data: any): any[] {

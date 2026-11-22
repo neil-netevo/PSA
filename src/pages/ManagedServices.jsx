@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Layers, Loader2, AlertTriangle, Search, Plus, CheckCircle2, Wand2 } from "lucide-react";
+import { Layers, Loader2, AlertTriangle, Search, Plus, CheckCircle2, Wand2, CalendarClock, RefreshCw } from "lucide-react";
 import { AddServiceModal, KIND_LABEL, StatusBadge } from "@/components/clients/ManagedServicesPanel";
+import { RenewalModal } from "@/components/clients/RenewalActions";
+import { useAuth } from "@/lib/AuthContext";
 
 const call = async (payload) => {
   const r = await base44.functions.invoke("managedServices", payload);
@@ -89,6 +91,10 @@ export default function ManagedServices() {
   const [clientSearch, setClientSearch] = useState("");
   const [clientHits, setClientHits] = useState([]);
   const [msg, setMsg] = useState("");
+  const [renewal, setRenewal] = useState(null); // { service, tab }
+  const [checking, setChecking] = useState(false);
+  const { user } = useAuth();
+  const canManage = ["admin", "manager"].includes(user?.role);
 
   const load = async () => {
     const [s, p, u] = await Promise.all([
@@ -128,6 +134,13 @@ export default function ManagedServices() {
   const live = (services || []).filter(s => s.status !== "ended");
   const attention = live.filter(s => (s.steps || []).some(st => ["action", "failed"].includes(st.status)));
   const renewing = live.filter(s => { const d = daysTo(s.renewal_date); return d !== null && d <= (s.renewal_notice_days ?? 30); });
+  const renewalList = live.filter(s => renewing.includes(s) || s.status === "renewal_due" || s.end_at_renewal || s.change_at_renewal?.product_id)
+    .sort((a, b) => String(a.renewal_date || "").localeCompare(String(b.renewal_date || "")));
+  const checkRenewals = async () => {
+    setChecking(true);
+    try { await call({ action: "daily" }); await load(); } catch (e) { setMsg(e.message); }
+    setChecking(false);
+  };
 
   return (
     <div className="p-6 h-full overflow-auto">
@@ -183,6 +196,39 @@ export default function ManagedServices() {
               </div>
             )}
 
+            {/* Renewals: anything inside its notice period, or with an end / change booked */}
+            <div className="bg-card border border-border rounded-xl p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 mr-auto"><CalendarClock className="h-4 w-4 text-orange-600" /> Renewals ({renewalList.length})</h2>
+                {canManage && <button className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1" disabled={checking} onClick={checkRenewals}><RefreshCw className={`h-3 w-3 ${checking ? "animate-spin" : ""}`} /> Check now</button>}
+              </div>
+              <p className="text-xs text-muted-foreground mb-2">Plans within their renewal notice period. Checked every morning; admins and managers are told once per renewal. If nothing is done, billing simply carries on.</p>
+              {renewalList.length === 0 ? <p className="text-sm text-muted-foreground">Nothing due for renewal.</p> : renewalList.map(s => {
+                const d = daysTo(s.renewal_date);
+                return (
+                  <div key={s.id} className="py-2 border-b border-border last:border-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <div className="flex-1 min-w-[220px]">
+                      <Link to={`/clients/${s.client_id}`} className="font-medium hover:underline">{s.client_name}</Link>
+                      <span className="text-muted-foreground"> · {s.plan_name}</span>
+                      <p className="text-xs text-muted-foreground">
+                        {s.kind === "managed" ? `${s.quantity || 1} × ${money(s.unit_price)} ${(s.billing_frequency || "").toLowerCase()} · ` : ""}
+                        <span className={d !== null && d < 0 ? "text-red-600 font-medium" : "text-orange-700"}>{fmtDate(s.renewal_date)} ({d < 0 ? `${-d} days ago` : d === 0 ? "today" : `in ${d} days`})</span>
+                      </p>
+                      {s.end_at_renewal && <p className="text-xs text-orange-700">Booked to end on this date</p>}
+                      {s.change_at_renewal?.plan_name && <p className="text-xs text-orange-700">Booked to change to {s.change_at_renewal.plan_name}</p>}
+                    </div>
+                    {canManage && (
+                      <div className="flex gap-1.5">
+                        <Button size="sm" className="h-7 text-xs" onClick={() => setRenewal({ service: s, tab: "renew" })}>Renew</Button>
+                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setRenewal({ service: s, tab: "change" })}>Change plan</Button>
+                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setRenewal({ service: s, tab: "end" })}>End</Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
             <div className="bg-card border border-border rounded-xl p-4">
               <div className="flex flex-wrap items-center gap-2 mb-3">
                 <h2 className="text-sm font-semibold text-foreground mr-auto">All services ({list.length})</h2>
@@ -196,6 +242,7 @@ export default function ManagedServices() {
                   <option value="setting_up">Setting up</option>
                   <option value="awaiting_install">Awaiting install</option>
                   <option value="active">Active</option>
+                  <option value="renewal_due">Renewal due</option>
                   <option value="ended">Ended</option>
                   <option value="all">All</option>
                 </select>
@@ -237,6 +284,7 @@ export default function ManagedServices() {
           </>
         )}
       </div>
+      {renewal && <RenewalModal service={renewal.service} plans={plans} startTab={renewal.tab} onClose={() => setRenewal(null)} onDone={() => load()} />}
       {adding && <AddServiceModal client={adding} plans={plans} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); load(); }} />}
     </div>
   );

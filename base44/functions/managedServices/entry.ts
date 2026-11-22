@@ -6,12 +6,19 @@
 //          | set_payg_mode | end | remove_preview | remove | delete | unplanned | link_existing
 //          | legacy_netlock | legacy_netlock_results | legacy_tools | essentials_for_ticket
 //          | essentials_policy | monitoring_catalogue | starter_sensors | set_policy
+//          | payg_for_ticket | payg_charge | payg_skip | renew | change_plan | cancel_scheduled | daily
+//          | threatdown_products (preview / apply the plan's ThreatDown products on the client's site)
 // Entity triggers: Invoice / Sale saved as Paid with a plan product on it → the plan is set up for the client.
+//                  Ticket resolved for a pay-as-you-go client → its time is charged (credit) or invoiced.
+// Scheduled (daily): renewals coming up are flagged, and ends / plan changes booked for the renewal date happen.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGetAll, apiPost } from '../../shared/netlockApi.ts';
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
 import { isConfigured as tdConfigured, listSites } from '../../shared/threatdownApi.ts';
-import { hasMonitoring, KIND_LABEL, overallStatus, planOf, renewalDate, STEP_LABEL, stepsFor } from '../../shared/servicePlans.ts';
+import { addMonths, hasMonitoring, KIND_LABEL, overallStatus, planOf, renewalDate, STEP_LABEL, stepsFor } from '../../shared/servicePlans.ts';
+import { chargeAmount, chargeMinutes, creditLeft, fmtMinutes, nextInvoiceNumber, openCredits, round2, takeCredit } from '../../shared/payg.ts';
+import { lineRate, vatFromCompany } from '../../shared/vat.ts';
+import { applyProducts, productDiff, siteProducts, TD_PRODUCTS, tdLabel } from '../../shared/threatdownProducts.ts';
 import { LEGACY_TOOLS, legacyStandaloneScript } from '../../shared/legacyTools.ts';
 import { apiGet } from '../../shared/netlockApi.ts';
 import {
@@ -34,7 +41,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   // Entity triggers (invoice / sale paid) may run with no user: they only re-read the saved record
   // by id and act on what is genuinely there, so they're safe for any caller.
-  const isTrigger = ['Invoice', 'Sale'].includes(body.event?.entity_name);
+  const isTrigger = ['Invoice', 'Sale', 'Ticket'].includes(body.event?.entity_name);
   if (!isTrigger && (!caller || !STAFF.includes(caller.role))) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const user: any = caller || { email: 'system', role: 'system', full_name: 'Automatic (payment)' };
 
@@ -59,6 +66,21 @@ Deno.serve(async (req) => {
     for (const r of rows) if (r.hostname && (!latest[r.hostname] || String(r.at) > String(latest[r.hostname].at))) latest[r.hostname] = r;
     return Object.values(latest);
   };
+  // ThreatDown site found: does it have the products the plan includes? (Adding them is a button.)
+  const tdProductsStep = async (client: any, plan: any, prefix = '') => {
+    const name = `Site "${client.threatdown_site_name || client.threatdown_site_id}"`;
+    if (!tdConfigured()) return { status: 'done', detail: `${prefix || name} · products not checked (ThreatDown not connected)` };
+    const site = await siteProducts(String(client.threatdown_site_id));
+    const d = productDiff(plan.threatdown_products, site, plan.threatdown_servers);
+    const lead = prefix || name;
+    const extra = d.extra.length ? ` · also has ${d.extra.map(tdLabel).join(', ')} (not on this plan)` : '';
+    if (d.missing.length || d.servers_missing) {
+      const miss = [...d.missing.map(tdLabel), ...(d.servers_missing ? ['cover for servers'] : [])];
+      return { status: 'action', detail: `${lead} · missing for this plan: ${miss.join(', ')}${extra}`, td_missing: d.missing };
+    }
+    return { status: 'done', detail: `${lead} · has ${plan.threatdown_products.filter((x: string) => !(x === 'ep' && plan.threatdown_products.includes('edr'))).map(tdLabel).join(', ')}${plan.threatdown_servers ? ' (incl. servers)' : ''}${extra}`, td_missing: [] };
+  };
+
   // ── One setup step. Returns { status, detail } and may update the service (links to records).
   const runStep = async (svc: any, key: string, client: any, product: any) => {
     const plan = planOf(product);
@@ -100,14 +122,14 @@ Deno.serve(async (req) => {
         break;
       }
       case 'threatdown': {
-        if (client.threatdown_site_id) { r = { status: 'done', detail: `Site: ${client.threatdown_site_name || client.threatdown_site_id}` }; break; }
+        if (client.threatdown_site_id) { r = await tdProductsStep(client, plan); break; }
         if (!tdConfigured()) { r = { status: 'action', detail: 'ThreatDown is not connected on the server.' }; break; }
         const name = String(client.company_name || '').trim().toLowerCase();
         const site = name ? (await listSites()).find((s: any) => String(s.name || '').trim().toLowerCase() === name) : null;
         if (site) {
           await db.Client.update(client.id, { threatdown_site_id: String(site.id), threatdown_site_name: site.name });
           Object.assign(client, { threatdown_site_id: String(site.id), threatdown_site_name: site.name });
-          r = { status: 'done', detail: `Matched to site "${site.name}"` };
+          r = await tdProductsStep(client, plan, `Matched to site "${site.name}"`);
         } else {
           r = { status: 'action', detail: 'No ThreatDown site with this name. Create it in ThreatDown OneView, then link it in Settings → Integrations → ThreatDown and press Retry.' };
         }
@@ -117,6 +139,7 @@ Deno.serve(async (req) => {
         const deps = (await Promise.all((svc.deployment_ids || []).map((id: string) => one('AgentDeployment', id)))).filter(Boolean);
         const devices = deps.flatMap((d: any) => d.devices || []);
         const ok = devices.filter((d: any) => ['installed', 'already_installed'].includes(d.netlock) || ['installed', 'already_installed'].includes(d.threatdown));
+        if (!ok.length && svc.agents_carried) { r = { status: 'done', detail: 'Agents already on the devices (kept from the previous plan)' }; break; }
         r = ok.length
           ? { status: 'done', detail: `${ok.length} device${ok.length > 1 ? 's' : ''} installed: ${ok.map((d: any) => d.hostname).filter(Boolean).slice(0, 6).join(', ')}` }
           : { status: 'waiting', detail: deps.length ? `Install link ready${devices.length ? `, ${devices.length} attempt${devices.length > 1 ? 's' : ''} so far` : ', nothing installed yet'}` : 'Email the install link or save it to USB.' };
@@ -216,7 +239,8 @@ Deno.serve(async (req) => {
       case 'payg': {
         const bal = await creditBalance(client.id);
         const mode = svc.payg_mode || plan.payg_default_mode;
-        r = { status: 'done', detail: `${mode === 'prepaid' ? 'Prepaid credit' : 'Pay after each job'} · £${plan.payg_rate.toFixed(2)}/hour in ${plan.payg_block_minutes}-minute blocks · credit £${bal.toFixed(2)}` };
+        const low = mode === 'prepaid' && bal < lowCreditLine(plan, product);
+        r = { status: 'done', detail: `${mode === 'prepaid' ? 'Prepaid credit' : 'Pay after each job'} · £${plan.payg_rate.toFixed(2)}/hour in ${plan.payg_block_minutes}-minute blocks · credit £${bal.toFixed(2)}${low ? ' (low)' : ''}` };
         break;
       }
       default:
@@ -253,7 +277,7 @@ Deno.serve(async (req) => {
       const st = steps[i];
       if (only && st.key !== only) continue;
       const hasLegacyData = (svc.legacy_results || []).length || (svc.legacy_runs || []).length || (svc.deployment_ids || []).length;
-      if (!only && ['done', 'skipped'].includes(st.status) && !(['install', 'contract', 'billing'].includes(st.key) || (st.key === 'legacy' && hasLegacyData))) continue;
+      if (!only && ['done', 'skipped'].includes(st.status) && !(['install', 'contract', 'billing', 'threatdown'].includes(st.key) || (st.key === 'legacy' && hasLegacyData))) continue;
       try {
         const x = await runStep({ ...svc, ...upd }, st.key, client, product);
         upd = { ...upd, ...x.upd };
@@ -333,8 +357,236 @@ Deno.serve(async (req) => {
     return { ref, services: out };
   };
 
+  // ── Pay-as-you-go ────────────────────────────────────────────────────────────────────────
+  const RESOLVED = ['Resolved', 'Closed', 'Completed', 'Collected'];
+  // Credit (inc VAT) below which a prepaid client is warned: the plan's low-credit time at its rate.
+  function lowCreditLine(plan: any, product: any) {
+    const net = chargeAmount(plan.payg_low_credit_minutes, plan.payg_rate);
+    const r = product?.taxable === false ? 0 : Number(product?.vat_rate ?? 20) || 0;
+    return round2(net * (1 + r / 100));
+  }
+  const ticketMinutes = (t: any) => Math.max(Number(t.time_spent_minutes) || 0,
+    Math.ceil((t.custom_fields?.timer_sessions || []).reduce((n: number, x: any) => n + (Number(x.duration_seconds) || 0), 0) / 60));
+  const paygFor = async (clientId: string) => {
+    if (!clientId) return null;
+    const live = (await db.ClientService.filter({ client_id: clientId }).catch(() => [])).filter((x: any) => x.kind === 'payg' && x.status !== 'ended');
+    for (const svc of live) { const product = await one('Product', svc.product_id); if (product) return { svc, product, plan: planOf(product) }; }
+    return null;
+  };
+  const ticketInvoices = async (ticketId: string) => (await db.Invoice.filter({ ticket_id: ticketId }).catch(() => [])).filter((i: any) => !['Cancelled', 'Write-off'].includes(i.status));
+  // What the ticket would cost, for the ticket card.
+  const paygQuote = async (ticket: any, ctx: any, minutesOverride?: number) => {
+    const minutes = minutesOverride != null ? Math.max(0, Math.round(minutesOverride)) : ticketMinutes(ticket);
+    const charged = chargeMinutes(minutes, ctx.plan.payg_block_minutes, ctx.plan.payg_min_minutes);
+    const net = chargeAmount(charged, ctx.plan.payg_rate);
+    const date = today();
+    const vat = vatFromCompany(await companyFor(b, { invoice_date: date }), { invoice_date: date });
+    const rate = lineRate(ctx.product.taxable === false ? 0 : ctx.product.vat_rate, vat);
+    const vatAmt = round2(net * rate / 100);
+    const credits = await openCredits(db, ticket.client_id);
+    return { minutes, charged, net, vat_rate: rate, vat: vatAmt, total: round2(net + vatAmt), date, credits, credit: creditLeft(credits),
+      mode: ctx.svc.payg_mode || ctx.plan.payg_default_mode, low_line: lowCreditLine(ctx.plan, ctx.product) };
+  };
+  // Charge a resolved ticket: an invoice for the time, paid from credit on prepaid accounts
+  // (as far as the credit goes), or left as a draft to check and send on pay-after accounts.
+  const chargeTicket = async (ticket: any, by: string, minutesOverride?: number) => {
+    if (ticket.custom_fields?.payg_charge) throw new Error('This ticket has already been dealt with for pay-as-you-go.');
+    const prior = (await ticketInvoices(ticket.id)).find((i: any) => (i.tags || []).includes('payg'));
+    if (prior) throw new Error(`This ticket was already charged on ${prior.invoice_number}.`);
+    const ctx = await paygFor(ticket.client_id);
+    if (!ctx) throw new Error('This client is not on a pay-as-you-go plan.');
+    const q = await paygQuote(ticket, ctx, minutesOverride);
+    if (!q.charged) throw new Error('No time is recorded on this ticket.');
+    if (q.net <= 0) throw new Error(`The plan "${ctx.svc.plan_name}" has no hourly rate set.`);
+    const client = await one('Client', ticket.client_id);
+    const ref = ticket.ticket_number ? `#${ticket.ticket_number}` : '';
+    const inv = await db.Invoice.create({
+      invoice_number: await nextInvoiceNumber(db), client_id: ticket.client_id, status: 'Draft', invoice_date: q.date, due_date: q.date,
+      items: [{ description: `Remote support ${ref}: ${ticket.title || ''}`.trim() + ` (${fmtMinutes(q.charged)} at £${ctx.plan.payg_rate.toFixed(2)}/hour)`,
+        quantity: 1, unit_price: q.net, cost_price: 0, product_id: '', vat_rate: q.vat_rate, total: q.net }],
+      subtotal: q.net, vat_amount: q.vat, total: q.total, amount_paid: 0, payments: [], payment_terms: client?.payment_terms || 'Immediate',
+      source_type: 'Ticket', source_id: ticket.id, ticket_id: ticket.id, tags: ['payg'],
+      notes: `Pay-as-you-go: ${fmtMinutes(q.minutes)} recorded, charged as ${fmtMinutes(q.charged)} (${ctx.plan.payg_block_minutes}-minute blocks, ${ctx.plan.payg_min_minutes}-minute minimum).`,
+    });
+    let fromCredit = 0;
+    if (q.mode === 'prepaid' && q.credit > 0) {
+      fromCredit = await takeCredit(db, q.credits, Math.min(q.credit, q.total));
+      if (fromCredit > 0) {
+        const status = fromCredit >= q.total - 0.004 ? 'Paid' : 'Partial';
+        await db.Invoice.update(inv.id, { amount_paid: fromCredit, status,
+          payments: [{ id: `pay_${Date.now()}_cr`, payment_type: 'Credit', amount: fromCredit, payment_date: q.date, reference: `Pay-as-you-go credit, ticket ${ref}`.trim() }] });
+        inv.status = status; inv.amount_paid = fromCredit;
+      }
+    }
+    const left = round2(q.credit - fromCredit);
+    const charge = { invoice_id: inv.id, invoice_number: inv.invoice_number, minutes: q.minutes, charged_minutes: q.charged, net: q.net, total: q.total,
+      from_credit: fromCredit, owed: round2(q.total - fromCredit), mode: q.mode, credit_left: left, at: new Date().toISOString(), by };
+    const [fresh] = await db.Ticket.filter({ id: ticket.id });
+    await db.Ticket.update(ticket.id, { custom_fields: { ...(fresh?.custom_fields || ticket.custom_fields || {}), payg_charge: charge } });
+    // Tell staff what needs doing: an invoice to send, or credit running out.
+    const name = ctx.svc.client_name || client?.company_name || 'Client';
+    const link = `/invoices/${inv.id}`;
+    if (q.mode === 'pay_after') {
+      await notifyStaff(`Pay-as-you-go invoice to send: ${name}`, `Ticket ${ref}: ${fmtMinutes(q.charged)}, £${q.total.toFixed(2)}. Invoice ${inv.invoice_number} is a draft: check it and send it.`, link);
+    } else if (charge.owed > 0) {
+      await notifyStaff(`Out of credit: ${name}`, `Ticket ${ref} cost £${q.total.toFixed(2)} but only £${fromCredit.toFixed(2)} credit was left. Invoice ${inv.invoice_number} has £${charge.owed.toFixed(2)} to pay: send it, or take a top-up.`, link);
+    } else if (left < q.low_line && q.credit >= q.low_line) {
+      await notifyStaff(`Credit running low: ${name}`, `£${left.toFixed(2)} pay-as-you-go credit left after ticket ${ref} (about ${fmtMinutes(Math.floor(left / (1 + q.vat_rate / 100) / (ctx.plan.payg_rate || 1) * 60))} of support). Ask them to top up.`, `/clients/${ticket.client_id}`);
+    }
+    return { charge, invoice: { ...inv } };
+  };
+  const onTicketResolved = async (t: any) => {
+    if (!RESOLVED.includes(t.status) || !t.client_id) return { skipped: 'not resolved' };
+    if (t.custom_fields?.payg_charge) return { skipped: 'already dealt with' };
+    const ctx = await paygFor(t.client_id);
+    if (!ctx) return { skipped: 'not pay-as-you-go' };
+    if ((await ticketInvoices(t.id)).length) return { skipped: 'ticket already has an invoice' };
+    const ref = t.ticket_number ? `#${t.ticket_number}` : '';
+    if (!ticketMinutes(t)) {
+      await notifyStaff(`No time on pay-as-you-go ticket ${ref}`, `${ctx.svc.client_name} is pay-as-you-go but ticket ${ref} was closed with no time recorded, so nothing was charged. Add the time and press "Charge now" on the ticket, or mark it "No charge".`, `/tickets/${t.id}`);
+      return { skipped: 'no time recorded' };
+    }
+    try { return await chargeTicket(t, 'Automatic (ticket resolved)'); }
+    catch (e) {
+      await notifyStaff(`Pay-as-you-go charge failed: ticket ${ref}`, errText(e), `/tickets/${t.id}`);
+      return { error: errText(e) };
+    }
+  };
+
+  // ── Renewals ─────────────────────────────────────────────────────────────────────────────
+  const addNote = (svc: any, line: string) => [svc.notes, line].filter(Boolean).join('\n');
+  const endService = async (svc: any, reason: string) => {
+    if (svc.recurring_schedule_id) await db.RecurringSchedule.update(svc.recurring_schedule_id, { is_active: false }).catch(() => {});
+    for (const id of svc.deployment_ids || []) await db.AgentDeployment.update(id, { revoked: true }).catch(() => {});
+    if (svc.monitoring_rule_id) await removeMonitoringRule(svc.monitoring_rule_id).catch(() => {});
+    return await db.ClientService.update(svc.id, { status: 'ended', monitoring_rule_id: null, end_at_renewal: false, change_at_renewal: null, ended_at: new Date().toISOString(), notes: addNote(svc, reason ? `Ended ${today()}: ${reason}` : `Ended ${today()}`) });
+  };
+  // The billing line for the plan on a schedule: price, quantity and product brought up to date.
+  const setScheduleLine = async (schedId: string, product: any, qty: number, price: number, extra: any = {}) => {
+    const s = await one('RecurringSchedule', schedId);
+    if (!s) return;
+    const lines = [...(s.line_items || [])];
+    let i = lines.findIndex((l: any) => l.product_id === product.id);
+    if (i < 0) i = lines.findIndex((l: any) => l.product_id === extra.old_product_id);
+    if (i < 0) i = 0;
+    lines[i] = { ...(lines[i] || {}), qty, price, product_id: product.id, description: product.name, vat_rate: Number(product.vat_rate ?? lines[i]?.vat_rate ?? 20),
+      cost_price: Number(product.cost_price || 0), product_type: product.product_type || 'Service', short_description: product.short_description || '' };
+    const { old_product_id: _o, ...rest } = extra;
+    await db.RecurringSchedule.update(schedId, { line_items: lines, ...rest });
+  };
+  const renewService = async (svc: any, o: any = {}) => {
+    const product = await one('Product', svc.product_id);
+    const plan = planOf(product);
+    const months = Math.max(1, Math.round(Number(o.months) || plan.term_months || 12));
+    const from = svc.renewal_date || today();
+    const next = addMonths(from, months);
+    const qty = o.quantity != null && o.quantity !== '' ? Math.max(1, Math.round(Number(o.quantity))) : Number(svc.quantity || 1);
+    const price = o.unit_price != null && o.unit_price !== '' ? Number(o.unit_price) : Number(svc.unit_price || 0);
+    const changed = qty !== Number(svc.quantity || 1) || price !== Number(svc.unit_price || 0);
+    if (changed && svc.recurring_schedule_id && product) await setScheduleLine(svc.recurring_schedule_id, product, qty, price);
+    if (svc.contract_id) {
+      const c = await one('Contract', svc.contract_id);
+      if (c && c.status !== 'Cancelled') await db.Contract.update(c.id, { end_date: next, status: c.status === 'Draft' ? 'Draft' : 'Active', value: price * qty, notes: [c.notes, `Renewed ${today()} until ${next}`].filter(Boolean).join('\n') });
+    }
+    const steps = svc.steps || [];
+    return await db.ClientService.update(svc.id, {
+      renewal_date: next, quantity: qty, unit_price: price, status: overallStatus(steps, 'active'),
+      end_at_renewal: false, change_at_renewal: null, renewal_notified_for: null,
+      notes: addNote(svc, `Renewed ${today()} for ${months} month${months > 1 ? 's' : ''}, until ${next}${changed ? ` at ${qty} × £${price.toFixed(2)}` : ''}${o.by ? ` (${o.by})` : ''}`),
+    });
+  };
+  // Move a client from one plan to another, keeping agents, install links, billing schedule
+  // (re-priced) and, when both plans use the same template, the contract.
+  const changePlan = async (old: any, product: any, o: any = {}) => {
+    if (old.status === 'ended') throw new Error('That service has already ended.');
+    if (old.product_id === product.id) throw new Error('That is the plan they are already on. Use Renew to change the price or quantity.');
+    const client = await one('Client', old.client_id);
+    if (!client) throw new Error('The client no longer exists');
+    const oldPlan = planOf(await one('Product', old.product_id));
+    const plan = planOf(product);
+    const start = /^\d{4}-\d{2}-\d{2}$/.test(String(o.start_date || '')) ? o.start_date : today();
+    const svc = await createService(client, product, {
+      quantity: o.quantity ?? old.quantity, unit_price: o.unit_price, start_date: start, payg_mode: old.payg_mode || undefined,
+      source_type: 'change', source_id: old.id, notes: `Changed from ${old.plan_name} on ${today()}${o.by ? ` by ${o.by}` : ''}.`,
+    });
+    // Changing mid-term keeps the renewal date the client already has (co-terming).
+    const keepRenewal = old.renewal_date && old.renewal_date > start && svc.renewal_date;
+    const carry: any = { ...(keepRenewal ? { renewal_date: old.renewal_date } : {}), deployment_ids: old.deployment_ids || [], agents_carried: (!plan.netlock || oldPlan.netlock) && (!plan.threatdown || oldPlan.threatdown), replaces_id: old.id };
+    // Old-tools results belong to the devices, not the plan.
+    if (old.legacy_results?.length) carry.legacy_results = old.legacy_results;
+    if (old.legacy_runs?.length) carry.legacy_runs = old.legacy_runs;
+    const oldLegacy = (old.steps || []).find((x: any) => x.key === 'legacy');
+    if (oldLegacy && ['done', 'skipped'].includes(oldLegacy.status)) carry.steps = (svc.steps || []).map((x: any) => (x.key === 'legacy' ? { ...oldLegacy } : x));
+    if (old.recurring_schedule_id) {
+      if (plan.frequency !== 'None' && Number(svc.unit_price) > 0) {
+        await setScheduleLine(old.recurring_schedule_id, product, Number(svc.quantity || 1), Number(svc.unit_price || 0),
+          { old_product_id: old.product_id, frequency: plan.frequency, name: `${product.name} – ${svc.client_name}`, reference_entity_type: 'ClientService', reference_entity_id: svc.id });
+        carry.recurring_schedule_id = old.recurring_schedule_id;
+      } else await db.RecurringSchedule.update(old.recurring_schedule_id, { is_active: false }).catch(() => {});
+    }
+    if (old.contract_id) {
+      const c = await one('Contract', old.contract_id);
+      if (c && plan.contract_template_id && c.template_id === plan.contract_template_id && c.status !== 'Cancelled') {
+        await db.Contract.update(c.id, { title: `${product.name} – ${svc.client_name}`, value: Number(svc.unit_price || 0) * Number(svc.quantity || 1), linked_product_ids: [product.id],
+          end_date: (keepRenewal ? old.renewal_date : svc.renewal_date) || c.end_date || null, notes: [c.notes, `Plan changed to ${product.name} on ${today()}`].filter(Boolean).join('\n') });
+        carry.contract_id = c.id;
+      }
+    }
+    await db.ClientService.update(svc.id, carry);
+    if (old.monitoring_rule_id) await removeMonitoringRule(old.monitoring_rule_id).catch(() => {});
+    await db.ClientService.update(old.id, { status: 'ended', ended_at: new Date().toISOString(), monitoring_rule_id: null, end_at_renewal: false, change_at_renewal: null, replaced_by_id: svc.id,
+      notes: addNote(old, `Changed to ${product.name} on ${today()}${o.by ? ` by ${o.by}` : ''}`) });
+    // The NetLock tenant moves to the new plan's policy (agents pick it up; no reinstall).
+    if (plan.netlock && plan.netlock_policy && client.netlock_tenant_id) {
+      const tenant = await apiGet(`/v1/tenants/${parseInt(client.netlock_tenant_id)}`).catch(() => null);
+      if (tenant) await setTenantPolicy(tenant, plan.netlock_policy).catch(() => {});
+    }
+    return await runSteps({ ...svc, ...carry });
+  };
+  // Daily: flag renewals coming up, and carry out ends / changes booked for the renewal date.
+  const dailyRenewals = async () => {
+    const t = today();
+    const live = (await db.ClientService.list('-created_date', 1000)).filter((s: any) => s.status !== 'ended' && s.renewal_date);
+    const out: any[] = [];
+    const newlyDue: string[] = [];
+    for (const svc of live) {
+      try {
+        if (svc.renewal_date <= t && svc.end_at_renewal) {
+          await endService(svc, 'not renewed (ended on its renewal date)');
+          out.push({ id: svc.id, done: 'ended' });
+          await notifyStaff(`Service ended: ${svc.client_name}`, `${svc.plan_name} ended on its renewal date as booked. Billing and install links are off; agents are still on the devices.`, `/clients/${svc.client_id}`);
+          continue;
+        }
+        if (svc.renewal_date <= t && svc.change_at_renewal?.product_id) {
+          const product = await one('Product', svc.change_at_renewal.product_id);
+          if (!product) throw new Error('The plan it was changing to no longer exists');
+          const ns = await changePlan(svc, product, { ...svc.change_at_renewal, start_date: svc.renewal_date, by: svc.change_at_renewal.by });
+          out.push({ id: svc.id, done: 'changed', to: ns.id });
+          await notifyStaff(`Plan changed: ${svc.client_name}`, `${svc.plan_name} → ${product.name} on its renewal date, as booked. Check the new plan's steps.`, `/clients/${svc.client_id}`);
+          continue;
+        }
+        if (svc.end_at_renewal || svc.change_at_renewal?.product_id) continue;
+        const days = Math.ceil((new Date(`${svc.renewal_date}T12:00:00Z`).getTime() - new Date(`${t}T12:00:00Z`).getTime()) / 86400000);
+        if (days <= Number(svc.renewal_notice_days ?? 30)) {
+          const upd: any = {};
+          if (svc.status === 'active') upd.status = 'renewal_due';
+          if (svc.renewal_notified_for !== svc.renewal_date) { upd.renewal_notified_for = svc.renewal_date; newlyDue.push(`${svc.client_name}: ${svc.plan_name} ${days < 0 ? `was due ${-days} day${days === -1 ? '' : 's'} ago` : days === 0 ? 'is due today' : `in ${days} day${days === 1 ? '' : 's'}`} (${svc.renewal_date})`); }
+          if (Object.keys(upd).length) { await db.ClientService.update(svc.id, upd); out.push({ id: svc.id, flagged: true }); }
+        }
+      } catch (e) { out.push({ id: svc.id, error: errText(e) }); }
+    }
+    if (newlyDue.length) await notifyStaff(`Renewal${newlyDue.length > 1 ? 's' : ''} coming up (${newlyDue.length})`, `${newlyDue.join('\n')}\n\nRenew, change or end them on Managed Services → Renewals.`, '/managed-services');
+    return { checked: live.length, results: out };
+  };
+
   try {
     if (isTrigger) {
+      if (body.event.entity_name === 'Ticket') {
+        if (body.event.type !== 'update' || !(body.changed_fields || []).includes('status')) return Response.json({ ok: true, ignored: 'no status change' });
+        const t = await one('Ticket', body.event.entity_id);
+        if (!t) return Response.json({ ok: true, ignored: 'record gone' });
+        return Response.json({ ok: true, result: await onTicketResolved(t) });
+      }
       if (body.event.type === 'delete') return Response.json({ ok: true, ignored: 'delete' });
       const changed: string[] = body.changed_fields || [];
       if (body.event.type === 'update' && !changed.includes('status') && !changed.includes('items')) return Response.json({ ok: true, ignored: 'no status change' });
@@ -351,7 +603,7 @@ Deno.serve(async (req) => {
         db.ContractTemplate.list('name', 100).catch(() => []),
       ]);
       return Response.json({
-        netlock_policies: policies, threatdown: tdConfigured(), kinds: KIND_LABEL,
+        netlock_policies: policies, threatdown: tdConfigured(), kinds: KIND_LABEL, threatdown_products: TD_PRODUCTS,
         sla_policies: slas.map((s: any) => ({ id: s.id, name: s.name })),
         contract_templates: templates.filter((t: any) => t.is_active !== false).map((t: any) => ({ id: t.id, name: t.name })),
       });
@@ -448,11 +700,113 @@ Deno.serve(async (req) => {
     if (body.action === 'end') {
       if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can end a service' }, { status: 403 });
       const svc = await loadService();
-      if (svc.recurring_schedule_id) await db.RecurringSchedule.update(svc.recurring_schedule_id, { is_active: false }).catch(() => {});
-      for (const id of svc.deployment_ids || []) await db.AgentDeployment.update(id, { revoked: true }).catch(() => {});
-      if (svc.monitoring_rule_id) await removeMonitoringRule(svc.monitoring_rule_id).catch(() => {});
-      const s = await db.ClientService.update(svc.id, { status: 'ended', monitoring_rule_id: null, ended_at: new Date().toISOString(), notes: [svc.notes, body.reason ? `Ended: ${body.reason}` : ''].filter(Boolean).join('\n') });
+      if (body.at_renewal) {
+        if (!svc.renewal_date) throw new Error('This service has no renewal date. End it now instead.');
+        const s = await db.ClientService.update(svc.id, { end_at_renewal: true, change_at_renewal: null, status: svc.status === 'renewal_due' ? overallStatus(svc.steps || [], 'active') : svc.status,
+          notes: addNote(svc, `Booked to end on ${svc.renewal_date} (${user.full_name || user.email})${body.reason ? `: ${body.reason}` : ''}`) });
+        return Response.json({ service: s });
+      }
+      return Response.json({ service: await endService(svc, body.reason || '') });
+    }
+
+    // Put the plan's ThreatDown products on the client's OneView site. preview → what would be added.
+    if (body.action === 'threatdown_products') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can change ThreatDown subscriptions' }, { status: 403 });
+      const svc = await loadService();
+      const [client, product] = await Promise.all([one('Client', svc.client_id), one('Product', svc.product_id)]);
+      if (!client?.threatdown_site_id) throw new Error('Link the client to a ThreatDown site first.');
+      const plan = planOf(product);
+      if (!plan.threatdown) throw new Error('This plan does not include ThreatDown.');
+      const seats = plan.per === 'device' ? Number(svc.quantity || 1) : 1;
+      if (body.preview) {
+        const x = await applyProducts(String(client.threatdown_site_id), plan.threatdown_products, seats, plan.threatdown_servers, true);
+        const site = await siteProducts(String(client.threatdown_site_id));
+        const d = productDiff(plan.threatdown_products, site, plan.threatdown_servers);
+        return Response.json({ site: client.threatdown_site_name, has: site.have.map(tdLabel), adds: d.missing.map(tdLabel), servers: d.servers_missing, seats, changes: x.plan });
+      }
+      const x: any = await applyProducts(String(client.threatdown_site_id), plan.threatdown_products, seats, plan.threatdown_servers);
+      const added = (x.after || []).filter((id: string) => !x.before.includes(id)).map(tdLabel);
+      await db.AuditLog.create({ action: 'update', entity_type: 'ClientService', entity_id: svc.id, changed_by: user.email, changed_at: new Date().toISOString(),
+        summary: `ThreatDown site ${client.threatdown_site_name || client.threatdown_site_id}: added ${added.join(', ') || 'nothing new'} for ${svc.plan_name}` }).catch(() => {});
+      return Response.json({ added, service: await runSteps(svc, 'threatdown') });
+    }
+
+    // ── Renewals panel
+    if (body.action === 'renew') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can renew a service' }, { status: 403 });
+      const svc = await loadService();
+      if (svc.status === 'ended') throw new Error('That service has ended. Add the plan again instead.');
+      return Response.json({ service: await renewService(svc, { months: body.months, quantity: body.quantity, unit_price: body.unit_price, by: user.full_name || user.email }) });
+    }
+
+    if (body.action === 'change_plan') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can change a plan' }, { status: 403 });
+      const svc = await loadService();
+      const product = await one('Product', body.product_id);
+      if (!product?.service_plan?.enabled) throw new Error('Choose a plan to change to');
+      if (product.id === svc.product_id) throw new Error('That is the plan they are already on. Use Renew to change the price or quantity.');
+      const by = user.full_name || user.email;
+      if (body.when === 'renewal') {
+        if (!svc.renewal_date) throw new Error('This service has no renewal date. Change it now instead.');
+        const live = (await db.ClientService.filter({ client_id: svc.client_id, product_id: product.id })).find((x: any) => x.status !== 'ended');
+        if (live) throw new Error(`${svc.client_name} already has ${product.name}.`);
+        const s = await db.ClientService.update(svc.id, {
+          change_at_renewal: { product_id: product.id, plan_name: product.name, quantity: body.quantity ?? svc.quantity, unit_price: body.unit_price ?? '', by, at: new Date().toISOString() },
+          end_at_renewal: false, status: svc.status === 'renewal_due' ? overallStatus(svc.steps || [], 'active') : svc.status,
+          notes: addNote(svc, `Booked to change to ${product.name} on ${svc.renewal_date} (${by})`),
+        });
+        return Response.json({ service: s });
+      }
+      return Response.json({ service: await changePlan(svc, product, { quantity: body.quantity, unit_price: body.unit_price, by }) });
+    }
+
+    if (body.action === 'cancel_scheduled') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can do this' }, { status: 403 });
+      const svc = await loadService();
+      const what = svc.end_at_renewal ? 'end' : svc.change_at_renewal?.plan_name ? `change to ${svc.change_at_renewal.plan_name}` : '';
+      const s = await db.ClientService.update(svc.id, { end_at_renewal: false, change_at_renewal: null, renewal_notified_for: null, notes: what ? addNote(svc, `Booked ${what} cancelled ${today()} (${user.full_name || user.email})`) : svc.notes });
       return Response.json({ service: s });
+    }
+
+    if (body.action === 'daily') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      return Response.json({ ok: true, ...(await dailyRenewals()) });
+    }
+
+    // ── Pay-as-you-go on a ticket
+    if (body.action === 'payg_for_ticket') {
+      const [t] = await db.Ticket.filter({ id: body.ticket_id });
+      if (!t) throw new Error('Ticket not found');
+      const ctx = await paygFor(t.client_id);
+      if (!ctx) return Response.json({ payg: null });
+      const q = await paygQuote(t, ctx);
+      const { credits: _c, ...quote } = q;
+      const invoices = (await ticketInvoices(t.id)).map((i: any) => ({ id: i.id, invoice_number: i.invoice_number, status: i.status, total: i.total }));
+      return Response.json({ payg: { service_id: ctx.svc.id, plan_name: ctx.svc.plan_name, rate: ctx.plan.payg_rate, block: ctx.plan.payg_block_minutes, min: ctx.plan.payg_min_minutes,
+        ...quote, low: q.mode === 'prepaid' && q.credit < q.low_line, short: q.mode === 'prepaid' && q.credit < q.total, charge: t.custom_fields?.payg_charge || null, invoices, resolved: RESOLVED.includes(t.status) } });
+    }
+
+    if (body.action === 'payg_charge') {
+      const [t] = await db.Ticket.filter({ id: body.ticket_id });
+      if (!t) throw new Error('Ticket not found');
+      const mins = body.minutes != null && body.minutes !== '' ? Number(body.minutes) : undefined;
+      return Response.json(await chargeTicket(t, user.full_name || user.email, mins));
+    }
+
+    if (body.action === 'payg_skip') {
+      const [t] = await db.Ticket.filter({ id: body.ticket_id });
+      if (!t) throw new Error('Ticket not found');
+      const cur = t.custom_fields?.payg_charge;
+      if (body.undo) {
+        if (cur?.invoice_id) throw new Error('This ticket was charged. Cancel or credit the invoice instead.');
+        const { payg_charge: _x, ...rest } = t.custom_fields || {};
+        await db.Ticket.update(t.id, { custom_fields: rest });
+        return Response.json({ charge: null });
+      }
+      if (cur) throw new Error('This ticket has already been dealt with for pay-as-you-go.');
+      const charge = { none: true, reason: String(body.reason || '').slice(0, 300), by: user.full_name || user.email, at: new Date().toISOString() };
+      await db.Ticket.update(t.id, { custom_fields: { ...(t.custom_fields || {}), payg_charge: charge } });
+      return Response.json({ charge });
     }
 
     // ── Old tools on PCs that already have NetLock: run the check/removal script through NetLock.

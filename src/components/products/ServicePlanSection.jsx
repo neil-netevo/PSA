@@ -130,6 +130,44 @@ const Select = ({ value, onChange, children }) => (
   <select value={value ?? ""} onChange={e => onChange(e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">{children}</select>
 );
 
+// Same rules as base44/shared/threatdownProducts.ts: MDR needs EDR, EDR includes EP, EP is the minimum.
+function tidyTd(list) {
+  const s = new Set(list);
+  if (s.has("mdr")) s.add("edr");
+  if (s.has("edr") || !s.size) s.add("ep");
+  return [...s];
+}
+function ThreatDownProducts({ plan, set, products }) {
+  const chosen = tidyTd(Array.isArray(plan.threatdown_products) ? plan.threatdown_products : ["ep"]);
+  const toggle = (id, on) => {
+    let next = on ? [...chosen, id] : chosen.filter(x => x !== id);
+    if (!on && id === "edr") next = next.filter(x => x !== "mdr");
+    if (!on && id === "ep") next = next.filter(x => !["edr", "mdr"].includes(x));
+    set({ threatdown_products: tidyTd(next) });
+  };
+  if (!products) return <p className="text-xs text-muted-foreground ml-6"><Loader2 className="h-3 w-3 animate-spin inline mr-1" />Loading ThreatDown products…</p>;
+  return (
+    <div className="ml-6 space-y-1.5 border-l border-border pl-3">
+      {products.map(p => {
+        const implied = (p.id === "ep" && chosen.includes("edr")) || (p.id === "edr" && chosen.includes("mdr"));
+        return (
+          <label key={p.id} className={`flex items-start gap-2 text-sm ${implied ? "opacity-70" : "cursor-pointer"}`}>
+            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={chosen.includes(p.id)} disabled={implied} onChange={e => toggle(p.id, e.target.checked)} />
+            <span>{p.label}
+              {(p.note || p.needs || implied) && <span className="block text-[11px] text-muted-foreground">{implied ? (p.id === "ep" ? "Included with EDR" : "Needed for MDR") : p.needs ? "Needs EDR, which is ticked with it" : p.note}</span>}
+            </span>
+          </label>
+        );
+      })}
+      <label className="flex items-start gap-2 text-sm cursor-pointer pt-1">
+        <input type="checkbox" className="mt-0.5 h-4 w-4" checked={!!plan.threatdown_servers} onChange={e => set({ threatdown_servers: e.target.checked })} />
+        <span>Cover servers too<span className="block text-[11px] text-muted-foreground">Workstations and servers, not workstations only.</span></span>
+      </label>
+      <p className="text-[11px] text-muted-foreground">When a client is set up, the PSA checks their ThreatDown site has these and offers to add any that are missing. It never removes products from a site.</p>
+    </div>
+  );
+}
+
 /** Product page: what a client gets when they take this product as a service plan. */
 export default function ServicePlanSection({ product, setProduct }) {
   const plan = product.service_plan || {};
@@ -180,7 +218,8 @@ export default function ServicePlanSection({ product, setProduct }) {
             <div className="space-y-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Agents and monitoring</p>
               <Check checked={v("netlock", true)} onChange={x => set({ netlock: x })} label="NetLock RMM agent" hint="Remote support, inventory and monitoring." />
-              <Check checked={v("threatdown", paid)} onChange={x => set({ threatdown: x })} label="ThreatDown endpoint protection" />
+              <Check checked={v("threatdown", paid)} onChange={x => set({ threatdown: x })} label="ThreatDown" hint="Security agent and the ThreatDown products below on the client's OneView site." />
+              {v("threatdown", paid) && <ThreatDownProducts plan={plan} set={set} products={opts?.threatdown_products} />}
               <Field label="NetLock policy for new tenants" hint={kind === "managed" ? "Assigned when the PSA creates the client's NetLock tenant." : "Use a policy with the tray icon on and remote control set to ask the user first."}>
                 <Select value={v("netlock_policy", kind === "managed" ? "" : "Netevo Essentials")} onChange={x => set({ netlock_policy: x })}>
                   <option value="">None</option>
@@ -207,12 +246,16 @@ export default function ServicePlanSection({ product, setProduct }) {
                     <Field label="Charged in blocks of (min)"><Input type="number" value={v("payg_block_minutes", 15)} onChange={e => set({ payg_block_minutes: Number(e.target.value) })} /></Field>
                     <Field label="Minimum (min)"><Input type="number" value={v("payg_min_minutes", 15)} onChange={e => set({ payg_min_minutes: Number(e.target.value) })} /></Field>
                   </div>
-                  <Field label="New clients default to">
-                    <Select value={v("payg_default_mode", "prepaid")} onChange={x => set({ payg_default_mode: x })}>
-                      <option value="prepaid">Prepaid credit</option>
-                      <option value="pay_after">Pay after each job</option>
-                    </Select>
-                  </Field>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="New clients default to">
+                      <Select value={v("payg_default_mode", "prepaid")} onChange={x => set({ payg_default_mode: x })}>
+                        <option value="prepaid">Prepaid credit</option>
+                        <option value="pay_after">Pay after each job</option>
+                      </Select>
+                    </Field>
+                    <Field label="Warn when credit covers less than (min)"><Input type="number" value={v("payg_low_credit_minutes", 60)} onChange={e => set({ payg_low_credit_minutes: Number(e.target.value) })} /></Field>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">A ticket's recorded time is charged when it's resolved: from prepaid credit, or as a draft invoice to send.</p>
                 </>
               ) : (
                 <>
