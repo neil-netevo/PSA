@@ -20,6 +20,7 @@ import { formatDate } from "@/lib/utils";
 import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
+import CardPaymentModal from "@/components/payments/CardPaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceEmailModal from "@/components/invoices/InvoiceEmailModal";
@@ -146,6 +147,7 @@ export default function InvoiceDetail() {
   const [saving, setSaving] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(null);
+  const [showCardLink, setShowCardLink] = useState(false);
   const [showManagePaymentsModal, setShowManagePaymentsModal] = useState(null);
   const [showRecurringModal, setShowRecurringModal] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
@@ -507,6 +509,11 @@ export default function InvoiceDetail() {
                 <CreditCard className="h-3.5 w-3.5" /> Payment
               </Button>
             )}
+            {!isPaid && !isWriteoff && !isCancelled && invoice.status !== "Draft" && (
+              <Button onClick={() => setShowCardLink(true)} size="sm" variant="outline" className="border-blue-600 text-blue-600 hover:bg-blue-50" title="Square card payment link">
+                <CreditCard className="h-3.5 w-3.5" /> Card link
+              </Button>
+            )}
             {more && (isPaid || invoice.status === "Partial") && (
               <Button onClick={() => printInvoiceReceipt(invoice, client)} size="sm" variant="outline" className="border-teal-600 text-teal-600 hover:bg-teal-50">
                 <Printer className="h-3.5 w-3.5" /> Receipt
@@ -800,6 +807,7 @@ export default function InvoiceDetail() {
           onSave={() => { setShowEditModal(false); setInvoice(null); setTimeout(() => base44.entities.Invoice.get(id).then(setInvoice), 100); }}
         />
       )}
+      {showCardLink && <CardPaymentModal invoice={invoice} onClose={() => setShowCardLink(false)} onPaid={() => base44.entities.Invoice.get(id).then(setInvoice)} />}
       {showPaymentModal && (
         <RecordPaymentModal
           invoice={showPaymentModal}

@@ -194,9 +194,11 @@ Deno.serve(async (req) => {
         })),
       };
       // One row per machine: the latest stage replaces the earlier one.
+      const seen = (dep.devices || []).some((d: any) => d.hostname && d.hostname === entry.hostname);
       const devices = (dep.devices || []).filter((d: any) => d.hostname !== entry.hostname).concat([entry]).slice(-200);
       const patch: any = { devices, last_used_at: now };
-      if (entry.stage === 'started') patch.use_count = (dep.use_count || 0) + 1;
+      // A use is a new computer: running it again on the same one (a retry) doesn't use up a place.
+      if (entry.stage === 'started' && !seen) patch.use_count = (dep.use_count || 0) + 1;
       await db.AgentDeployment.update(dep.id, patch);
 
       if (entry.stage === 'finished') {

@@ -181,20 +181,20 @@ export function generateManagedReportPdf(report, edits) {
   // ── SECURITY ─────────────────────────────────────────────────
   if (report.security) {
     y = checkPageBreak(doc, y, 35);
-    y = addSectionHeader(doc, "Security Overview (Webroot)", y);
+    y = addSectionHeader(doc, "Security Overview (ThreatDown)", y);
     if (report.security.active_infection) {
       doc.setFillColor(254, 202, 202);
       doc.roundedRect(margin, y, contentWidth, 10, 2, 2, "F");
       doc.setFontSize(8);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(153, 27, 27);
-      doc.text(`ACTIVE INFECTION DETECTED — ${report.security.pcs_infected_24h} PC(s) currently infected. Contact us urgently.`, margin + 3, y + 6.5);
+      doc.text(`ACTIVE THREAT — ${report.security.infected_devices ?? report.security.pcs_infected_24h} device(s) have a threat not yet removed. Contact us urgently.`, margin + 3, y + 6.5);
       doc.setFont("helvetica", "normal");
       y += 14;
     }
     const secMetrics = [
-      { label: "Managed Endpoints", value: String(report.security.total_managed || 0), color: [30, 41, 59] },
-      { label: "Infected (24h)", value: String(report.security.pcs_infected_24h || 0), color: report.security.pcs_infected_24h > 0 ? [220, 38, 38] : [22, 163, 74] },
+      { label: "Protected Devices", value: String(report.security.total_managed || 0), color: [30, 41, 59] },
+      { label: "Threats Stopped (30d)", value: String(report.security.threats_30d ?? report.security.pcs_infected_24h ?? 0), color: [30, 41, 59] },
       { label: "Status", value: report.security.active_infection ? "Action Needed" : "Protected", color: report.security.active_infection ? [220, 38, 38] : [22, 163, 74] },
     ];
     secMetrics.forEach((m, i) => {

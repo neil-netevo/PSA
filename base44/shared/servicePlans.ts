@@ -24,6 +24,7 @@ export interface Plan {
   status_email: boolean;
   monthly_report: boolean;
   per: 'device' | 'client';
+  max_devices: number;        // most devices the plan can be installed on (0 = no limit), e.g. Family Tech 5
   frequency: 'Monthly' | 'Annually' | 'None';
   term_months: number;
   renewal_notice_days: number;
@@ -59,6 +60,7 @@ export function planOf(product: any): Plan {
     status_email: p.status_email ?? paid,
     monthly_report: p.monthly_report ?? paid,
     per: p.per === 'client' ? 'client' : 'device',
+    max_devices: Math.max(0, Math.round(Number(p.max_devices) || 0)),
     frequency: p.frequency || (paid ? (freqFromProduct || 'Monthly') : 'None'),
     term_months: Math.max(0, Number(p.term_months ?? (paid ? 12 : 0)) || 0),
     renewal_notice_days: Math.max(0, Number(p.renewal_notice_days ?? 30) || 0),

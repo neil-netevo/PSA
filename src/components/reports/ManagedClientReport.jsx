@@ -120,7 +120,7 @@ function DeviceCard({ device, aiReview, devIdx, editedOverview, editedRecs, onOv
         <div className="flex items-center gap-2">
           {device.rmm_status === "Online" ? <Wifi className="h-3 w-3 text-green-500" /> : device.rmm_status === "Offline" ? <WifiOff className="h-3 w-3 text-red-400" /> : null}
           {device.alerts_count > 0 && <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full font-medium">{device.alerts_count} alerts</span>}
-          {device.webroot_status === "INFECTED" && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">INFECTED</span>}
+          {(device.security_status || device.webroot_status) === "INFECTED" && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">INFECTED</span>}
           {aiReview && <HealthBadge score={aiReview.health_score} />}
           {aiReview && <span className={`text-xs border px-2 py-0.5 rounded-full font-medium ${PRIORITY_COLOR[aiReview.priority] || ""}`}>{aiReview.priority}</span>}
           {expanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
@@ -268,7 +268,7 @@ export default function ManagedClientReport() {
           <FileText className="h-5 w-5 text-blue-500" />
           <div>
             <h2 className="font-semibold text-base">Managed Services Client Report</h2>
-            <p className="text-xs text-muted-foreground">Comprehensive review pulling from contracts, invoices, support tickets, RMM monitoring and Webroot security — with AI-generated device analysis.</p>
+            <p className="text-xs text-muted-foreground">Comprehensive review pulling from contracts, invoices, support tickets, RMM monitoring and ThreatDown security — with AI-generated device analysis.</p>
           </div>
         </div>
 
@@ -452,19 +452,19 @@ export default function ManagedClientReport() {
 
           {/* Security */}
           {report.security && (
-            <Section icon={Shield} title="Security Overview" description="Webroot provides real-time antivirus and threat protection on your managed devices. An active infection means malware has been detected and needs addressing.">
+            <Section icon={Shield} title="Security Overview" description="ThreatDown provides real-time protection against malware and other threats on your managed devices. An active threat means something was found that has not been removed yet.">
               {report.security.active_infection && (
                 <div className="flex items-start gap-3 p-3 bg-red-100 border border-red-400 rounded-lg mb-4">
                   <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-bold text-sm text-red-800">Active Infection Detected</p>
-                    <p className="text-xs text-red-700">{report.security.pcs_infected_24h} PC(s) currently infected — immediate remediation required. Please contact us urgently.</p>
+                    <p className="font-bold text-sm text-red-800">Active Threat</p>
+                    <p className="text-xs text-red-700">{report.security.infected_devices ?? report.security.pcs_infected_24h} device(s) have a threat that has not been removed yet. Please contact us urgently.</p>
                   </div>
                 </div>
               )}
               <MetricGrid metrics={[
-                { label: "Managed Endpoints", value: report.security.total_managed },
-                { label: "Infected (24h)", value: report.security.pcs_infected_24h, color: report.security.pcs_infected_24h > 0 ? "text-red-600" : "text-green-600" },
+                { label: "Protected Devices", value: report.security.total_managed },
+                { label: "Threats Stopped (30d)", value: report.security.threats_30d ?? report.security.pcs_infected_24h ?? 0 },
                 { label: "Status", value: report.security.active_infection ? "Action Needed" : "Protected", color: report.security.active_infection ? "text-red-600" : "text-green-600" },
               ]} />
               {report.security.endpoints?.length > 0 && (

@@ -105,7 +105,6 @@ export default function AcronisReport() {
 
   // Summary stats
   const acronisCount = allClientData.filter(d => d.provider === "Acronis").length;
-  const webrootCount = allClientData.filter(d => d.provider === "Webroot").length;
   const noneCount = allClientData.filter(d => d.provider === "None").length;
   const totalStorage = records.reduce((s, r) => s + (r.backup_storage_bytes || 0), 0);
   const totalDevices = records.reduce((s, r) => s + (r.devices_protected || 0), 0);
@@ -115,10 +114,9 @@ export default function AcronisReport() {
   return (
     <div className="space-y-4">
       {/* Summary cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: "Acronis Clients", value: acronisCount, color: "text-blue-600", bg: "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/30" },
-          { label: "Webroot Clients", value: webrootCount, color: "text-green-600", bg: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/30" },
           { label: "No Provider", value: noneCount, color: "text-slate-500", bg: "bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700" },
           { label: "Backup Storage", value: formatBytes(totalStorage), color: "text-purple-600", bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30" },
           { label: "Devices Protected", value: totalDevices, color: "text-orange-600", bg: "bg-orange-50 border-orange-200 dark:bg-orange-900/20 dark:border-orange-700/30" },
@@ -137,7 +135,7 @@ export default function AcronisReport() {
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients..." className="pl-8 h-8 text-xs" />
         </div>
         <div className="flex gap-1">
-          {["All", "Acronis", "Webroot", "None"].map(p => (
+          {["All", "Acronis", "None"].map(p => (
             <button key={p} onClick={() => setFilterProvider(p)}
               className={`px-3 py-1 text-xs rounded-lg border transition-colors ${filterProvider === p ? "bg-blue-600 text-white border-blue-600" : "bg-background border-border text-muted-foreground hover:text-foreground"}`}>
               {p}

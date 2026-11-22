@@ -15,7 +15,6 @@ import RMMAutomations from "@/components/rmm/RMMAutomations";
 import RMMTenants from "@/components/rmm/RMMTenants";
 import RMMReports from "@/components/rmm/RMMReports";
 import RMMAIAssistant from "@/components/rmm/RMMAIAssistant";
-import WbrootSecurityReport from "@/components/rmm/WbrootSecurityReport";
 import ThreatdownSecurityReport from "@/components/rmm/ThreatdownSecurityReport";
 import RoboShadowDashboard from "@/components/rmm/RoboShadowDashboard";
 import NetLockAlertRules from "@/components/netlock/NetLockAlertRules";
@@ -26,7 +25,7 @@ import { DEFAULT_CONSOLE_URL, nlAll, nlOverview, tenantName, toLegacyDevice } fr
 const TITLES = {
   dashboard: "Dashboard", devices: "Devices", alerts: "Alerts", "alert-rules": "Alert rules", patching: "Patching",
   scripts: "Scripts", jobs: "Jobs", sensors: "Sensors", policies: "Policies", automations: "Automations",
-  tenants: "Tenants & sync", reports: "Reports", webroot: "Webroot", threatdown: "ThreatDown", roboshadow: "RoboShadow", ai: "AI assistant",
+  tenants: "Tenants & sync", reports: "Reports", threatdown: "ThreatDown", roboshadow: "RoboShadow", ai: "AI assistant",
 };
 
 function initialView() {
@@ -106,7 +105,6 @@ export default function RMM() {
             {view === "automations" && <RMMAutomations {...shared} />}
             {view === "tenants" && <RMMTenants {...shared} />}
             {view === "reports" && <RMMReports devices={legacyDevices} tenants={legacyTenants} clients={clients} />}
-            {view === "webroot" && <WbrootSecurityReport clients={clients} />}
             {view === "threatdown" && <ThreatdownSecurityReport clients={clients} />}
             {view === "roboshadow" && <RoboShadowDashboard clients={clients} />}
             {view === "ai" && <RMMAIAssistant devices={legacyDevices} tenants={legacyTenants} />}

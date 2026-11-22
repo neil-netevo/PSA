@@ -12,7 +12,6 @@ function formatBytes(bytes) {
 export default function SecurityMetricsDashboard({ isCompactView, records = [] }) {
 
   const acronisRecords = records.filter(r => r.security_provider === "Acronis");
-  const webrootRecords = records.filter(r => r.security_provider === "Webroot");
   const threatdownRecords = records.filter(r => r.security_provider && r.security_provider.includes("Threatdown"));
 
   const totalStorage = acronisRecords.reduce((s, r) => s + (r.backup_storage_bytes || 0), 0);
@@ -24,7 +23,6 @@ export default function SecurityMetricsDashboard({ isCompactView, records = [] }
 
   const statusItems = [
     { label: "Acronis Clients", value: acronisRecords.length, color: "blue" },
-    { label: "Webroot Clients", value: webrootRecords.length, color: "green" },
     { label: "Devices Protected", value: totalDevices, color: "purple", icon: Shield },
     { label: "Backup Storage", value: formatBytes(totalStorage), color: "indigo", icon: HardDrive },
     { label: "Backups OK", value: backupOk, color: "green", icon: CheckCircle2 },

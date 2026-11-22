@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { RenewalModal, ScheduledNote } from "@/components/clients/RenewalActions";
+import CardPaymentModal from "@/components/payments/CardPaymentModal";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -114,7 +115,7 @@ export function AddServiceModal({ client, plans, onClose, onAdded }) {
       </div>
       <div className="grid grid-cols-3 gap-2">
         {plan.per !== "client" && plan.kind !== "payg" && (
-          <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Devices / users</label><Input type="number" min={1} value={qty} onChange={e => setQty(e.target.value)} /></div>
+          <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Devices / users{plan.max_devices ? ` (max ${plan.max_devices})` : ""}</label><Input type="number" min={1} max={plan.max_devices || undefined} value={qty} onChange={e => setQty(e.target.value)} /></div>
         )}
         {plan.kind === "managed" && (
           <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Price each (ex VAT)</label><Input type="number" step="0.01" value={price} onChange={e => setPrice(e.target.value)} /></div>
@@ -151,7 +152,7 @@ function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
   const send = async () => {
     setBusy(true); setErr("");
     try {
-      const made = await deploy({ action: "create", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: service.plan_name, ...lg.payload });
+      const made = await deploy({ action: "create", client_id: client.id, service_id: service.id, netlock: plan.netlock, threatdown: plan.threatdown, label: service.plan_name, ...lg.payload });
       await deploy({ action: "email", deployment_id: made.link.id, to, message });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
       onDone(r.service, made.warning);
@@ -182,7 +183,7 @@ function UsbModal({ client, service, plan, tools, onClose, onDone }) {
   const make = async () => {
     setBusy(true); setErr("");
     try {
-      const made = await deploy({ action: "create", kind: "usb", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `USB: ${service.plan_name}`, ...lg.payload });
+      const made = await deploy({ action: "create", kind: "usb", client_id: client.id, service_id: service.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `USB: ${service.plan_name}`, ...lg.payload });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
       window.location.href = `${made.link.page}&f=usb${arm ? "&arm=1" : ""}`;
       onDone(r.service, made.warning);
@@ -379,6 +380,16 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
         <StatusBadge status={service.status} />
       </div>
       {!ended && <div className="mt-1"><ScheduledNote service={service} canManage={canManage} onDone={onChange} /></div>}
+      {!ended && service.device_usage && (plan?.netlock || plan?.threatdown) && (() => {
+        const u = service.device_usage;
+        const full = u.allowed != null && u.used >= u.allowed;
+        return (
+          <p className={`text-xs mt-1 ${u.allowed != null && u.used > u.allowed ? "text-red-600" : full ? "text-amber-700" : "text-muted-foreground"}`} title={u.devices?.join(", ")}>
+            Devices: {u.used}{u.allowed != null ? ` of ${u.allowed}` : ""}
+            {u.allowed != null && u.used > u.allowed ? " · over the plan's limit" : full ? " · plan is full, new installs are blocked" : u.allowed != null ? ` · ${u.left} left` : ""}
+          </p>
+        );
+      })()}
 
       {service.kind === "payg" && !ended && (
         <div className="mt-2 flex items-center gap-2 flex-wrap text-xs">
@@ -389,6 +400,7 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
             <button key={k} disabled={!!busy} onClick={() => act("mode", { action: "set_payg_mode", service_id: service.id, payg_mode: k })}
               className={`px-2 py-0.5 rounded border ${service.payg_mode === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
+          <button className="ml-auto text-primary hover:underline" onClick={() => setModal("topup")}>Card top-up link</button>
         </div>
       )}
 
@@ -455,6 +467,7 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
       {(modal === "legacy_check" || modal === "legacy_remove") && <LegacyNetlockModal service={service} plan={plan || {}} tools={tools} startMode={modal === "legacy_remove" ? "remove" : "check"} onClose={() => setModal(null)} onChange={onChange} />}
       {modal === "email" && <EmailInstallModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
       {modal === "remove" && <RemoveServiceModal service={service} isAdmin={isAdmin} onClose={() => setModal(null)} onDone={(s, deletedId) => { if (deletedId) onDeleted?.(deletedId); else if (s) onChange(s); }} />}
+      {modal === "topup" && <CardPaymentModal client={client} serviceId={service.id} onClose={() => setModal(null)} onPaid={() => act("payg", { action: "run_step", service_id: service.id, step: "payg" })} />}
       {modal === "renewal" && <RenewalModal service={service} plans={plans} onClose={() => setModal(null)} onDone={(s, reload) => { if (reload) onReload?.(); else if (s) onChange(s); }} />}
       {modal === "usb" && <UsbModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
     </div>

@@ -18,7 +18,6 @@ import {
 import { printProductSheet } from "@/utils/productSheetPdf";
 import ProductSuppliers from "@/components/products/ProductSuppliers";
 import ProductWarrantyRMA from "@/components/products/ProductWarrantyRMA";
-import ServiceProvisioningSection from "@/components/products/ServiceProvisioningSection";
 import ServicePlanSection from "@/components/products/ServicePlanSection";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
@@ -875,10 +874,6 @@ export default function ProductDetail() {
             <ServicePlanSection product={product} setProduct={setProduct} />
           ) : null}
 
-          {/* Legacy provisioning tasks: only shown where some are still assigned */}
-          {product.provisioning_tasks?.length > 0 && (
-            <ServiceProvisioningSection product={product} setProduct={setProduct} />
-          )}
 
 
 

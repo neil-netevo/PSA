@@ -41,7 +41,7 @@ export default function EssentialsInstallCard({ ticket, onTicketChange }) {
       const r = await base44.functions.invoke("managedServices", { action: "essentials_for_ticket", ticket_id: ticket.id });
       if (r.data?.error) throw new Error(r.data.error);
       const made = await base44.functions.invoke("agentDeploy", {
-        action: "create", client_id: ticket.client_id, netlock: true, threatdown: !!r.data.plan?.threatdown,
+        action: "create", client_id: ticket.client_id, service_id: r.data.service?.id, netlock: true, threatdown: !!r.data.plan?.threatdown,
         label: `Ticket ${ticket.ticket_number || ""}`.trim(), expires_days: 7, max_uses: 3,
       });
       if (made.data?.error || made.data?.success === false) throw new Error(made.data?.error || "Could not make the install link");

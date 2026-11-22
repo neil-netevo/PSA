@@ -220,6 +220,10 @@ export default function ServicePlanSection({ product, setProduct }) {
               <Check checked={v("netlock", true)} onChange={x => set({ netlock: x })} label="NetLock RMM agent" hint="Remote support, inventory and monitoring." />
               <Check checked={v("threatdown", paid)} onChange={x => set({ threatdown: x })} label="ThreatDown" hint="Security agent and the ThreatDown products below on the client's OneView site." />
               {v("threatdown", paid) && <ThreatDownProducts plan={plan} set={set} products={opts?.threatdown_products} />}
+              <Field label="Maximum devices" hint={`Most devices the agents can be installed on for one client, e.g. 5 for Family Tech. Leave empty for no limit.${v("per", "device") === "device" && paid ? " Per-device plans are also limited to the number the client pays for." : ""}`}>
+                <Input type="number" min={0} className="w-28" value={plan.max_devices || ""} placeholder="No limit"
+                  onChange={e => set({ max_devices: e.target.value === "" ? 0 : Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
+              </Field>
               <Field label="NetLock policy for new tenants" hint={kind === "managed" ? "Assigned when the PSA creates the client's NetLock tenant." : "Use a policy with the tray icon on and remote control set to ask the user first."}>
                 <Select value={v("netlock_policy", kind === "managed" ? "" : "Netevo Essentials")} onChange={x => set({ netlock_policy: x })}>
                   <option value="">None</option>

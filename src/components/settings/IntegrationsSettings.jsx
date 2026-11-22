@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, CheckCircle2, Clock, Link2, Play, PlugZap, RefreshCw, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, CreditCard, Link2, Play, PlugZap, RefreshCw, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
 
 // Settings → Integrations: ThreatDown OneView connection, client ↔ site mapping and device
 // review. Reads ThreatDown only; saves to the PSA's own Client / Asset fields (admin only).
@@ -70,7 +70,7 @@ function Connection({ onConnected }) {
             <CheckCircle2 className="h-4 w-4" /> Connected, {test.site_count} site{test.site_count === 1 ? "" : "s"} · {test.mapped_count} client{test.mapped_count === 1 ? "" : "s"} mapped
           </p>
         ) : <ErrorBox text={test?.error} detail={test?.detail} />}
-      <p className="text-xs text-muted-foreground">Read-only: the PSA never changes anything in ThreatDown.</p>
+      <p className="text-xs text-muted-foreground">Reads ThreatDown, apart from adding a plan's products to a client's site when you confirm it on their service.</p>
     </Card>
   );
 }
@@ -358,6 +358,37 @@ function ReportSettings() {
 
 // ---------------------------------------------------------------- page
 
+// ---------------------------------------------------------------- Square card payments
+
+function SquareCard() {
+  const [s, setS] = useState(null);
+  const load = () => base44.functions.invoke("squarePayments", { action: "status" }).then((r) => setS(r.data)).catch((e) => setS({ error: e?.response?.data?.error || e.message }));
+  useEffect(() => { load(); }, []);
+  return (
+    <Card icon={CreditCard} title="Square card payments" right={s?.configured && <Button size="sm" variant="outline" onClick={() => { setS(null); load(); }}><RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Test</Button>}>
+      {!s ? <p className="text-sm text-muted-foreground">Checking…</p> : !s.configured ? (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-900 dark:text-amber-200 space-y-1">
+          <p className="font-medium">Not connected</p>
+          <p>In the Square Developer dashboard, open your application → <b>Credentials</b> (Production) and copy the access token. Add to <code>/srv/netevo-psa/.env</code>:</p>
+          <pre className="text-xs bg-background/60 rounded p-2 whitespace-pre-wrap">SQUARE_ACCESS_TOKEN=…{"\n"}SQUARE_ENVIRONMENT=production{"\n"}SQUARE_WEBHOOK_SIGNATURE_KEY=…   (from the webhook below)</pre>
+          <p>then run <code>docker compose up -d app</code>.</p>
+        </div>
+      ) : s.error ? <ErrorBox text={s.error} /> : (
+        <p className="text-sm flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2 className="h-4 w-4" /> Connected{s.sandbox ? " (sandbox)" : ""} · location {s.location?.name} ({s.location?.currency})
+        </p>
+      )}
+      {s && !s.error && (
+        <div className="text-xs text-muted-foreground space-y-1">
+          <p>Webhook (Square → Webhooks → Add subscription, event <code>payment.updated</code>): <code className="select-all">{s.webhook_url}</code>{" "}
+            {s.webhook_signed ? <span className="text-emerald-700">· signature key set</span> : <span className="text-amber-700">· add its signature key as SQUARE_WEBHOOK_SIGNATURE_KEY</span>}</p>
+          <p>Without the webhook, payments are still picked up by a check every 10 minutes. Card links: invoice page → Card link, the client portal's Pay by card, and pay-as-you-go top-ups.</p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function IntegrationsSettings() {
   const [me, setMe] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -377,6 +408,7 @@ export default function IntegrationsSettings() {
       {connected && <Mapping onReview={setReview} />}
       {connected && review && <Devices client={review} onClose={() => setReview(null)} />}
       <ReportSettings />
+      <SquareCard />
     </div>
   );
 }

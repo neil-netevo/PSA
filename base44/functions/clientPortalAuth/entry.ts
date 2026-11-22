@@ -1,6 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 import { companyFor } from '../../shared/company.ts';
+import { portalSecurityReport } from '../../shared/portalSecurity.ts';
+import { invoiceCardLink, squareConfigured } from '../../shared/square.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL');
@@ -225,7 +227,35 @@ Deno.serve(async (req) => {
         assets,
         quotes: quotes.filter(q => q.status !== 'Draft'),
         client,
+        card_payments: squareConfigured(),
       });
+    }
+
+    // ── Pay an invoice by card (Square checkout page) ──────────────────────────
+    if (action === 'invoice_pay_link') {
+      const { client_id, invoice_id } = body;
+      if (!client_id || !email || !invoice_id) return Response.json({ error: 'Missing params' }, { status: 400 });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const client = clients.find(c => c.id === client_id);
+      if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      const [inv] = await base44.asServiceRole.entities.Invoice.filter({ id: invoice_id });
+      if (!inv || inv.client_id !== client.id) return Response.json({ error: 'Invoice not found' }, { status: 404 });
+      if (!squareConfigured()) return Response.json({ error: 'Card payments are not available yet. Please contact us to pay.' }, { status: 503 });
+      try {
+        const cp = await invoiceCardLink(base44.asServiceRole.entities, inv, { by: email, source: 'portal', email });
+        return Response.json({ success: true, url: cp.url });
+      } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }); }
+    }
+
+    // ── Security tab: ThreatDown, last 30 days ─────────────────────────────────
+    if (action === 'security_report') {
+      const { client_id } = body;
+      if (!client_id || !email) return Response.json({ error: 'Missing client_id or email' }, { status: 400 });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const client = clients.find(c => c.id === client_id);
+      if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      try { return Response.json({ success: true, data: await portalSecurityReport(client) }); }
+      catch (e) { console.error('[clientPortalAuth] security_report:', (e as Error).message); return Response.json({ error: 'The security report is not available right now. Please try again later.' }, { status: 502 }); }
     }
 
     // ── Update client details ──────────────────────────────────────────────────

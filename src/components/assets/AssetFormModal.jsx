@@ -196,7 +196,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                   }}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring"
                 >
-                  {["None", "Webroot", "Threatdown EP", "Threatdown EDR", "Threatdown MDR", "Huntress", "Robo Shadow"].map(v => (
+                  {["None", "Threatdown EP", "Threatdown EDR", "Threatdown MDR", "Huntress", "Robo Shadow", ...(form.security_software === "Webroot" ? ["Webroot"] : [])].map(v => (
                     <option key={v} value={v}>{v === "None" ? "— None —" : v}</option>
                   ))}
                 </select>

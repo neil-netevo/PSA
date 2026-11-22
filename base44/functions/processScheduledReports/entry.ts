@@ -160,7 +160,7 @@ Deno.serve(async (req) => {
         } else if (schedule.report_type === 'security_backup') {
           reportLabel = 'Security & Backup Report';
           subject = `${reportLabel} — ${todayStr}`;
-          body = `Your scheduled Security & Backup Report is due today (${todayStr}).<br><br>Please log in to the portal to review Acronis and Webroot statuses.`;
+          body = `Your scheduled Security & Backup Report is due today (${todayStr}).<br><br>Please log in to the portal to review Acronis and ThreatDown statuses.`;
         }
 
         // Send emails via Resend (supports external addresses)

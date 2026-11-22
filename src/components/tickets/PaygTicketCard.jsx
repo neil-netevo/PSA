@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, PoundSterling, AlertTriangle, CheckCircle2 } from "lucide-react";
+import CardPaymentModal from "@/components/payments/CardPaymentModal";
 
 const errMsg = (e) => e?.response?.data?.error || e?.message || String(e);
 const money = (n) => `£${Number(n || 0).toFixed(2)}`;
@@ -24,6 +25,7 @@ export default function PaygTicketCard({ ticket, onTicketChange }) {
   const [err, setErr] = useState("");
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState("");
+  const [topup, setTopup] = useState(false);
 
   const load = async () => {
     const r = await call({ action: "payg_for_ticket", ticket_id: ticket.id }).catch(() => ({ payg: null }));
@@ -81,6 +83,7 @@ export default function PaygTicketCard({ ticket, onTicketChange }) {
             <p className={`text-xs flex items-start gap-1.5 ${p.short || p.low ? "text-amber-700" : "text-muted-foreground"}`}>
               {(p.short || p.low) && <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />}
               Credit {money(p.credit)}{p.short && p.minutes ? `: not enough for this ticket, the rest goes on the invoice` : p.low ? ": running low, ask them to top up" : ""}
+              {(p.short || p.low) && <button className="text-primary hover:underline ml-1" onClick={() => setTopup(true)}>Card top-up link</button>}
             </p>
           )}
           {p.invoices?.length > 0 && <p className="text-xs text-amber-700">This ticket already has invoice {p.invoices.map((i) => i.invoice_number).join(", ")}, so it won't be charged automatically.</p>}
@@ -100,6 +103,7 @@ export default function PaygTicketCard({ ticket, onTicketChange }) {
         </div>
       )}
       {err && <p className="text-[11px] text-red-600 mt-1">{err}</p>}
+      {topup && <CardPaymentModal client={{ id: ticket.client_id }} serviceId={p.service_id} onClose={() => setTopup(false)} onPaid={load} />}
     </div>
   );
 }

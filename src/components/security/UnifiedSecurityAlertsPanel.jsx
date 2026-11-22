@@ -87,7 +87,6 @@ export default function UnifiedSecurityAlertsPanel() {
     byProvider: {
       ThreatDown: alerts.filter(a => a.status === "active" && a.provider === "ThreatDown").length,
       RoboShadow: alerts.filter(a => a.status === "active" && a.provider === "RoboShadow").length,
-      Webroot: alerts.filter(a => a.status === "active" && a.provider === "Webroot").length,
     },
   };
 
@@ -155,7 +154,6 @@ export default function UnifiedSecurityAlertsPanel() {
               <option value="all">All Providers</option>
               <option value="ThreatDown">ThreatDown</option>
               <option value="RoboShadow">RoboShadow</option>
-              <option value="Webroot">Webroot</option>
             </select>
             <select value={filter.severity} onChange={e => setFilter(f => ({ ...f, severity: e.target.value }))} className="text-xs rounded-md border border-input bg-background px-2 py-1">
               <option value="all">All Severities</option>

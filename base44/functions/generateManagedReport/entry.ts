@@ -1,6 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor } from '../../shared/company.ts';
 import { apiGetAll } from '../../shared/netlockApi.ts';
+import { getSite, isConfigured as tdConfigured, listDetections, listSiteEndpoints } from '../../shared/threatdownApi.ts';
+import { unresolved } from '../../shared/portalSecurity.ts';
 
 // Format an ISO/date-only string as UK dd-mm-yyyy (matches the app's frontend formatDate helper).
 function fmtUK(value: string | undefined | null): string {
@@ -43,55 +45,29 @@ async function getPatchData(client) {
   }
 }
 
-const BASE_API = 'https://unityapi.webrootcloudav.com/service/api';
-const GSM_API = `${BASE_API}/console/gsm`;
-
-async function getWebrootToken() {
-  const username = Deno.env.get('WEBROOT_USERNAME');
-  const password = Deno.env.get('WEBROOT_PASSWORD');
-  const clientId = Deno.env.get('WEBROOT_PARTNER_ID');
-  const clientSecret = Deno.env.get('WEBROOT_API_KEY');
-  if (!username || !password || !clientId || !clientSecret) return null;
-
-  const res = await fetch('https://unityapi.webrootcloudav.com/auth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'password', username, password, client_id: clientId, client_secret: clientSecret, scope: 'Console.GSM' }),
-  });
-  if (!res.ok) return null;
-  const { access_token } = await res.json();
-  return access_token;
-}
-
-async function getWebrootSiteData(gsmKey, clientName, token) {
-  const headers = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
-  const res = await fetch(`${GSM_API}/${gsmKey}/sites`, { headers });
-  if (!res.ok) return null;
-  const data = await res.json();
-  const sites = data?.Sites || [];
-  const nameLower = clientName.toLowerCase().trim();
-  const site = sites.find(s => (s.SiteName || '').toLowerCase().trim() === nameLower)
-    || sites.find(s => (s.SiteName || '').toLowerCase().includes(nameLower) || nameLower.includes((s.SiteName || '').toLowerCase()));
-  if (!site) return null;
-
-  // Get endpoint details
-  const epRes = await fetch(`${GSM_API}/${gsmKey}/sites/${site.SiteId}/endpoints?pageSize=500&pageNr=1`, { headers });
-  const epData = epRes.ok ? await epRes.json() : {};
-  const endpoints = epData?.Endpoints || [];
-
+// ThreatDown for the client's site: endpoints and the last 30 days of detections.
+async function getThreatDownSiteData(client) {
+  if (!client.threatdown_site_id || !tdConfigured()) return null;
+  const site = await getSite(String(client.threatdown_site_id));
+  if (!site?.nebula_account_id) return null;
+  const [endpoints, detections] = await Promise.all([listSiteEndpoints(site.nebula_account_id), listDetections([site.nebula_account_id], 10)]);
+  const since = Date.now() - 30 * 86400000;
+  const recent = detections.filter(d => d.detected_at && new Date(d.detected_at).getTime() >= since);
+  const open = unresolved(recent);
+  const active = new Set([...open.threats.map(d => String(d.machine_name || '').toLowerCase()), ...open.threatDevices]);
   return {
-    site_name: site.SiteName,
-    total_endpoints: site.TotalEndpoints || 0,
-    pcs_infected_24h: site.PCsInfected24 || 0,
-    active_infection: site.Infect || false,
+    site_name: site.name,
+    total_endpoints: endpoints.length,
+    threats_30d: recent.length,
+    infected_devices: open.threatDevices.size,
+    active_infection: open.threatDevices.size > 0,
     endpoints: endpoints.map(ep => ({
-      name: ep.HostName,
-      status: ep.AgentStatus,
-      last_seen: ep.LastPollDate,
-      infected: ep.InfectedNow || false,
-      last_infected: ep.LastInfected,
-      os: ep.OSName,
-    }))
+      name: ep.hostname,
+      os: ep.os,
+      last_seen: ep.last_seen,
+      infected: active.has((ep.hostname || '').toLowerCase()) || active.has(String(ep.id).toLowerCase()),
+      protected: ep.protected,
+    })),
   };
 }
 
@@ -111,7 +87,7 @@ async function generateAIDeviceReview(devices, clientName) {
     if (d.warranty_expiry) parts.push(`Warranty Expiry: ${d.warranty_expiry}`);
     if (d.status) parts.push(`Status: ${d.status}`);
     if (d.alerts_count) parts.push(`Active Alerts: ${d.alerts_count}`);
-    if (d.webroot_status) parts.push(`Security: ${d.webroot_status}`);
+    if (d.security_status) parts.push(`Security: ${d.security_status}`);
     if (d.open_tickets) parts.push(`Open Tickets: ${d.open_tickets}`);
     return `Device ${i + 1}:\n  ${parts.join('\n  ')}`;
   }).join('\n\n');
@@ -228,18 +204,12 @@ Deno.serve(async (req) => {
   // 6. NetLock patch data
   const patchData = await getPatchData(client);
 
-  // 7. Webroot security data
-  let webrootData = null;
+  // 7. ThreatDown security data
+  let securityData = null;
   try {
-    const webrootToken = await getWebrootToken();
-    if (webrootToken) {
-      const gsmKey = Deno.env.get('WEBROOT_GSM_KEY');
-      if (gsmKey) {
-        webrootData = await getWebrootSiteData(gsmKey, client.company_name, webrootToken);
-      }
-    }
+    securityData = await getThreatDownSiteData(client);
   } catch (e) {
-    console.log('[generateManagedReport] Webroot fetch failed:', e.message);
+    console.log('[generateManagedReport] ThreatDown fetch failed:', e.message);
   }
 
   // 7. Build unified device list (merge assets + RMM nodes)
@@ -288,10 +258,10 @@ Deno.serve(async (req) => {
         open_tickets: openTickets.filter(t => t.asset_id === node.asset_id).length,
       };
     }
-    // Tag webroot infection status
-    if (webrootData) {
-      const ep = webrootData.endpoints.find(e => (e.name || '').toLowerCase() === (node.name || '').toLowerCase());
-      if (ep) deviceMap[key].webroot_status = ep.infected ? 'INFECTED' : 'Clean';
+    // Tag ThreatDown status
+    if (securityData) {
+      const ep = securityData.endpoints.find(e => (e.name || '').toLowerCase() === (node.name || '').toLowerCase());
+      if (ep) deviceMap[key].security_status = ep.infected ? 'INFECTED' : 'Clean';
     }
   });
 
@@ -325,7 +295,7 @@ ${devices.map((d, i) => {
   if (d.purchase_date) parts.push(`Purchase Date: ${d.purchase_date}`);
   if (d.warranty_expiry) parts.push(`Warranty Expiry: ${d.warranty_expiry}`);
   if (d.alerts_count) parts.push(`Active Alerts: ${d.alerts_count}`);
-  if (d.webroot_status) parts.push(`Security Status: ${d.webroot_status}`);
+  if (d.security_status) parts.push(`Security Status: ${d.security_status}`);
   if (d.open_tickets) parts.push(`Open Tickets: ${d.open_tickets}`);
   if (d.managed_backup === false) parts.push('Managed Backup: No');
   if (d.auto_patching === false) parts.push('Auto Patching: No');
@@ -411,12 +381,13 @@ Respond in JSON with this structure:
         created: t.created_date,
       })),
     },
-    security: webrootData ? {
-      site_name: webrootData.site_name,
-      total_managed: webrootData.total_endpoints,
-      active_infection: webrootData.active_infection,
-      pcs_infected_24h: webrootData.pcs_infected_24h,
-      endpoints: webrootData.endpoints,
+    security: securityData ? {
+      site_name: securityData.site_name,
+      total_managed: securityData.total_endpoints,
+      active_infection: securityData.active_infection,
+      infected_devices: securityData.infected_devices,
+      threats_30d: securityData.threats_30d,
+      endpoints: securityData.endpoints,
     } : null,
     devices,
     ai_review: aiReview,
@@ -524,12 +495,12 @@ body{font-family:Arial,sans-serif;color:#1e293b;background:#f8fafc;margin:0;padd
 
   ${security ? `
   <div class="section">
-    <h2>Security Overview (Webroot)</h2>
-    <p style="font-size:12px;color:#64748b;margin-top:0">Webroot provides real-time antivirus and threat protection across your managed devices. An active infection means malware has been detected that has not yet been fully removed.</p>
-    ${security.active_infection ? `<div class="alert">🚨 ACTIVE INFECTION DETECTED — ${security.pcs_infected_24h} PC(s) currently infected. Please contact our support team urgently.</div>` : ''}
+    <h2>Security Overview (ThreatDown)</h2>
+    <p style="font-size:12px;color:#64748b;margin-top:0">ThreatDown provides real-time protection against malware and other threats on your managed devices. An active threat means something was found that has not yet been removed.</p>
+    ${security.active_infection ? `<div class="alert">🚨 ACTIVE THREAT — ${security.infected_devices} device(s) have a threat that has not been removed yet. Please contact our support team urgently.</div>` : ''}
     <div class="grid3">
-      <div class="metric"><div class="label">Managed Endpoints</div><div class="value">${security.total_managed}</div></div>
-      <div class="metric"><div class="label">Infected (24h)</div><div class="value" style="color:${security.pcs_infected_24h>0?'#dc2626':'#16a34a'}">${security.pcs_infected_24h}</div></div>
+      <div class="metric"><div class="label">Protected Devices</div><div class="value">${security.total_managed}</div></div>
+      <div class="metric"><div class="label">Threats Stopped (30d)</div><div class="value">${security.threats_30d}</div></div>
       <div class="metric"><div class="label">Status</div><div class="value" style="color:${security.active_infection?'#dc2626':'#16a34a'}">${security.active_infection?'ACTION NEEDED':'Protected'}</div></div>
     </div>
   </div>` : ''}

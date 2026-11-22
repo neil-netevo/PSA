@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Save, Clock, Shield, Calendar, Server, Printer, Lock, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Hash, Database, Building2, Moon, Zap, Download } from "lucide-react";
+import { Save, Clock, Shield, Calendar, Server, Printer, Lock, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Hash, Database, Building2, Moon, Download } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import UnifiedWorkflowStatusManager from "@/components/settings/UnifiedWorkflowStatusManager";
@@ -34,7 +34,6 @@ import BackupManager from "@/components/settings/BackupManager";
 import CompanySettings from "@/components/settings/CompanySettings";
 import BookingInSettings from "@/components/settings/BookingInSettings";
 import QuietHoursSettings from "@/components/settings/QuietHoursSettings";
-import ServiceProvisioningManager from "@/components/settings/ServiceProvisioningManager";
 import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
@@ -140,7 +139,6 @@ export default function Settings() {
     { group: "Service Desk", key: "categories", label: "Categories", icon: FolderTree },
     { group: "Service Desk", key: "sla", label: "SLA Policies", icon: CalendarClock },
     { group: "Service Desk", key: "booking_in", label: "Booking-In", icon: ClipboardCheck },
-    { group: "Service Desk", key: "provisioning", label: "Service Provisioning", icon: Zap },
 
     { group: "Sales & Billing", key: "payment_methods", label: "Payment Methods", icon: CreditCard },
     { group: "Sales & Billing", key: "payment_terms", label: "Payment Terms", icon: CalendarClock },
@@ -383,10 +381,6 @@ export default function Settings() {
 
         {tab === "quiet_hours" && (
           <QuietHoursSettings />
-        )}
-
-        {tab === "provisioning" && (
-          <ServiceProvisioningManager />
         )}
 
         {tab === "integrations" && (

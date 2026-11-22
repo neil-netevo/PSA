@@ -1,0 +1,174 @@
+{
+  "name": "CardPayment",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "title": "For",
+      "enum": [
+        "invoice",
+        "topup"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "pending",
+        "paid",
+        "cancelled",
+        "failed"
+      ],
+      "default": "pending"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "invoice_id": {
+      "type": "string",
+      "title": "Invoice"
+    },
+    "service_id": {
+      "type": "string",
+      "title": "Pay-as-you-go service"
+    },
+    "amount": {
+      "type": "number",
+      "title": "Amount (\u00a3, inc VAT)"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "url": {
+      "type": "string",
+      "title": "Payment link"
+    },
+    "square_link_id": {
+      "type": "string",
+      "title": "Square payment link id"
+    },
+    "square_order_id": {
+      "type": "string",
+      "title": "Square order id"
+    },
+    "square_payment_id": {
+      "type": "string",
+      "title": "Square payment id"
+    },
+    "paid_amount": {
+      "type": "number",
+      "title": "Paid (\u00a3)"
+    },
+    "paid_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Paid at"
+    },
+    "credit_id": {
+      "type": "string",
+      "title": "Credit record made"
+    },
+    "created_by_email": {
+      "type": "string",
+      "title": "Made by"
+    },
+    "source": {
+      "type": "string",
+      "title": "Made from"
+    }
+  },
+  "required": [
+    "kind",
+    "amount"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "sales"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "sales"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "sales"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    }
+  }
+}

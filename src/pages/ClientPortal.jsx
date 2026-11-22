@@ -26,8 +26,19 @@ function Badge({ label, cls }) {
 }
 
 // ─── Invoice card ─────────────────────────────────────────────────────────────
-function InvoiceCard({ invoice }) {
+function InvoiceCard({ invoice, pay }) {
   const [open, setOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payErr, setPayErr] = useState("");
+  const payByCard = async (e) => {
+    e.stopPropagation();
+    setPaying(true); setPayErr("");
+    const r = await base44.functions.invoke("clientPortalAuth", { action: "invoice_pay_link", client_id: pay.clientId, email: pay.email, invoice_id: invoice.id })
+      .catch((x) => ({ data: { error: x?.response?.data?.error || "Card payment isn't available right now." } }));
+    if (r.data?.url) window.location.href = r.data.url;
+    else { setPayErr(r.data?.error || "Card payment isn't available right now."); setPaying(false); }
+  };
+  const canPay = !!pay?.enabled && balance >= 1 && !["Paid", "Cancelled", "Write-off", "Draft"].includes(invoice.status);
   const balance = Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0));
   const isOverdue = invoice.status === "Overdue" || (
     invoice.status !== "Paid" && invoice.status !== "Cancelled" &&
@@ -94,6 +105,14 @@ function InvoiceCard({ invoice }) {
             </div>
           </div>
           {invoice.notes && <p className="text-xs text-slate-400 bg-slate-700/30 rounded-xl p-3 border border-slate-700/40">{invoice.notes}</p>}
+        </div>
+      )}
+      {canPay && (
+        <div className="border-t border-slate-700/50 px-5 py-3 flex items-center justify-end gap-3 flex-wrap">
+          {payErr && <p className="text-xs text-red-400 mr-auto">{payErr}</p>}
+          <button onClick={payByCard} disabled={paying} className="text-sm font-semibold rounded-xl px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-60">
+            {paying ? "Opening secure payment…" : `Pay £${balance.toFixed(2)} by card`}
+          </button>
         </div>
       )}
     </div>
@@ -893,7 +912,7 @@ function RobotLoadingScreen() {
 }
 
 // ─── Security tab ─────────────────────────────────────────────────────────────
-function SecurityTab({ client }) {
+function SecurityTab({ client, email }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -902,7 +921,7 @@ function SecurityTab({ client }) {
     setLoading(true); setError(null);
     const toDate = new Date().toISOString().split("T")[0];
     const fromDate = new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0];
-    const res = await base44.functions.invoke("wbrootSecurityReport", { action: "generateReport", client_id: client.id, date_from: fromDate, date_to: toDate, period_label: "Last 30 Days" });
+    const res = await base44.functions.invoke("clientPortalAuth", { action: "security_report", client_id: client.id, email }).catch((e) => ({ data: { error: e?.response?.data?.error || "The security report is not available right now." } }));
     if (res.data?.success) setReport(res.data.data);
     else setError(res.data?.error || "Failed to load security report.");
     setLoading(false);
@@ -929,7 +948,7 @@ function SecurityTab({ client }) {
   if (loading) return <div className="flex flex-col items-center justify-center py-20 gap-3"><div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" /><p className="text-slate-400 text-sm">Loading security report…</p></div>;
   if (error) return <div className="flex flex-col items-center justify-center py-16 gap-3"><ShieldOff className="h-10 w-10 text-slate-600" /><p className="text-slate-400 text-sm">{error}</p><button onClick={loadReport} className="text-xs text-blue-400 hover:text-blue-300 border border-blue-500/30 rounded-xl px-4 py-2">Retry</button></div>;
   if (!report) return null;
-  if (report.no_site_found) return <div className="flex flex-col items-center justify-center py-16 gap-3"><Shield className="h-10 w-10 text-slate-600" /><p className="text-slate-300 font-medium">No Webroot Site Found</p><p className="text-slate-400 text-sm text-center max-w-sm">We couldn't find a matching Webroot protection site for your account.</p></div>;
+  if (report.no_site_found) return <div className="flex flex-col items-center justify-center py-16 gap-3"><Shield className="h-10 w-10 text-slate-600" /><p className="text-slate-300 font-medium">Not on ThreatDown protection yet</p><p className="text-slate-400 text-sm text-center max-w-sm">Your devices aren't on our ThreatDown protection yet. Ask us about adding it.</p></div>;
 
   const score = report.security_score ?? 100;
   const scoreColor = score >= 80 ? "text-emerald-400" : score >= 60 ? "text-amber-400" : "text-red-400";
@@ -972,6 +991,7 @@ export default function ClientPortal() {
   const [tickets, setTickets] = useState([]);
   const [assets, setAssets] = useState([]);
   const [quotes, setQuotes] = useState([]);
+  const [cardPayments, setCardPayments] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
   const [tab, setTab] = useState("overview");
   const [notFound, setNotFound] = useState(false);
@@ -985,6 +1005,7 @@ export default function ClientPortal() {
       setTickets(res.data.tickets || []);
       setAssets(res.data.assets || []);
       setQuotes(res.data.quotes || []);
+      setCardPayments(!!res.data.card_payments);
     } else {
       setNotFound(true);
     }
@@ -1005,8 +1026,11 @@ export default function ClientPortal() {
     window.history.replaceState({}, "", window.location.pathname);
   };
 
-  if (!emailConfirmed) return <EmailEntryScreen onConfirm={(em) => { setPortalEmail(em); setEmailConfirmed(true); }} />;
-  if (!pinVerified) return <PinLoginScreen email={portalEmail} onSuccess={handlePinSuccess} fromQR={!!urlEmail} onBack={() => { setEmailConfirmed(false); setPortalEmail(""); window.history.replaceState({}, "", window.location.pathname); }} />;
+  // Back from Square after paying: say thanks (the payment shows once Square confirms it).
+  const paidNote = (() => { try { const q = new URLSearchParams(window.location.search); return q.get("paid") ? `Thank you, your card payment for invoice ${q.get("paid")} has been taken. It will show here within a few minutes.` : q.get("topup") ? "Thank you, your top-up has been taken. It will show on your account within a few minutes." : ""; } catch { return ""; } })();
+  const PaidBanner = () => paidNote ? <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)] rounded-xl bg-emerald-600 text-white text-sm px-4 py-3 shadow-lg">{paidNote}</div> : null;
+  if (!emailConfirmed) return <><PaidBanner /><EmailEntryScreen onConfirm={(em) => { setPortalEmail(em); setEmailConfirmed(true); }} /></>;
+  if (!pinVerified) return <><PaidBanner /><PinLoginScreen email={portalEmail} onSuccess={handlePinSuccess} fromQR={!!urlEmail} onBack={() => { setEmailConfirmed(false); setPortalEmail(""); window.history.replaceState({}, "", window.location.pathname); }} /></>;
   if (dataLoading) return <RobotLoadingScreen />;
 
   if (notFound) return (
@@ -1122,7 +1146,7 @@ export default function ClientPortal() {
                   <h3 className="text-xs font-semibold text-red-500/70 uppercase tracking-widest">Overdue Invoices</h3>
                   {overdueInvoices.length > 3 && <button onClick={() => setTab("invoices")} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">View all <ArrowRight className="h-3 w-3" /></button>}
                 </div>
-                {overdueInvoices.slice(0, 3).map(inv => <InvoiceCard key={inv.id} invoice={inv} />)}
+                {overdueInvoices.slice(0, 3).map(inv => <InvoiceCard key={inv.id} invoice={inv} pay={{ enabled: cardPayments, clientId, email: portalEmail }} />)}
               </div>
             )}
             {openTickets.length === 0 && overdueInvoices.length === 0 && (
@@ -1139,7 +1163,7 @@ export default function ClientPortal() {
           <div className="space-y-3">
             {visibleInvoices.length === 0
               ? <div className="text-center py-16 text-slate-500">No invoices found.</div>
-              : visibleInvoices.map(inv => <InvoiceCard key={inv.id} invoice={inv} />)}
+              : visibleInvoices.map(inv => <InvoiceCard key={inv.id} invoice={inv} pay={{ enabled: cardPayments, clientId, email: portalEmail }} />)}
           </div>
         )}
 
@@ -1177,7 +1201,7 @@ export default function ClientPortal() {
           </div>
         )}
 
-        {tab === "security" && client && <SecurityTab client={client} />}
+        {tab === "security" && client && <SecurityTab client={client} email={portalEmail} />}
 
         {tab === "mydetails" && client && (
           <MyDetailsTab client={client} clientId={clientId} portalEmail={portalEmail} onClientUpdated={setClient} />

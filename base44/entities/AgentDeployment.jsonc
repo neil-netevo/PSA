@@ -23,6 +23,7 @@
     "auto_approve": { "type": "boolean", "title": "Authorize new NetLock devices automatically", "default": true },
     "expires_at": { "type": "string", "format": "date-time", "title": "Expires" },
     "max_uses": { "type": "number", "title": "Maximum installs (0 = no limit)", "default": 0 },
+    "service_id": { "type": "string", "title": "Service plan (device limit)" },
     "use_count": { "type": "number", "title": "Installs started", "default": 0 },
     "download_count": { "type": "number", "title": "Downloads", "default": 0 },
     "revoked": { "type": "boolean", "title": "Revoked", "default": false },

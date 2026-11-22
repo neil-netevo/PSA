@@ -20,7 +20,6 @@ const NAV = [
   ]],
   ["Reports & security", [
     { id: "reports", label: "Reports", icon: BarChart2 },
-    { id: "webroot", label: "Webroot", icon: Lock },
     { id: "threatdown", label: "ThreatDown", icon: Bug },
     { id: "roboshadow", label: "RoboShadow", icon: Shield },
     { id: "ai", label: "AI assistant", icon: Sparkles },

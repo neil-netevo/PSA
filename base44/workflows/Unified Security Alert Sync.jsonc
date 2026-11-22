@@ -1,5 +1,5 @@
 {
-  "description": "Pulls alerts from ThreatDown OneView, RoboShadow, and Webroot simultaneously into the unified SecurityAlert schema",
+  "description": "Pulls RoboShadow alerts into the unified SecurityAlert schema (ThreatDown detections come from the ThreatDown Detections workflow)",
   "definition": {
     "document": {
       "dsl": "1.0.0",

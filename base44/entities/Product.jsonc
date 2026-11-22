@@ -288,13 +288,6 @@
       },
       "title": "Related Products"
     },
-    "provisioning_tasks": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "title": "Provisioning Task IDs"
-    },
     "is_consignment": {
       "type": "boolean",
       "title": "Consignment Sale",

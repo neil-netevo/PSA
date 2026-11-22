@@ -7,7 +7,7 @@
 //          | legacy_netlock | legacy_netlock_results | legacy_tools | essentials_for_ticket
 //          | essentials_policy | monitoring_catalogue | starter_sensors | set_policy
 //          | payg_for_ticket | payg_charge | payg_skip | renew | change_plan | cancel_scheduled | daily
-//          | threatdown_products (preview / apply the plan's ThreatDown products on the client's site)
+//          | threatdown_products (preview / apply the plan's ThreatDown products on the client's site) | device_usage
 // Entity triggers: Invoice / Sale saved as Paid with a plan product on it → the plan is set up for the client.
 //                  Ticket resolved for a pay-as-you-go client → its time is charged (credit) or invoiced.
 // Scheduled (daily): renewals coming up are flagged, and ends / plan changes booked for the renewal date happen.
@@ -19,6 +19,7 @@ import { addMonths, hasMonitoring, KIND_LABEL, overallStatus, planOf, renewalDat
 import { chargeAmount, chargeMinutes, creditLeft, fmtMinutes, nextInvoiceNumber, openCredits, round2, takeCredit } from '../../shared/payg.ts';
 import { lineRate, vatFromCompany } from '../../shared/vat.ts';
 import { applyProducts, productDiff, siteProducts, TD_PRODUCTS, tdLabel } from '../../shared/threatdownProducts.ts';
+import { deviceUsage } from '../../shared/serviceDevices.ts';
 import { LEGACY_TOOLS, legacyStandaloneScript } from '../../shared/legacyTools.ts';
 import { apiGet } from '../../shared/netlockApi.ts';
 import {
@@ -298,6 +299,7 @@ Deno.serve(async (req) => {
     const existing = (await db.ClientService.filter({ client_id: client.id, product_id: product.id })).find((s: any) => s.status !== 'ended');
     if (existing) throw new Error(`${client.company_name || 'This client'} already has ${product.name}.`);
     const qty = plan.per === 'client' ? 1 : Math.max(1, Math.round(Number(o.quantity) || 1));
+    if (plan.max_devices && plan.per === 'device' && qty > plan.max_devices) throw new Error(`${product.name} covers at most ${plan.max_devices} device${plan.max_devices === 1 ? '' : 's'}.`);
     const price = o.unit_price != null && o.unit_price !== '' ? Number(o.unit_price) : Number(product.sell_price || 0);
     const start = /^\d{4}-\d{2}-\d{2}$/.test(String(o.start_date || '')) ? o.start_date : today();
     return await db.ClientService.create({
@@ -482,6 +484,7 @@ Deno.serve(async (req) => {
     const next = addMonths(from, months);
     const qty = o.quantity != null && o.quantity !== '' ? Math.max(1, Math.round(Number(o.quantity))) : Number(svc.quantity || 1);
     const price = o.unit_price != null && o.unit_price !== '' ? Number(o.unit_price) : Number(svc.unit_price || 0);
+    if (plan.max_devices && plan.per === 'device' && qty > plan.max_devices) throw new Error(`${svc.plan_name} covers at most ${plan.max_devices} device${plan.max_devices === 1 ? '' : 's'}.`);
     const changed = qty !== Number(svc.quantity || 1) || price !== Number(svc.unit_price || 0);
     if (changed && svc.recurring_schedule_id && product) await setScheduleLine(svc.recurring_schedule_id, product, qty, price);
     if (svc.contract_id) {
@@ -625,6 +628,8 @@ Deno.serve(async (req) => {
       if (body.refresh) {
         list = await Promise.all(list.map((s: any) => (['setting_up', 'awaiting_install'].includes(s.status) ? runSteps(s).catch(() => s) : s)));
       }
+      // On a client's page, show how many devices each plan is on (and its limit).
+      if (body.client_id) list = await Promise.all(list.map(async (s: any) => (s.status === 'ended' ? s : { ...s, device_usage: await deviceUsage(db, s).catch(() => null) })));
       const balances: Record<string, number> = {};
       for (const s of list) if (s.kind === 'payg' && balances[s.client_id] === undefined) balances[s.client_id] = await creditBalance(s.client_id);
       return Response.json({ services: list.map((s: any) => ({ ...s, credit_balance: balances[s.client_id] })) });
@@ -708,6 +713,8 @@ Deno.serve(async (req) => {
       }
       return Response.json({ service: await endService(svc, body.reason || '') });
     }
+
+    if (body.action === 'device_usage') return Response.json({ usage: await deviceUsage(db, await loadService()) });
 
     // Put the plan's ThreatDown products on the client's OneView site. preview → what would be added.
     if (body.action === 'threatdown_products') {

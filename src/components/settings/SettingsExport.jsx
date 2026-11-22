@@ -23,7 +23,6 @@ const SETTINGS_ENTITIES = [
   { name: "UserPermission", label: "User Permissions", entity: "UserPermission" },
   { name: "DeviceManufacturer", label: "Device Manufacturers", entity: "DeviceManufacturer" },
   { name: "DeviceModel", label: "Device Models", entity: "DeviceModel" },
-  { name: "ProvisioningTask", label: "Service Provisioning Tasks", entity: "ProvisioningTask" },
 ];
 
 async function fetchAll(entityName) {

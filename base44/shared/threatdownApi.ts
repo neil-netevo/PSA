@@ -1,5 +1,6 @@
-// ThreatDown OneView (MSP, multi-tenant) client. READ-ONLY: only token requests and GETs /
-// list-style POST searches. The PSA never changes anything in ThreatDown.
+// ThreatDown OneView (MSP, multi-tenant) client. Reads (GETs and list-style POST searches), plus
+// tdPut for one write: adding a plan's products to a site (shared/threatdownProducts.ts), which
+// staff confirm on the client's service first.
 //
 // .env: THREATDOWN_MODE=oneview, THREATDOWN_CLIENT_ID, THREATDOWN_CLIENT_SECRET
 //       THREATDOWN_API_URL (optional; default https://api.threatdown.com)

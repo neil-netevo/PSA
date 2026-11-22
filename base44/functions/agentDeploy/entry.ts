@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { deviceUsage } from '../../shared/serviceDevices.ts';
 import { apiGetAll, apiPost, NetLockApiError } from '../../shared/netlockApi.ts';
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
 import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
@@ -107,13 +108,23 @@ Deno.serve(async (req) => {
       const legacyMode = legacyTools.length && ['check', 'remove'].includes(body.legacy_mode) ? body.legacy_mode : 'off';
       if (legacyMode === 'remove' && body.legacy_authorised !== true) throw new Error('Confirm the client has authorised removing their previous provider\'s tools.');
       const days = usb ? 7 : Math.min(Math.max(Number(body.expires_days) || 14, 1), 365);
+      // For a service plan with a device limit, the link only covers the devices it has left.
+      let maxUses = Math.max(Number(body.max_uses) || 0, 0);
+      const svc = body.service_id ? (await db.ClientService.filter({ id: body.service_id }))[0] : null;
+      if (svc && svc.client_id === client.id) {
+        const u = await deviceUsage(db, svc, undefined, client);
+        if (u.allowed != null) {
+          if (u.left === 0) throw new Error(`${svc.plan_name} covers ${u.allowed} device${u.allowed === 1 ? '' : 's'} and all ${u.allowed} are in use (${u.devices.join(', ')}). Remove a device or move them to a bigger plan first.`);
+          maxUses = maxUses ? Math.min(maxUses, u.left!) : u.left!;
+        }
+      }
       const dep = await db.AgentDeployment.create({
         client_id: client.id, client_name: client.company_name || '', label: String(body.label || (usb ? 'USB package' : '')).slice(0, 80), kind: usb ? 'usb' : 'link',
         token: newToken(), include_netlock: wantNl, include_threatdown: wantTd,
         netlock_tenant_id: wantNl ? String(tenantId) : '', netlock_location_id: location ? String(location.id) : '',
         netlock_location_name: location?.name || '', threatdown_site_id: wantTd ? client.threatdown_site_id : '',
         auto_approve: body.auto_approve !== false, expires_at: new Date(Date.now() + days * 86400_000).toISOString(),
-        max_uses: Math.max(Number(body.max_uses) || 0, 0), use_count: 0, download_count: 0, revoked: false,
+        max_uses: maxUses, use_count: 0, download_count: 0, revoked: false, service_id: svc?.id || '',
         created_by_email: user.email, devices: [],
         legacy_tools: legacyTools, legacy_mode: legacyMode,
         ...(legacyMode === 'remove' ? { legacy_authorised_by: user.email, legacy_authorised_at: new Date().toISOString() } : {}),
