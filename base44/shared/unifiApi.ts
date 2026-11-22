@@ -190,6 +190,9 @@ export async function networkSites(c: Conn) {
 
 // ------------------------------------------------------------------ snapshot
 
+const MIN_RETRY_CLIENTS = 2;
+const MEDIA_SPEED: Record<string, number> = { FE: 100, GE: 1000, '2P5GE': 2500, '5GE': 5000, '10GE': 10000, SFP: 1000, 'SFP+': 10000, SFP28: 25000 };
+export const isPrivateIp = (ip: string) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip || '');
 const num = (v: any) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const round = (v: any, d = 1) => { const n = num(v); return n === null ? null : Math.round(n * 10 ** d) / 10 ** d; };
 const macKey = (m: any) => String(m || '').toLowerCase().replace(/[^0-9a-f]/g, '');
@@ -246,14 +249,16 @@ export async function collect(c: Conn) {
       name: p.name || '',
       up: p.up ?? (p.state ? p.state === 'UP' : null),
       speed: p.speed ?? p.speedMbps ?? null,
-      max_speed: p.max_speed ?? p.maxSpeedMbps ?? null,
+      max_speed: p.max_speed ?? p.maxSpeedMbps ?? MEDIA_SPEED[String(p.media || '').toUpperCase()] ?? null,
       full_duplex: p.full_duplex ?? null,
       rx_errors: num(p.rx_errors), tx_errors: num(p.tx_errors), rx_dropped: num(p.rx_dropped), tx_dropped: num(p.tx_dropped),
       poe_power: round(p.poe_power, 2), poe_enable: p.poe_enable ?? p.poe?.enabled ?? null,
       uplink: !!p.is_uplink, stp_state: p.stp_state || null,
     }));
     const legacyState = lg ? (lg.state === 1 ? 'ONLINE' : lg.state === 0 ? 'OFFLINE' : lg.state === 4 ? 'UPGRADING' : lg.state === 5 ? 'PROVISIONING' : lg.state === 6 ? 'HEARTBEAT_MISSED' : lg.state === 11 ? 'ISOLATED' : null) : null;
-    const retries = lg ? (lg.radio_table_stats || []).map((r: any) => num(r.tx_retries_pct ?? (r.tx_packets ? (100 * r.tx_retries) / r.tx_packets : null)))
+    // A radio with 0-1 clients gives noisy retry figures (one phone at the edge of range), so only
+    // count radios carrying at least MIN_RETRY_CLIENTS clients. Without client counts, count them all.
+    const retries = lg ? (lg.radio_table_stats || []).filter((r: any) => num(r.num_sta) === null || num(r.num_sta)! >= MIN_RETRY_CLIENTS).map((r: any) => num(r.tx_retries_pct ?? (r.tx_packets ? (100 * r.tx_retries) / r.tx_packets : null)))
       : radios.map((r) => num(r.txRetriesPct));
     const temps = (lg?.temperatures || []).map((t: any) => num(t.value)).filter((v: any) => v !== null);
     return {
@@ -272,7 +277,7 @@ export async function collect(c: Conn) {
       load1: round(st.loadAverage1Min ?? lg?.sys_stats?.loadavg_1, 2),
       temp_c: temps.length ? Math.max(...temps) : (lg?.general_temperature ?? null),
       overheating: !!lg?.overheating,
-      satisfaction: num(lg?.satisfaction),
+      satisfaction: (num(lg?.satisfaction) ?? -1) >= 0 ? num(lg?.satisfaction) : null, // -1 = no clients, no score
       uplink_device_id: dt.uplink?.deviceId || st.uplink?.deviceId || null,
       uplink_mac: lg?.uplink?.uplink_mac || null,
       uplink_type: lg?.uplink?.type || null,
@@ -374,7 +379,7 @@ export function detect(cur: any, prev: any | null, th = DEFAULT_THRESHOLDS): Fin
     }
     if (d.cpu_pct !== null && d.cpu_pct >= th.cpu_warn) f.push({ key: `cpu:${d.id}`, severity: d.cpu_pct >= th.cpu_crit ? 'critical' : 'warning', category: 'performance', title: `High CPU on ${d.name}`, detail: `CPU ${d.cpu_pct}%`, value: d.cpu_pct, ...who });
     if (d.mem_pct !== null && d.mem_pct >= th.mem_warn) f.push({ key: `mem:${d.id}`, severity: 'warning', category: 'performance', title: `High memory on ${d.name}`, detail: `Memory ${d.mem_pct}%`, value: d.mem_pct, ...who });
-    if (d.tx_retries_pct !== null && d.tx_retries_pct >= th.retries_warn) f.push({ key: `retries:${d.id}`, severity: d.tx_retries_pct >= th.retries_crit ? 'critical' : 'warning', category: 'wifi', title: `High Wi-Fi retries on ${d.name}`, detail: `TX retries ${d.tx_retries_pct}% — interference, channel overlap or clients at poor range. ${(d.radios || []).map((r: any) => `${r.band} ch${r.channel ?? '?'}${r.util_pct !== null ? ` util ${r.util_pct}%` : ''}`).join(', ')}`, value: d.tx_retries_pct, ...who });
+    if (d.tx_retries_pct !== null && d.tx_retries_pct >= th.retries_warn) f.push({ key: `retries:${d.id}`, severity: d.tx_retries_pct >= th.retries_crit ? 'critical' : 'warning', category: 'wifi', title: `High Wi-Fi retries on ${d.name}`, detail: `TX retries ${d.tx_retries_pct}% — interference, channel overlap or clients at poor range. ${(d.radios || []).map((r: any) => `${r.band} ch${r.channel ?? '?'}${r.util_pct !== null ? ` util ${r.util_pct}%` : ''}${r.retries_pct !== null ? ` retries ${r.retries_pct}%` : ''}${r.clients !== null ? ` ${r.clients} clients` : ''}`).join(', ')}`, value: d.tx_retries_pct, ...who });
     for (const r of d.radios || []) if (r.util_pct !== null && r.util_pct >= 80) f.push({ key: `chutil:${d.id}:${r.band}`, severity: 'warning', category: 'wifi', title: `Busy channel on ${d.name} (${r.band})`, detail: `Channel ${r.channel ?? '?'} is ${r.util_pct}% utilised.`, value: r.util_pct, ...who });
     if ((d.temp_c !== null && d.temp_c >= th.temp_warn) || d.overheating) f.push({ key: `temp:${d.id}`, severity: 'warning', category: 'hardware', title: `${d.name} is running hot`, detail: d.temp_c !== null ? `${d.temp_c}°C` : 'Overheating reported', value: d.temp_c, ...who });
     if (d.satisfaction !== null && d.satisfaction < 60 && d.type === 'access_point') f.push({ key: `sat:${d.id}`, severity: 'warning', category: 'wifi', title: `Poor client experience on ${d.name}`, detail: `Experience score ${d.satisfaction}%`, value: d.satisfaction, ...who });
@@ -405,6 +410,7 @@ export function detect(cur: any, prev: any | null, th = DEFAULT_THRESHOLDS): Fin
   const w = cur.wan;
   if (w) {
     if (w.status && w.status !== 'ok') f.push({ key: 'wan:status', severity: 'critical', category: 'internet', title: `WAN status: ${w.status}`, detail: `ISP ${w.isp || 'unknown'} ${w.wan_ip || ''}`.trim() });
+    if (w.wan_ip && isPrivateIp(w.wan_ip)) f.push({ key: 'wan:doublenat', severity: 'info', category: 'internet', title: 'Gateway is behind another router (double NAT)', detail: `WAN address ${w.wan_ip} is private${w.isp ? ` (${w.isp})` : ''}. VPNs, VoIP, port forwards and gaming can break; consider putting the ISP router in bridge/modem mode${/^100\./.test(w.wan_ip) ? ' — this one looks like ISP carrier-grade NAT' : ''}.` });
     if (w.internet && w.internet !== 'ok') f.push({ key: 'wan:internet', severity: 'critical', category: 'internet', title: `Internet check: ${w.internet}`, detail: 'The gateway cannot reach the internet test hosts.' });
     if (w.latency_ms !== null && w.latency_ms >= th.latency_warn) f.push({ key: 'wan:latency', severity: w.latency_ms >= th.latency_crit ? 'critical' : 'warning', category: 'internet', title: `High internet latency`, detail: `${w.latency_ms} ms`, value: w.latency_ms });
     if (prev?.wan && w.drops !== null && prev.wan.drops !== null && w.drops > prev.wan.drops) f.push({ key: `wan:drop:${cur.at}`, severity: 'critical', category: 'internet', title: 'Internet connection dropped', detail: `${w.drops - prev.wan.drops} drop(s) since the last check.` });
