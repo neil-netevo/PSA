@@ -344,6 +344,12 @@ export default function Assets() {
               <ServiceDot enabled={a.auto_patching} label="Patching" color="orange" />
               <ServiceDot enabled={a.managed_scripts} label="Scripts" color="purple" />
             </div>
+            {(a.remote_attended || a.remote_unattended) && (
+              <span title={`Remote access ${a.remote_unattended ? "without asking (unattended)" : "with permission (attended)"} authorised by ${a.remote_authorised_by || "?"}${a.remote_billing === "payg" ? " · PAYG" : ""}`}
+                className="ml-1 px-1.5 py-0.5 rounded text-[10px] border bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20 whitespace-nowrap">
+                {a.remote_unattended ? "Remote U" : "Remote A"}{a.remote_billing === "payg" ? " · PAYG" : ""}
+              </span>
+            )}
           </div>
         </td>
         <td className={`px-4 ${py} text-xs text-muted-foreground`}>

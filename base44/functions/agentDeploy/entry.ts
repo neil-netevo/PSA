@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
         netlock_tenant_id: wantNl ? String(tenantId) : '', netlock_location_id: location ? String(location.id) : '',
         netlock_location_name: location?.name || '', threatdown_site_id: wantTd ? client.threatdown_site_id : '',
         auto_approve: body.auto_approve !== false, expires_at: new Date(Date.now() + days * 86400_000).toISOString(),
-        max_uses: maxUses, use_count: 0, download_count: 0, revoked: false, service_id: svc?.id || '',
+        max_uses: maxUses, use_count: 0, download_count: 0, revoked: false, service_id: svc?.id || '', asset_id: String(body.asset_id || ''),
         created_by_email: user.email, devices: [],
         legacy_tools: legacyTools, legacy_mode: legacyMode,
         ...(legacyMode === 'remove' ? { legacy_authorised_by: user.email, legacy_authorised_at: new Date().toISOString() } : {}),

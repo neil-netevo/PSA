@@ -114,6 +114,18 @@
       "type": "string",
       "title": "ThreatDown Endpoint ID"
     },
+    "remote_attended": { "type": "boolean", "title": "Remote access with permission (attended) authorised", "default": false },
+    "remote_unattended": { "type": "boolean", "title": "Remote access without asking (unattended) authorised", "default": false },
+    "remote_authorised_by": { "type": "string", "title": "Remote access authorised by (customer)" },
+    "remote_authorised_method": { "type": "string", "title": "How it was authorised", "enum": ["Verbal", "Email", "Signed form", "Booking-in form", "Customer portal", "Other"] },
+    "remote_authorised_at": { "type": "string", "format": "date-time", "title": "Remote access authorised at" },
+    "remote_recorded_by": { "type": "string", "title": "Recorded by (staff)" },
+    "remote_notes": { "type": "string", "title": "Remote access notes" },
+    "remote_billing": { "type": "string", "title": "Remote support billing", "enum": ["payg", "plan", "none"] },
+    "remote_service_id": { "type": "string", "title": "Client service the remote support is billed to" },
+    "remote_policy": { "type": "string", "title": "NetLock remote policy applied" },
+    "remote_policy_rule_id": { "type": "string", "title": "NetLock device rule id" },
+    "remote_access_log": { "type": "array", "title": "Remote access history", "items": { "type": "object" } },
     "is_monitored": {
       "type": "boolean",
       "title": "Monitored",

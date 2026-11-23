@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import AssetCredentials from "@/components/assets/AssetCredentials";
+import AssetRemoteAccess from "@/components/assets/AssetRemoteAccess";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -56,8 +57,12 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     setSaving(true);
     let savedAsset;
     if (asset?.id) {
-      await base44.entities.Asset.update(asset.id, form);
-      savedAsset = { ...asset, ...form };
+      // The Remote Access tab saves its own fields (and may link the NetLock device), so don't
+      // write back the copies this form loaded with; the device link only if it was changed here.
+      const changes = Object.fromEntries(Object.entries(form).filter(([k, v]) =>
+        !k.startsWith("remote_") && !(k === "rmm_node_id" && (v || "") === (asset.rmm_node_id || ""))));
+      await base44.entities.Asset.update(asset.id, changes);
+      savedAsset = { ...asset, ...changes };
     } else {
       savedAsset = await base44.entities.Asset.create(form);
     }
@@ -76,7 +81,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     onSave();
   };
 
-  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["more", "More Info"], ["credentials", "Passwords"]];
+  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["remote", "Remote Access"], ["more", "More Info"], ["credentials", "Passwords"]];
 
   const content = (
       <div className={embedded ? "flex flex-col h-full bg-card" : "bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col"} data-draggable-modal={!embedded || undefined} style={embedded ? {} : modalStyle}>
@@ -85,7 +90,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
 
-        <div className="flex gap-0 px-2 border-b border-border flex-shrink-0">
+        <div className="flex gap-0 px-2 border-b border-border flex-shrink-0 overflow-x-auto">
           {TABS.map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)}
               className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
@@ -204,6 +209,8 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
               </div>
             </div>
           )}
+
+          {tab === "remote" && <AssetRemoteAccess asset={asset} />}
 
           {tab === "credentials" && (
             <div className="p-4">
