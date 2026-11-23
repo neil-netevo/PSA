@@ -24,6 +24,7 @@ import { COMPACT_QUERY } from "@/hooks/useCompactScreen";
 import { FONT_SIZES, setDeviceFontSize } from "@/components/settings/UserProfileSettings";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
 import { useToast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { useCompany } from "@/lib/company";
 import { useClickToCall } from "@/lib/clickToCall";
 
@@ -33,13 +34,19 @@ const defaultNavItems = [
   { path: "/tickets", icon: Ticket, label: "Tickets", moduleKey: "tickets" },
   { path: "/assets", icon: Monitor, label: "Assets", moduleKey: "assets" },
   { path: "/rmm", icon: Server, label: "RMM", moduleKey: "rmm" },
-  { path: "/network-tools", icon: Network, label: "Network Tools", moduleKey: "rmm" },
   { path: "/products", icon: Package, label: "Products", moduleKey: "products" },
   { path: "/epos", icon: ShoppingCart, label: "EPOS", moduleKey: "epos" },
   { path: "/quotes", icon: ClipboardList, label: "Quotes", moduleKey: "quotes" },
   { path: "/invoices", icon: PoundSterling, label: "Invoices", moduleKey: "invoices" },
-  { path: "/managed-services", icon: Layers, label: "Managed Services", moduleKey: "contracts" },
-  { path: "/contracts", icon: FileText, label: "Contracts", moduleKey: "contracts" },
+  // A group: its pages show indented under it when it's open.
+  { path: "/managed-services", icon: Layers, label: "Managed Services", moduleKey: "contracts", children: [
+    { path: "/managed-services", icon: Layers, label: "Services", moduleKey: "contracts", exact: true },
+    { path: "/contracts", icon: FileText, label: "Contracts", moduleKey: "contracts" },
+    { path: "/security-posture", icon: ShieldCheck, label: "Security Posture", moduleKey: "security_posture" },
+    { path: "/service-status", icon: Activity, label: "Service Status", moduleKey: "security_posture" },
+    { path: "/network-tools", icon: Network, label: "Network Tools", moduleKey: "rmm" },
+    { path: "/briefing", icon: Newspaper, label: "Morning Briefing", moduleKey: null },
+  ] },
   { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "parts_orders" },
   { path: "/crm", icon: PhoneCall, label: "CRM", moduleKey: "crm" },
   { path: "/recurring", icon: RefreshCw, label: "Recurring", moduleKey: "recurring" },
@@ -52,10 +59,7 @@ const defaultNavItems = [
   { path: "/donor-parts", icon: Recycle, label: "Donor Parts", moduleKey: "assets" },
   { path: "/bookings", icon: BookOpen, label: "Bookings", moduleKey: "tickets" },
 
-  { path: "/briefing", icon: Newspaper, label: "Morning Briefing", moduleKey: null },
   { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
-  { path: "/security-posture", icon: ShieldCheck, label: "Security Posture", moduleKey: "security_posture" },
-  { path: "/service-status", icon: Activity, label: "Service Status", moduleKey: "security_posture" },
   { path: "/security", icon: ShieldCheck, label: "Vault", moduleKey: "security" },
   { path: "/users", icon: Users, label: "Users", moduleKey: "users" },
   { path: "/settings", icon: Settings, label: "Settings", moduleKey: null },
@@ -246,13 +250,23 @@ export default function AppLayout() {
   }, [location.pathname, location.search]);
 
   // Filter nav items based on user permissions (null = show all)
-  const visibleNavItems = navItems.filter(item => {
+  const canSee = (item) => {
     if (!modules.pathOn(item.path)) return false; // switched off in Settings → Modules
     if (!item.moduleKey) return true; // always visible (e.g. Notifications)
     if (userPermissions === null) return true; // not loaded yet or no record = show all
     // Use explicit permission if set, otherwise deny access
     return userPermissions[item.moduleKey] === true;
+  };
+  // A group shows when any of its pages can be seen; it links to the first of them.
+  const visibleNavItems = navItems.flatMap(item => {
+    if (!item.children) return canSee(item) ? [item] : [];
+    const kids = item.children.filter(canSee);
+    return kids.length ? [{ ...item, path: item.path, firstPath: kids[0].path, visibleChildren: kids }] : [];
   });
+  const isActive = (path, exact) => location.pathname === path || (!exact && path !== "/" && location.pathname.startsWith(path));
+  const groupActive = (item) => item.visibleChildren?.some(c => isActive(c.path, c.exact));
+  const [openGroups, setOpenGroups] = useState(() => { try { return JSON.parse(localStorage.getItem("navOpenGroups") || "{}"); } catch { return {}; } });
+  const toggleGroup = (path) => setOpenGroups(g => { const n = { ...g, [path]: !g[path] }; try { localStorage.setItem("navOpenGroups", JSON.stringify(n)); } catch {} return n; });
 
   const canGoBack = historyIndexRef.current > 0;
   const canGoForward = historyIndexRef.current < historyStackRef.current.length - 1;
@@ -306,6 +320,22 @@ export default function AppLayout() {
     setNavItems(items);
     localStorage.setItem("navItemsOrder", JSON.stringify(items.map(i => ({ path: i.path }))));
   };
+
+  // Pop up when a client acts on a contract (opened, changes asked for, signed).
+  useEffect(() => {
+    if (!currentUser?.email) return;
+    const unsub = base44.entities.Notification.subscribe((event) => {
+      const n = event?.data;
+      if (event?.type !== "create" || !n || n.user_email !== currentUser.email || n.entity_type !== "Contract") return;
+      toast({
+        title: n.title || "Contract update",
+        description: n.message || "",
+        duration: 12000,
+        action: n.link ? <ToastAction altText="Open contracts" onClick={() => navigate(n.link)}>Open</ToastAction> : undefined,
+      });
+    });
+    return () => unsub();
+  }, [currentUser?.email]);
 
   const resetMenuOrder = () => {
     setNavItems(defaultNavItems);
@@ -531,8 +561,37 @@ export default function AppLayout() {
               </Droppable>
             </DragDropContext>
           ) : (
-            visibleNavItems.map(({ path, icon: Icon, label }) => {
-              const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
+            visibleNavItems.map((item) => {
+              const { path, icon: Icon, label } = item;
+              if (item.visibleChildren) {
+                const inGroup = groupActive(item);
+                const open = !!openGroups[path] || inGroup;
+                return (
+                  <div key={path}>
+                    <button type="button" onClick={() => { if (collapsed) navigate(item.firstPath); else toggleGroup(path); }}
+                      onMouseEnter={collapsed ? (e) => setHoveredNav({ label, y: e.currentTarget.getBoundingClientRect().top + e.currentTarget.getBoundingClientRect().height / 2 }) : undefined}
+                      onMouseLeave={collapsed ? () => setHoveredNav(null) : undefined}
+                      className={`w-[calc(100%-0.5rem)] flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${inGroup && !open ? "bg-primary text-primary-foreground" : inGroup ? "text-foreground font-medium" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
+                      {Icon && <Icon className="h-4 w-4 flex-shrink-0" />}
+                      {!collapsed && <span className="flex-1 text-left">{label}</span>}
+                      {!collapsed && <ChevronRight className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-90" : ""}`} />}
+                    </button>
+                    {open && item.visibleChildren.map(({ path: cp, icon: CIcon, label: cl, exact }) => {
+                      const ca = isActive(cp, exact);
+                      return (
+                        <Link key={cp} to={cp}
+                          onMouseEnter={collapsed ? (e) => setHoveredNav({ label: cl, y: e.currentTarget.getBoundingClientRect().top + e.currentTarget.getBoundingClientRect().height / 2 }) : undefined}
+                          onMouseLeave={collapsed ? () => setHoveredNav(null) : undefined}
+                          className={`flex items-center gap-3 py-1.5 mx-1 rounded-md text-sm transition-colors ${collapsed ? "px-3" : "pl-9 pr-3"} ${ca ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
+                          {CIcon && <CIcon className="h-3.5 w-3.5 flex-shrink-0" />}
+                          {!collapsed && <span>{cl}</span>}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                );
+              }
+              const active = isActive(path);
               return (
                 <Link key={path} to={path}
                   onMouseEnter={collapsed ? (e) => setHoveredNav({ label, y: e.currentTarget.getBoundingClientRect().top + e.currentTarget.getBoundingClientRect().height / 2 }) : undefined}

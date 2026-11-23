@@ -32,19 +32,32 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   const [fillMsg, setFillMsg] = useState("");
   const signed = !!form.signature?.signed_at;
 
-  // The template's agreement text with this client's details, plan, SLA and prices filled in.
+  // Generate the agreement: the chosen template (or the standard agreement) filled in from the
+  // products picked below and their service plans, or from the client's managed service.
+  const [productsChanged, setProductsChanged] = useState(false);
   const fill = async (templateId, current) => {
     const f = current || form;
-    const tid = templateId || selectedTemplateId || f.template_id;
-    if (!f.client_id) { setFillMsg("Choose the client, then press Fill in from template."); return; }
-    if (!tid) { setFillMsg("Choose a template first."); return; }
+    const tid = templateId || selectedTemplateId || f.template_id || undefined;
+    if (!f.client_id) { setFillMsg("Choose the client first, then press Generate agreement."); return; }
+    if (f.content && !current && !confirm("Replace the agreement text with a newly generated one? Changes you've made to it will be lost.")) return;
     setFilling(true); setFillMsg("");
     try {
-      const r = await base44.functions.invoke("contracts", { action: "render", template_id: tid, client_id: f.client_id, contract: { ...f, content: undefined, signature: undefined } });
+      const r = await base44.functions.invoke("contracts", { action: "render", template_id: tid, client_id: f.client_id, contract: { ...f, content: undefined, signature: undefined, history: undefined } });
       if (r.data?.error) throw new Error(r.data.error);
-      setForm(x => ({ ...x, content: r.data.html, template_id: tid }));
-      setEditorKey(k => k + 1);
-      setFillMsg(r.data.service ? `Filled in from the client's ${r.data.service.plan_name} service. Check it and edit anything that needs changing.` : "Filled in. The client has no managed service, so the services section lists this contract's products.");
+      const sg = r.data.suggest || {};
+      // Fill in the contract's own fields from the plans where they're still empty.
+      setForm(x => ({
+        ...x, content: r.data.html, template_id: r.data.template_id || x.template_id,
+        title: x.title || sg.title || x.title,
+        billing_period: x.billing_period && x.billing_period !== "Monthly" ? x.billing_period : (sg.billing_period || x.billing_period),
+        contract_period: x.contract_period || (sg.contract_period ? String(sg.contract_period) : x.contract_period),
+        renewal_notice_days: x.renewal_notice_days || sg.renewal_notice_days,
+        start_date: x.start_date || sg.start_date, end_date: x.end_date || sg.end_date,
+        auto_renew: x.auto_renew || !!sg.auto_renew,
+      }));
+      setEditorKey(k => k + 1); setProductsChanged(false);
+      setFillMsg(r.data.used?.length ? `Generated from ${r.data.used.join(", ")}. Check it and edit anything that needs changing.`
+        : "Generated. None of the products picked is a service plan, so the services section lists the products.");
     } catch (e) { setFillMsg(e?.response?.data?.error || e.message); }
     setFilling(false);
   };
@@ -97,7 +110,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
     if (t.content) {
       if (form.content && !confirm("Replace the agreement text with this template's?")) return;
       if (form.client_id) fill(templateId, { ...form, template_id: templateId });
-      else { setForm(f => ({ ...f, content: t.content })); setEditorKey(k => k + 1); setFillMsg("Choose the client, then press Fill in from template to put their details in."); }
+      else { setForm(f => ({ ...f, content: t.content })); setEditorKey(k => k + 1); setFillMsg("Choose the client, then press Generate agreement to put their details in."); }
     }
   };
 
@@ -169,7 +182,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Status</label>
             <select value={form.status} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
-              {["Draft", "Awaiting Signature", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => <option key={s}>{s}</option>)}
+              {["Draft", "Awaiting Signature", "Changes Requested", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => <option key={s}>{s}</option>)}
             </select>
           </div>
           <div>
@@ -234,15 +247,17 @@ export default function ContractFormModal({ contract, clients: initialClients, t
               lineItems={form.line_items || []}
               discountType={form.discount_type || "none"}
               discountValue={form.discount_value || 0}
-              onChange={({ lineItems, discountType, discountValue, totals }) =>
+              onChange={({ lineItems, discountType, discountValue, totals }) => {
+                const key = (ls) => (ls || []).map(l => `${l.product_id || l.description}:${l.qty}:${l.price}`).join("|");
+                if (key(lineItems) !== key(form.line_items)) setProductsChanged(true);
                 setForm(f => ({
                   ...f,
                   line_items: lineItems,
                   discount_type: discountType,
                   discount_value: discountValue,
                   value: totals.subtotal_after_discount,
-                }))
-              }
+                }));
+              }}
             />
           </div>
           <div className="md:col-span-2">
@@ -250,10 +265,12 @@ export default function ContractFormModal({ contract, clients: initialClients, t
               <label className="text-xs text-slate-500 block">Agreement (what the client reads and signs)</label>
               {!signed && (
                 <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={filling} onClick={() => fill()}>
-                  {filling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />} Fill in from template
+                  {filling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />} Generate agreement
                 </Button>
               )}
             </div>
+            {!form.content && !signed && <p className="text-xs text-slate-500 mb-1">Pick the client and the products (above), then Generate agreement: security, remote access, monitoring, reports, reviews and the SLA come from each product's service plan.</p>}
+            {productsChanged && form.content && !signed && <p className="text-xs text-amber-700 mb-1">The products have changed since the agreement was generated. Generate it again to update the services and fees.</p>}
             {fillMsg && <p className="text-xs text-slate-500 mb-1">{fillMsg}</p>}
             {signed ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50/40">

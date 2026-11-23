@@ -244,6 +244,24 @@ export default function ServicePlanSection({ product, setProduct }) {
               </Field>
               {paid && <Check checked={v("status_email", true)} onChange={x => set({ status_email: x })} label="Daily IT service status email" />}
               {paid && <Check checked={v("monthly_report", true)} onChange={x => set({ monthly_report: x })} label="Monthly managed report" />}
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Remote access" hint="How the contract describes it; set the NetLock policy to match.">
+                  <Select value={v("remote_access", kind === "managed" ? "unattended" : "attended")} onChange={x => set({ remote_access: x })}>
+                    <option value="unattended">Without asking (maintenance)</option>
+                    <option value="attended">With permission each time</option>
+                    <option value="none">No remote access</option>
+                  </Select>
+                </Field>
+                <Field label="Service review" hint="A review meeting or call, written into the contract.">
+                  <Select value={v("review_period", paid ? "annual" : "none")} onChange={x => set({ review_period: x })}>
+                    <option value="none">None</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="quarterly">Quarterly</option>
+                    <option value="six_monthly">Every 6 months</option>
+                    <option value="annual">Yearly</option>
+                  </Select>
+                </Field>
+              </div>
             </div>
 
             <div className="space-y-3">

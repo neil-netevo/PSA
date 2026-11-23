@@ -5,7 +5,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor, companyFrom } from '../../shared/company.ts';
 import { publicBase } from '../../shared/campaign.ts';
-import { fillContract, newSignToken, STANDARD_TEMPLATE_HTML, STANDARD_TEMPLATE_NAME } from '../../shared/contractDoc.ts';
+import { buildContract, type ContractItem, newSignToken, STANDARD_TEMPLATE_HTML, STANDARD_TEMPLATE_NAME } from '../../shared/contractDoc.ts';
+import { planOf } from '../../shared/servicePlans.ts';
 
 const STAFF = ['admin', 'manager', 'sales', 'technician'];
 const MANAGERS = ['admin', 'manager'];
@@ -21,11 +22,13 @@ Deno.serve(async (req) => {
   const one = async (e: string, id: string) => (id ? (await db[e].filter({ id }).catch(() => []))[0] : null) || null;
   const now = new Date().toISOString();
   const signUrl = (token: string) => `${publicBase()}/portal/contract/${token}`;
+  // The link's token and the 6-digit access code that opens it (like a quote's PIN).
   const ensureToken = async (c: any) => {
-    if (c.sign_token) return c.sign_token;
-    const token = newSignToken();
-    await db.Contract.update(c.id, { sign_token: token });
-    return token;
+    const upd: any = {};
+    if (!c.sign_token) upd.sign_token = newSignToken();
+    if (!c.access_code) upd.access_code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    if (Object.keys(upd).length) { await db.Contract.update(c.id, upd); Object.assign(c, upd); }
+    return c.sign_token;
   };
 
   try {
@@ -44,17 +47,35 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, template });
     }
 
-    // A template filled in for a client (and optionally one of their managed services).
+    // Generate the agreement: the template (the standard agreement if none is chosen) filled in from
+    // the products on the contract (their service plans: security, remote access, monitoring,
+    // reports, reviews, SLA), or, with no products, from the client's managed service.
     if (body.action === 'render') {
       const client = await one('Client', body.client_id);
       if (!client) return Response.json({ error: 'Choose the client first' }, { status: 400 });
-      const t = body.template_id ? await one('ContractTemplate', body.template_id) : null;
+      let t = body.template_id ? await one('ContractTemplate', body.template_id) : null;
+      if (!t && !body.content) t = (await db.ContractTemplate.filter({ name: STANDARD_TEMPLATE_NAME }).catch(() => []))[0] || { content: STANDARD_TEMPLATE_HTML };
       const html = body.content ?? t?.content ?? '';
       if (!html) return Response.json({ error: 'That template has no agreement text' }, { status: 400 });
+      const contract = body.contract || {};
+      const lines = (Array.isArray(contract.line_items) ? contract.line_items : []).filter((l: any) => l && (l.product_id || l.description));
+      const pids = [...new Set(lines.map((l: any) => l.product_id).filter(Boolean))] as string[];
+      const products = pids.length ? await db.Product.filter({ id: { $in: pids } }).catch(() => []) : [];
+      const items: ContractItem[] = lines.map((l: any) => {
+        const product = products.find((p: any) => p.id === l.product_id) || null;
+        return { product, plan: product ? planOf(product) : null, qty: Number(l.qty) || 1, price: Number(l.price) || 0, description: l.description || product?.name || '' };
+      });
+      // With no products picked, use the client's managed service (this contract's, or their current one).
       let svc = body.service_id ? await one('ClientService', body.service_id) : null;
-      if (!svc) svc = (await db.ClientService.filter({ client_id: client.id }).catch(() => [])).find((s: any) => s.status !== 'ended' && (!body.contract?.id || s.contract_id === body.contract.id)) || null;
-      const product = svc ? await one('Product', svc.product_id) : null;
-      return Response.json({ success: true, html: await fillContract(b, html, { client, contract: body.contract || {}, svc, product }), service: svc ? { id: svc.id, plan_name: svc.plan_name } : null });
+      if (!svc && !items.some((i) => i.plan?.enabled)) {
+        const all = (await db.ClientService.filter({ client_id: client.id }).catch(() => [])).filter((s: any) => s.status !== 'ended');
+        svc = all.find((s: any) => contract.id && s.contract_id === contract.id) || all[0] || null;
+      }
+      const product = svc && !items.some((i) => i.plan?.enabled) ? await one('Product', svc.product_id) : null;
+      const built = await buildContract(b, html, { client, contract, svc, product, items: product ? [] : items });
+      const used = product ? [`${svc.plan_name} (the client's managed service)`] : items.filter((i) => i.plan?.enabled).map((i) => i.product?.name);
+      return Response.json({ success: true, html: built.html, suggest: built.suggest, used, template_id: t?.id || null,
+        service: svc ? { id: svc.id, plan_name: svc.plan_name } : null });
     }
 
     // The signing page link: to copy, to open on a tablet for an in-person signature, or to print.
@@ -62,7 +83,8 @@ Deno.serve(async (req) => {
       const c = await one('Contract', body.contract_id);
       if (!c) return Response.json({ error: 'Contract not found' }, { status: 404 });
       if (!c.content) return Response.json({ error: 'This contract has no agreement text yet. Edit it and fill it from a template first.' }, { status: 400 });
-      return Response.json({ success: true, url: signUrl(await ensureToken(c)) });
+      const url = signUrl(await ensureToken(c));
+      return Response.json({ success: true, url, code: c.access_code });
     }
 
     // Email the contract for signature.
@@ -82,8 +104,10 @@ Deno.serve(async (req) => {
       const note = String(body.message || '').trim();
       const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2937;line-height:1.5;max-width:600px">
 <p>Hello ${esc(first)},</p>
-${note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : `<p>Here is your agreement with ${esc(co.company_trading_name)} for <strong>${esc(c.title)}</strong>. Please read it and, if you're happy, sign it online. It only takes a minute.</p>`}
-<p style="margin:28px 0"><a href="${url}" style="background:#2563eb;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Read and sign the agreement</a></p>
+${note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : `<p>Here is your agreement with ${esc(co.company_trading_name)} for <strong>${esc(c.title)}</strong>. Please read it and, if you're happy, approve and sign it online.</p>`}
+<p style="margin:28px 0 12px"><a href="${url}" style="background:#2563eb;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Read and approve the agreement</a></p>
+<p>Your access code: <strong style="font-size:20px;letter-spacing:3px;font-family:monospace">${esc(c.access_code)}</strong></p>
+<p style="font-size:14px">On the page you can approve each section, or ask for a change to any part with a note. Once every section is approved you can sign.</p>
 <p style="font-size:13px;color:#6b7280">Agreement ${esc(c.contract_number)}. You can also print it from the same page. If you have any questions, reply to this email or call ${esc(co.company_phone || '')}.</p>
 <p>Thank you,<br>${esc(user.full_name || co.company_trading_name)}<br>${esc(co.company_trading_name)}</p></div>`;
       const r = await fetch('https://api.resend.com/emails', {
@@ -92,13 +116,14 @@ ${note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : `<p>Here is your agreeme
         body: JSON.stringify({
           from: companyFrom(co, Deno.env.get('RESEND_FROM_EMAIL')), to: [to], reply_to: co.company_email || undefined,
           subject: `Please sign: ${c.title} (${c.contract_number})`, html,
-          text: `Hello ${first},\n\n${note || `Here is your agreement with ${co.company_trading_name} for ${c.title}. Please read it and sign it online:`}\n\n${url}\n\nThank you,\n${user.full_name || co.company_trading_name}`,
+          text: `Hello ${first},\n\n${note || `Here is your agreement with ${co.company_trading_name} for ${c.title}. Please read it and approve it online:`}\n\n${url}\nAccess code: ${c.access_code}\n\nThank you,\n${user.full_name || co.company_trading_name}`,
         }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return Response.json({ error: `Email not sent: ${j.message || r.status}` }, { status: 502 });
       const history = [...(c.history || []), { at: now, event: 'sent', to, by: user.email }];
-      await db.Contract.update(c.id, { status: c.status === 'Active' ? 'Active' : 'Awaiting Signature', sent_at: now, sent_to: to, history });
+      // Sending again after changes were asked for starts the approval afresh (the notes stay in history).
+      await db.Contract.update(c.id, { status: c.status === 'Active' ? 'Active' : 'Awaiting Signature', sent_at: now, sent_to: to, history, section_approvals: null });
       if (c.client_id) db.ClientCommsLog.create({ client_id: c.client_id, channel: 'Email', direction: 'Outbound', subject: `Please sign: ${c.title}`, body: `Contract ${c.contract_number} sent for signature to ${to}`, sent_at: now, sent_by: user.email, source: 'Manual', related_entity_type: 'None' }).catch(() => {});
       return Response.json({ success: true, to, url });
     }

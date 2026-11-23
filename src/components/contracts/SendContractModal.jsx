@@ -17,11 +17,14 @@ export default function SendContractModal({ contract, client, onClose, onSent })
   const [sent, setSent] = useState(null);
   const signed = !!contract.signature?.signed_at;
 
+  const [code, setCode] = useState(contract.access_code || "");
   const link = async () => {
     const r = await base44.functions.invoke("contracts", { action: "link", contract_id: contract.id });
     if (r.data?.error) throw new Error(r.data.error);
-    return r.data.url;
+    if (r.data.code) setCode(r.data.code);
+    return { url: r.data.url, code: r.data.code };
   };
+  const asks = Object.values(contract.section_approvals || {}).filter(a => !a.approved && a.note);
   const run = async (k, fn) => { setBusy(k); setErr(""); try { await fn(); } catch (e) { setErr(errMsg(e)); } setBusy(""); };
 
   const send = () => run("send", async () => {
@@ -29,8 +32,15 @@ export default function SendContractModal({ contract, client, onClose, onSent })
     if (r.data?.error) throw new Error(r.data.error);
     setSent(r.data.to); onSent?.();
   });
-  const copy = () => run("copy", async () => { await navigator.clipboard.writeText(await link()); setCopied(true); setTimeout(() => setCopied(false), 1500); });
-  const open = (q) => run(q, async () => { const u = await link(); window.open(`${u}${q === "print" ? "?print=1" : q === "person" ? "?in_person=1" : ""}`, "_blank", "noopener"); });
+  // The copied link is what the client gets (they need the code too); our own View / Print / Sign in person open with it filled in.
+  const copy = () => run("copy", async () => { const l = await link(); await navigator.clipboard.writeText(`${l.url}\nAccess code: ${l.code}`); setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  const open = (q) => run(q, async () => {
+    const l = await link();
+    const qs = new URLSearchParams({ code: l.code || "" });
+    if (q === "print") qs.set("print", "1");
+    if (q === "person") qs.set("in_person", "1");
+    window.open(`${l.url}?${qs}`, "_blank", "noopener");
+  });
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
@@ -46,7 +56,7 @@ export default function SendContractModal({ contract, client, onClose, onSent })
         </div>
 
         {!contract.content ? (
-          <p className="text-sm text-amber-700">This contract has no agreement text yet. Edit it and use "Fill in from template" first.</p>
+          <p className="text-sm text-amber-700">This contract has no agreement text yet. Edit it and press Generate agreement first.</p>
         ) : signed ? (
           <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
             Signed by <span className="font-medium">{contract.signature.name}</span>{contract.signature.position ? `, ${contract.signature.position}` : ""} on {when(contract.signature.signed_at)}
@@ -64,12 +74,20 @@ export default function SendContractModal({ contract, client, onClose, onSent })
           </div>
         )}
 
+        {contract.status === "Changes Requested" && asks.length > 0 && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+            <p className="font-medium">{contract.changes_requested_by || "The client"} asked for changes{contract.changes_requested_at ? ` on ${when(contract.changes_requested_at)}` : ""}:</p>
+            {asks.map((a, i) => <p key={i}><span className="font-medium">{a.title}:</span> {a.note}</p>)}
+            <p className="text-xs text-amber-800">Edit the contract, then send it again. They'll approve the sections afresh.</p>
+          </div>
+        )}
+        {contract.content && !signed && code && <p className="text-xs text-muted-foreground">Access code for the client: <span className="font-mono font-semibold text-foreground tracking-wider">{code}</span> (it's in the email; give it out by phone if needed).</p>}
         {contract.content && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-3">
             <Button size="sm" variant="outline" className="gap-1.5" disabled={!!busy} onClick={() => open("view")}><Eye className="h-3.5 w-3.5" /> View</Button>
             <Button size="sm" variant="outline" className="gap-1.5" disabled={!!busy} onClick={() => open("print")}><Printer className="h-3.5 w-3.5" /> Print</Button>
             {!signed && <Button size="sm" variant="outline" className="gap-1.5" disabled={!!busy} onClick={() => open("person")}><PenLine className="h-3.5 w-3.5" /> Sign in person</Button>}
-            <Button size="sm" variant="ghost" className="gap-1.5" disabled={!!busy} onClick={copy}>{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} Copy link</Button>
+            <Button size="sm" variant="ghost" className="gap-1.5" disabled={!!busy} onClick={copy}>{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} Copy link and code</Button>
           </div>
         )}
         {err && <p className="text-sm text-red-600">{err}</p>}

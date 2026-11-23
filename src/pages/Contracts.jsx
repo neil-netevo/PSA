@@ -64,7 +64,7 @@ export default function Contracts() {
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const statusColors = { Draft: "slate", "Awaiting Signature": "amber", Active: "green", Expired: "red", Cancelled: "slate", "Pending Renewal": "yellow" };
+  const statusColors = { Draft: "slate", "Awaiting Signature": "amber", "Changes Requested": "orange", Active: "green", Expired: "red", Cancelled: "slate", "Pending Renewal": "yellow" };
 
   const deleteContract = async (c) => {
     if (!window.confirm(`Delete contract "${c.title}"? This cannot be undone.`)) return;
@@ -107,7 +107,7 @@ export default function Contracts() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..." className="pl-9" />
             </div>
-            {["All", "Draft", "Awaiting Signature", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
+            {["All", "Draft", "Awaiting Signature", "Changes Requested", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
               <button key={s} onClick={() => setStatusFilter(s)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
             ))}

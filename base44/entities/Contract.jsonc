@@ -3,6 +3,12 @@
   "type": "object",
   "properties": {
     "content": { "type": "string", "title": "Agreement text (HTML)" },
+    "access_code": { "type": "string", "title": "Access code for the signing page" },
+    "code_failures": { "type": "number", "title": "Wrong codes in a row" },
+    "code_locked_until": { "type": "string", "format": "date-time", "title": "Signing page locked until" },
+    "section_approvals": { "type": "object", "title": "Client's answer per section { s1: { title, approved, note } }" },
+    "changes_requested_at": { "type": "string", "format": "date-time", "title": "Changes requested" },
+    "changes_requested_by": { "type": "string", "title": "Changes requested by" },
     "sign_token": { "type": "string", "title": "Signing link token" },
     "sent_at": { "type": "string", "format": "date-time", "title": "Sent for signature" },
     "sent_to": { "type": "string", "title": "Sent to" },
@@ -32,6 +38,7 @@
       "enum": [
         "Draft",
         "Awaiting Signature",
+        "Changes Requested",
         "Active",
         "Expired",
         "Cancelled",

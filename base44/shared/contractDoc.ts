@@ -3,7 +3,7 @@
 // The text is a starting point to edit per client, written in plain English; have it checked
 // before relying on it.
 import { companyFor } from './company.ts';
-import { addMonths, planOf, KIND_LABEL } from './servicePlans.ts';
+import { addMonths, planOf } from './servicePlans.ts';
 import { tdLabel } from './threatdownProducts.ts';
 
 export const STANDARD_TEMPLATE_NAME = 'Managed Services Agreement (standard)';
@@ -25,7 +25,8 @@ export const STANDARD_TEMPLATE_HTML = `
 <p>Times are measured from when you report the problem to us by phone, email or the client portal, or when our monitoring alerts us. Response means a technician has started work on it. Fix targets are what we aim for; some problems depend on third parties (such as your internet provider or software suppliers) and take longer.</p>
 
 <h2>4. Fees and payment</h2>
-<p>The fee is <strong>{{price_text}}</strong>, billed {{billing_text}}. Invoices are due within 14 days. If a payment is more than 30 days late we may pause the service, after telling you first. We may change our fees at renewal; we will tell you at least {{renewal_notice_days}} days before.</p>
+{{fees}}
+<p>The total is <strong>{{price_text}}</strong>, billed {{billing_text}}. Invoices are due within 14 days. If a payment is more than 30 days late we may pause the service, after telling you first. We may change our fees at renewal; we will tell you at least {{renewal_notice_days}} days before.</p>
 
 <h2>5. Renewal and ending the agreement</h2>
 <p>{{renewal_text}} Either of us can end the agreement at the end of a term by telling the other at least {{renewal_notice_days}} days before. Either of us can end it straight away if the other seriously breaks it and doesn't put it right within 30 days of being asked. When the agreement ends we will remove our monitoring and security software and hand back any of your passwords and information we hold.</p>
@@ -68,20 +69,29 @@ async function supportHours(db: any): Promise<string> {
   return same ? `${dayText}, ${rows[0].start_time} to ${rows[0].end_time}, excluding UK bank holidays` : rows.map((r: any) => `${DAYS[r.day_of_week]} ${r.start_time} to ${r.end_time}`).join('; ');
 }
 
-function servicesHtml(plan: any, product: any, contract: any): string {
-  if (!plan?.enabled) {
-    const items = (contract?.line_items || []).map((l: any) => esc(l.description || l.short_description || '')).filter(Boolean);
-    return items.length ? list(items) : '<p>As set out in the attached quote or order form.</p>';
+export type ContractItem = { product: any; plan: any | null; qty: number; price: number; description?: string };
+
+const REVIEW_TEXT: Record<string, string> = {
+  monthly: 'every month', quarterly: 'every three months', six_monthly: 'every six months', annual: 'once a year',
+};
+const REVIEW_RANK = ['none', 'annual', 'six_monthly', 'quarterly', 'monthly'];
+const coverageOf = (plan: any, qty: number) =>
+  plan.per !== 'client' ? `${qty} device${qty === 1 ? '' : 's'}` : plan.max_devices ? `up to ${plan.max_devices} devices` : 'your devices';
+
+/** The services section, from every product on the contract: plans merged, other products listed. */
+function servicesHtml(items: ContractItem[], sensorNames: Map<number, string>): string {
+  const plans = items.filter((i) => i.plan?.enabled);
+  const others = items.filter((i) => !i.plan?.enabled);
+  if (!plans.length) {
+    const lines = others.map((i) => esc(i.description || i.product?.name || '')).filter(Boolean);
+    return lines.length ? list(lines) : '<p>As set out in the attached quote or order form.</p>';
   }
   const parts: string[] = [];
-  if (plan.kind === 'payg') {
-    parts.push('<h3>Remote support, pay as you go</h3>');
-    parts.push(list([
-      `Remote support when you ask for it, charged at ${money(plan.payg_rate)} an hour (before VAT) in ${plan.payg_block_minutes}-minute blocks, with a ${plan.payg_min_minutes}-minute minimum per session`,
-      plan.payg_default_mode === 'prepaid' ? 'Time is taken from prepaid credit; we will tell you when your credit is running low' : 'Each job is invoiced when it is finished',
-    ]));
-  }
-  if (plan.netlock) {
+  parts.push(list(plans.map((i) => `<strong>${esc(String(i.product?.name || 'Service').trim())}</strong> ${i.plan.kind === 'payg' ? 'when you need it' : `for ${coverageOf(i.plan, i.qty)}`}`)));
+  const any = (f: (p: any) => boolean) => plans.some((i) => f(i.plan));
+  const payg = plans.find((i) => i.plan.kind === 'payg')?.plan;
+
+  if (any((p) => p.netlock)) {
     parts.push('<h3>Management</h3>');
     parts.push(list([
       'Our remote management agent (NetLock RMM) installed on each covered device',
@@ -89,25 +99,63 @@ function servicesHtml(plan: any, product: any, contract: any): string {
       'Remote support for covered devices during support hours',
       'A record of your devices, their hardware and installed software',
     ]));
+    // The most open setting on the contract decides the wording.
+    const ra = any((p) => p.netlock && p.remote_access === 'unattended') ? 'unattended' : any((p) => p.netlock && p.remote_access === 'attended') ? 'attended' : 'none';
+    parts.push('<h3>Remote access</h3>');
+    parts.push(`<p>${{
+      unattended: 'We can connect to covered devices remotely to carry out maintenance and fix problems, including when nobody is at the device. If someone is using the device we will ask before taking control, unless it is urgent (for example a security incident). Every remote session is logged.',
+      attended: 'We only connect to your devices remotely with your permission: you are asked each time and can end the session whenever you like. Every remote session is logged.',
+      none: 'This service does not include remote access to your devices.',
+    }[ra]}</p>`);
+
     parts.push('<h3>Monitoring</h3>');
     const mon = ['24/7 automated monitoring of covered devices, alerting us to problems such as low disk space, failing services, high memory or processor use and unexpected shutdowns'];
-    if (plan.monitoring_sensor_ids?.length || plan.monitoring_job_ids?.length) mon.push('Extra checks and maintenance tasks for your service, switched on once this agreement is signed');
-    if (plan.status_email) mon.push('A regular email showing the status of your devices');
-    if (plan.monthly_report) mon.push('A monthly health and security report');
+    const sIds = [...new Set(plans.flatMap((i) => i.plan.monitoring_sensor_ids || []))];
+    const jIds = [...new Set(plans.flatMap((i) => i.plan.monitoring_job_ids || []))];
+    const named = sIds.map((id) => sensorNames.get(Number(id))).filter(Boolean) as string[];
+    if (named.length) mon.push(`Extra checks for your service, switched on once this agreement is signed: ${named.slice(0, 15).map(esc).join(', ')}${named.length > 15 ? ` and ${named.length - 15} more` : ''}`);
+    else if (sIds.length) mon.push(`${sIds.length} extra monitoring check${sIds.length === 1 ? '' : 's'} for your service, switched on once this agreement is signed`);
+    if (jIds.length) mon.push(`${jIds.length} scheduled maintenance task${jIds.length === 1 ? '' : 's'} run automatically on covered devices`);
     parts.push(list(mon));
   }
-  if (plan.threatdown) {
+
+  if (any((p) => p.threatdown)) {
     parts.push('<h3>Security</h3>');
-    const prods: string[] = plan.threatdown_products || ['ep'];
+    const prods = [...new Set(plans.filter((i) => i.plan.threatdown).flatMap((i) => i.plan.threatdown_products || ['ep']))] as string[];
     // EDR includes Endpoint Protection, so list it once.
     const sec = prods.filter((p) => !(p === 'ep' && prods.includes('edr')))
-      .map((p) => `ThreatDown ${esc(tdLabel(p))}${p === 'edr' ? ' (includes Endpoint Protection)' : ''}`);
-    if (plan.threatdown_servers) sec.push('Servers are covered as well as workstations');
+      .map((p) => `ThreatDown ${esc(tdLabel(p))}${p === 'edr' ? ' (includes Endpoint Protection)' : ''}${p === 'mdr' ? ': ThreatDown\'s security team watches for and responds to threats around the clock' : ''}`);
+    if (any((p) => p.threatdown && p.threatdown_servers)) sec.push('Servers are covered as well as workstations');
     sec.push('We review security alerts and deal with threats that are found');
     parts.push(list(sec));
   }
-  if (!parts.length) parts.push(`<p>${esc(product?.name || KIND_LABEL[plan.kind as keyof typeof KIND_LABEL] || 'The service')} as described in the product description.</p>`);
+
+  const reports: string[] = [];
+  if (any((p) => p.status_email)) reports.push('A service status email each working day showing the state of your devices');
+  if (any((p) => p.monthly_report)) reports.push('A monthly health and security report: updates, alerts, threats found and anything that needs your attention');
+  const review = plans.map((i) => i.plan.review_period || 'none').sort((a, b) => REVIEW_RANK.indexOf(b) - REVIEW_RANK.indexOf(a))[0];
+  if (review && review !== 'none') reports.push(`A service review ${REVIEW_TEXT[review]}, by phone, video call or in person, to go through how things are running, upcoming renewals and anything you'd like to change`);
+  if (reports.length) { parts.push('<h3>Reports and reviews</h3>'); parts.push(list(reports)); }
+
+  if (payg) {
+    parts.push('<h3>Extra support, pay as you go</h3>');
+    parts.push(list([
+      `Remote support when you ask for it, charged at ${money(payg.payg_rate)} an hour (before VAT) in ${payg.payg_block_minutes}-minute blocks, with a ${payg.payg_min_minutes}-minute minimum per session`,
+      payg.payg_default_mode === 'prepaid' ? 'Time is taken from prepaid credit; we will tell you when your credit is running low' : 'Each job is invoiced when it is finished',
+    ]));
+  }
+  const extra = others.map((i) => esc(i.description || i.product?.name || '')).filter(Boolean);
+  if (extra.length) { parts.push('<h3>Also included</h3>'); parts.push(list(extra)); }
   return parts.join('\n');
+}
+
+/** The price lines: one per product on the contract. */
+function feesHtml(items: ContractItem[], vatText: string): string {
+  const lines = items.filter((i) => !(i.plan?.enabled && i.plan.kind === 'payg') && (i.price || i.qty)).map((i) => {
+    const name = esc(String(i.description || i.product?.name || 'Item').trim());
+    return i.qty > 1 ? `${name}: ${i.qty} × ${money(i.price)} = ${money(i.qty * i.price)}${vatText}` : `${name}: ${money(i.price)}${vatText}`;
+  });
+  return lines.length > 1 ? list(lines) : '';
 }
 
 async function serviceLevelsHtml(db: any, plan: any, client: any): Promise<string> {
@@ -132,34 +180,51 @@ async function serviceLevelsHtml(db: any, plan: any, client: any): Promise<strin
 const clientName = (c: any) => c?.company_name || [c?.first_name, c?.last_name].filter(Boolean).join(' ') || 'the client';
 const clientAddress = (c: any) => [c?.address, c?.address_line1, c?.address_line2, c?.city, c?.town, c?.county, c?.postcode].filter((x) => x && String(x).trim()).map(String).join(', ');
 
+/** Sensor names from NetLock for the monitoring list (skipped if NetLock doesn't answer quickly). */
+async function sensorNamesFor(items: ContractItem[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (!items.some((i) => i.plan?.monitoring_sensor_ids?.length)) return out;
+  try {
+    const { monitoringCatalogue } = await import('./netlockPolicies.ts');
+    const cat: any = await Promise.race([monitoringCatalogue(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
+    for (const x of cat.sensors || []) out.set(Number(x.id), String(x.name || '').replace(/^Netevo[:\s-]*/i, '').trim());
+  } catch { /* names are a nice-to-have */ }
+  return out;
+}
+
 /**
- * Fill a template's placeholders. ctx.svc / ctx.product (a service plan product) are optional:
- * a contract made by hand fills from the contract's own fields and line items.
+ * Fill a template's placeholders from the contract's products (ctx.items), or from one managed
+ * service (ctx.svc + ctx.product). Returns the text and suggested contract fields.
  */
-export async function fillContract(base44: any, html: string, ctx: { client: any; contract?: any; svc?: any; product?: any }) {
+export async function buildContract(base44: any, html: string, ctx: { client: any; contract?: any; svc?: any; product?: any; items?: ContractItem[] }) {
   const db = base44.asServiceRole.entities;
   const co: any = await companyFor(base44);
-  const { client, svc, product } = ctx;
+  const { client, svc } = ctx;
   const contract = ctx.contract || {};
-  const plan = product ? planOf(product) : null;
-  const qty = Number(svc?.quantity || 1);
-  const unit = Number(svc?.unit_price ?? product?.price ?? 0);
-  const value = contract.value ?? unit * qty;
-  const period = contract.billing_period || plan?.frequency || 'Monthly';
-  const months = plan?.term_months || Number(contract.contract_period) || 12;
+  let items: ContractItem[] = ctx.items || [];
+  if (!items.length && ctx.product) items = [{ product: ctx.product, plan: planOf(ctx.product), qty: Number(svc?.quantity || 1), price: Number(svc?.unit_price ?? ctx.product?.sell_price ?? ctx.product?.price ?? 0) }];
+  const plans = items.filter((i) => i.plan?.enabled);
+  const main = plans.find((i) => i.plan.kind !== 'payg') || plans[0] || null;
+  const plan = main?.plan || null;
+  const total = items.reduce((a, i) => a + (i.plan?.kind === 'payg' ? 0 : i.qty * i.price), 0);
+  const value = Number(contract.value) || total;
+  const period = contract.billing_period || (plan && plan.frequency !== 'None' ? plan.frequency : '') || 'Monthly';
+  const months = Math.max(0, ...plans.map((i) => i.plan.term_months || 0)) || Number(contract.contract_period) || 12;
   let start = contract.start_date || svc?.start_date || new Date().toISOString().slice(0, 10);
-  const end = contract.end_date || svc?.renewal_date || '';
+  let end = contract.end_date || svc?.renewal_date || '';
   // Services linked from the old system can have the start set to the next renewal: count back a term.
   if (end && start >= end) start = addMonths(end, -months);
-  const notice = contract.renewal_notice_days || plan?.renewal_notice_days || 30;
-  const perDevice = plan?.per !== 'client';
-  const coverage = plan?.enabled
-    ? perDevice ? `${qty} device${qty === 1 ? '' : 's'}` : plan.max_devices ? `up to ${plan.max_devices} devices` : 'your devices'
-    : 'the items listed below';
+  if (!end && months) { const e = addMonths(start, months); end = new Date(Date.parse(`${e}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10); }
+  const notice = contract.renewal_notice_days || Math.max(0, ...plans.map((i) => i.plan.renewal_notice_days || 0)) || 30;
   const vat = co.vat_registered ? ' plus VAT' : '';
-  const priceText = plan?.kind === 'payg' ? `charged per job as set out in section 2${vat}` :
-    perDevice && plan?.enabled && qty > 1 ? `${money(unit)} per device${vat} (${money(value)} for ${qty} devices)` : `${money(value)}${vat}`;
+  const onlyPayg = plans.length > 0 && plans.every((i) => i.plan.kind === 'payg') && !items.some((i) => !i.plan?.enabled && i.price);
+  const coverage = main ? coverageOf(main.plan, main.qty) : 'the items listed below';
+  const priceText = onlyPayg ? `charged per job as set out in section 2${vat}` :
+    items.length === 1 && main && main.plan.per !== 'client' && main.qty > 1 ? `${money(main.price)} per device${vat} (${money(value)} for ${main.qty} devices)` : `${money(value)}${vat}`;
   const billingText = { Monthly: 'monthly in advance', Quarterly: 'quarterly in advance', Annually: 'annually in advance', 'One-off': 'once', None: 'as work is done' }[period as string] || String(period).toLowerCase();
+  // The plan names for the title and opening paragraph; pay-as-you-go top-ups aren't "the service".
+  const named = plans.filter((i) => i.plan.kind !== 'payg').length ? plans.filter((i) => i.plan.kind !== 'payg') : plans;
+  const names = named.map((i) => String(i.product?.name || '').trim()).filter(Boolean);
   const vars: Record<string, string> = {
     contract_number: esc(contract.contract_number || ''),
     today: ukDate(new Date().toISOString()),
@@ -174,26 +239,40 @@ export async function fillContract(base44: any, html: string, ctx: { client: any
     client_name: esc(clientName(client)),
     client_address: esc(clientAddress(client)),
     client_address_text: clientAddress(client) ? ` of ${esc(clientAddress(client))}` : '',
-    plan_name: esc(product?.name || contract.title || 'managed IT'),
+    plan_name: esc(names.length ? names.join(' and ') : contract.title || 'managed IT'),
     coverage,
-    quantity: String(qty),
+    quantity: String(main?.qty || 1),
     device_limit: plan?.max_devices ? String(plan.max_devices) : 'no limit',
     start_date: ukDate(start),
     end_date: ukDate(end),
     end_date_text: end ? ` (until ${ukDate(end)})` : '',
-    term: plan?.frequency === 'None' && plan?.enabled ? 'until either of us ends it' : `${months} month${months === 1 ? '' : 's'}`,
-    price: money(unit), value: money(value), price_text: priceText, billing_period: esc(period), billing_text: billingText,
+    term: plan?.frequency === 'None' && !plans.some((i) => i.plan.term_months) ? 'until either of us ends it' : `${months} month${months === 1 ? '' : 's'}`,
+    price: money(main?.price || value), value: money(value), price_text: priceText, billing_period: esc(period), billing_text: billingText,
+    fees: feesHtml(items, vat),
     renewal_notice_days: String(notice),
     renewal_text: contract.auto_renew === false
       ? 'The agreement ends at the end of the term unless we both agree to renew it.'
       : 'At the end of each term the agreement renews for the same length of time unless either of us ends it as below.',
-    services: servicesHtml(plan, product, contract),
-    service_levels: await serviceLevelsHtml(db, plan, client),
+    services: servicesHtml(items, await sensorNamesFor(items)),
+    service_levels: await serviceLevelsHtml(db, plans.find((i) => i.plan.sla_policy_id)?.plan || plan, client),
     support_hours: esc(await supportHours(db)),
   };
   // The editor wraps a placeholder on its own line in <p>; the lists and headings can't go inside one.
-  const blocks = String(html || '').replace(/<p>\s*(\{\{(?:services|service_levels)\}\})\s*<\/p>/g, '$1');
-  return blocks.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? vars[k] : m));
+  const blocks = String(html || '').replace(/<p>\s*(\{\{(?:services|service_levels|fees)\}\})\s*<\/p>/g, '$1');
+  const out = blocks.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? vars[k] : m));
+  return {
+    html: out,
+    suggest: {
+      title: names.length ? `${names.join(' + ')} – ${clientName(client)}` : '',
+      value, billing_period: period, contract_period: months, renewal_notice_days: notice, start_date: start, end_date: end,
+      auto_renew: true, plans: names,
+    },
+  };
+}
+
+/** Just the filled text (used when the setup checklist makes a contract). */
+export async function fillContract(base44: any, html: string, ctx: { client: any; contract?: any; svc?: any; product?: any; items?: ContractItem[] }) {
+  return (await buildContract(base44, html, ctx)).html;
 }
 
 export async function sha256(text: string) {
@@ -205,3 +284,22 @@ export const newSignToken = () => {
   const b = crypto.getRandomValues(new Uint8Array(24));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
+
+/**
+ * The agreement split into sections for approval: each <h2> heading starts one (s1, s2, …);
+ * anything before the first heading is the introduction. With no headings, the whole agreement
+ * is one section. The signing page splits the same way (src/pages/ContractSign.jsx).
+ */
+export function contractSections(html: string): { id: string; title: string; html: string }[] {
+  const src = String(html || '');
+  const starts: number[] = [];
+  const re = /<h2[\s>]/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) starts.push(m.index);
+  if (!starts.length) return src.trim() ? [{ id: 's1', title: 'The agreement', html: src }] : [];
+  return starts.map((at, i) => {
+    const part = src.slice(at, starts[i + 1] ?? src.length);
+    const title = (part.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i)?.[1] || `Section ${i + 1}`).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim();
+    return { id: `s${i + 1}`, title, html: part };
+  });
+}

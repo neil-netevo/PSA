@@ -38,6 +38,8 @@ export interface Plan {
   remove_mode: 'check' | 'remove';
   monitoring_sensor_ids: number[]; // NetLock sensors added on top of the policy once the contract is agreed
   monitoring_job_ids: number[];    // NetLock scheduled jobs (scripts) added the same way
+  remote_access: 'unattended' | 'attended' | 'none'; // how the contract describes remote access
+  review_period: 'none' | 'monthly' | 'quarterly' | 'six_monthly' | 'annual'; // service review written into the contract
 }
 
 const ids = (v: any): number[] => (Array.isArray(v) ? [...new Set(v.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))] : []) as number[];
@@ -74,6 +76,8 @@ export function planOf(product: any): Plan {
     remove_mode: p.remove_mode === 'remove' ? 'remove' : 'check',
     monitoring_sensor_ids: ids(p.monitoring_sensor_ids),
     monitoring_job_ids: ids(p.monitoring_job_ids),
+    remote_access: ['unattended', 'attended', 'none'].includes(p.remote_access) ? p.remote_access : (kind === 'managed' ? 'unattended' : 'attended'),
+    review_period: ['none', 'monthly', 'quarterly', 'six_monthly', 'annual'].includes(p.review_period) ? p.review_period : (paid ? 'annual' : 'none'),
   };
 }
 
