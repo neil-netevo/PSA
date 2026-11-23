@@ -54,9 +54,14 @@ Deno.serve(async (req) => {
       const client = await one('Client', body.client_id);
       if (!client) return Response.json({ error: 'Choose the client first' }, { status: 400 });
       let t = body.template_id ? await one('ContractTemplate', body.template_id) : null;
-      if (!t && !body.content) t = (await db.ContractTemplate.filter({ name: STANDARD_TEMPLATE_NAME }).catch(() => []))[0] || { content: STANDARD_TEMPLATE_HTML };
-      const html = body.content ?? t?.content ?? '';
-      if (!html) return Response.json({ error: 'That template has no agreement text' }, { status: 400 });
+      // A template with no wording of its own (just a name and billing defaults) uses the standard agreement's text.
+      let fallback = '';
+      if (!hasAgreementText(body.content) && !hasAgreementText(t?.content)) {
+        if (t) fallback = `The template "${t.name}" has no agreement text, so the standard agreement was used.`;
+        const std = (await db.ContractTemplate.filter({ name: STANDARD_TEMPLATE_NAME }).catch(() => []))[0];
+        t = { ...(std || {}), id: t?.id || std?.id, content: hasAgreementText(std?.content) ? std.content : STANDARD_TEMPLATE_HTML };
+      }
+      const html = hasAgreementText(body.content) ? body.content : t!.content;
       const contract = body.contract || {};
       const lines = (Array.isArray(contract.line_items) ? contract.line_items : []).filter((l: any) => l && (l.product_id || l.description));
       const pids = [...new Set(lines.map((l: any) => l.product_id).filter(Boolean))] as string[];
@@ -80,7 +85,7 @@ Deno.serve(async (req) => {
         built.html = await aiWriteContract(b, facts, built.html, String(body.instructions || '').slice(0, 1500));
       }
       const used = product ? [`${svc.plan_name} (the client's managed service)`] : items.filter((i) => i.plan?.enabled).map((i) => i.product?.name);
-      return Response.json({ success: true, html: built.html, suggest: built.suggest, used, template_id: t?.id || null,
+      return Response.json({ success: true, html: built.html, suggest: built.suggest, used, template_id: t?.id || null, note: fallback || undefined,
         service: svc ? { id: svc.id, plan_name: svc.plan_name } : null });
     }
 

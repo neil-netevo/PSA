@@ -59,9 +59,10 @@ export default function ContractFormModal({ contract, clients: initialClients, t
         auto_renew: x.auto_renew || !!sg.auto_renew,
       }));
       setEditorKey(k => k + 1); setProductsChanged(false);
-      setFillMsg(ai ? `Written by AI from ${r.data.used?.length ? r.data.used.join(", ") : "the products"}. Read it carefully and correct anything before sending.`
+      const pre = r.data.note ? `${r.data.note} ` : "";
+      setFillMsg(pre + (ai ? `Written by AI from ${r.data.used?.length ? r.data.used.join(", ") : "the products"}. Read it carefully and correct anything before sending.`
         : r.data.used?.length ? `Generated from ${r.data.used.join(", ")}. Check it and edit anything that needs changing.`
-        : "Generated. None of the products picked is a service plan, so the services section lists the products.");
+        : "Generated. None of the products picked is a service plan, so the services section lists the products."));
     } catch (e) { setFillMsg(e?.response?.data?.error || e.message); }
     setFilling(false);
   };
