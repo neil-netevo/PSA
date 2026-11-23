@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { planEmail, scheduledCampaignMessages } from '../../shared/sendTimes.ts';
 import { companyFor } from '../../shared/company.ts';
 import { clientName, emailButtons, emailConsent, newToken, preferenceLink, publicBase, publicFileUrls } from '../../shared/campaign.ts';
 
@@ -188,8 +189,10 @@ Deno.serve(async (req) => {
     if (block) return Response.json({ success: false, error: block, results: ids.map((id) => ({ client_id: id, success: false, error: block })) });
     const { audience_id, audience_name, batch_id, soft_opt_in } = body;
     const retry = body.retry === true;
+    // Scheduled batches also never re-send to someone already reached (in case the queue runs twice).
+    const dedupe = retry || body.scheduled === true;
     const qh = await checkQuietHours(sr, 'email', 'sendCampaignEmail',
-      { action, template_id, client_ids: ids, audience_id, audience_name, batch_id, soft_opt_in, trigger_type, retry, _service_invoke: true }, user?.email || 'system', _skip_quiet_hours);
+      { action, template_id, client_ids: ids, audience_id, audience_name, batch_id, soft_opt_in, trigger_type, retry, scheduled: body.scheduled === true, _service_invoke: true }, user?.email || 'system', _skip_quiet_hours);
     if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after, results: [] });
     const clients = ids.length ? await sr.entities.Client.filter({ id: { $in: ids } }) : [];
     // Soft opt-in only covers people who have bought from us: check for a ticket or invoice.
@@ -203,7 +206,7 @@ Deno.serve(async (req) => {
     }
     // A retry never re-sends to someone this template already reached.
     const reached = new Set<string>();
-    if (retry && ids.length) {
+    if (dedupe && ids.length) {
       const prior = await sr.entities.CampaignSend.filter({ template_id, client_id: { $in: ids }, status: { $in: ['sent', 'bounced', 'complained', 'pending'] } }, '-created_date', 5000).catch(() => []);
       for (const p of prior) reached.add(p.client_id);
     }
@@ -216,7 +219,7 @@ Deno.serve(async (req) => {
         results.push({ client_id: c.id, success: false, error: QUOTA_NOTE, quota: true });
         continue;
       }
-      if (reached.has(c.id)) { await clearOldFailures(sr, template_id, c.id); results.push({ client_id: c.id, success: true, already_sent: true }); continue; }
+      if (reached.has(c.id)) { if (retry) await clearOldFailures(sr, template_id, c.id); results.push({ client_id: c.id, success: true, already_sent: true }); continue; }
       const r: any = await sendOne(sr, OUR, template, c, o);
       if (retry) await clearOldFailures(sr, template_id, c.id, r.send_id);
       results.push(r);
@@ -225,6 +228,70 @@ Deno.serve(async (req) => {
     }
     if (results.some((r: any) => r.success && !r.already_sent)) await markPostSent(sr, template);
     return Response.json({ success: true, results, quota_stopped: quotaStopped });
+  }
+
+  // ── When each client would get it: now, at a set time, or at the best time ──
+  // plan: a preview only. schedule: books the batches on the send queue (checked every 5 minutes).
+  if (action === 'plan' || action === 'schedule') {
+    const ids: string[] = Array.isArray(client_ids) ? [...new Set(client_ids.map(String))].slice(0, 20000) : [];
+    const [template] = await sr.entities.CampaignTemplate.filter({ id: template_id });
+    if (!template) return Response.json({ success: false, error: 'Template not found' }, { status: 404 });
+    const mode = ['now', 'at', 'best'].includes(body.mode) ? body.mode : 'best';
+    const at = body.at ? new Date(body.at) : undefined;
+    if (mode === 'at' && (!at || isNaN(at.getTime()) || at.getTime() < Date.now() + 5 * 60_000)) return Response.json({ success: false, error: 'Pick a time at least 5 minutes from now' });
+    if (mode === 'at' && at!.getTime() > Date.now() + 60 * 86400_000) return Response.json({ success: false, error: 'Pick a time in the next 60 days' });
+    const clients: any[] = [];
+    for (let i = 0; i < ids.length; i += 500) clients.push(...await sr.entities.Client.filter({ id: { $in: ids.slice(i, i + 500) } }, '-created_date', 500));
+    const plan = await planEmail(sr, clients, mode, at);
+    const summary = plan.slots.map((s) => ({ at: s.at, count: s.client_ids.length, personal: s.personal }));
+    if (action === 'plan') return Response.json({ success: true, mode, slots: summary, personal: plan.personal, pushed: plan.pushed, cap: plan.cap, total: clients.length });
+    if (!['admin', 'manager', 'sales'].includes(user?.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
+    const block = await postBlock(sr, template);
+    if (block) return Response.json({ success: false, error: block });
+    const { audience_id, audience_name, soft_opt_in } = body;
+    const batch_id = String(body.batch_id || `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+    const nowIso = new Date().toISOString();
+    let rows = 0;
+    for (const s of plan.slots) {
+      for (let i = 0; i < s.client_ids.length; i += BATCH_MAX) {
+        await sr.entities.ScheduledMessage.create({
+          channel: 'email', status: 'pending', send_after: s.at < nowIso ? nowIso : s.at, queued_by: user?.email || 'system',
+          payload: {
+            _target_function: 'sendCampaignEmail', action: 'send_batch', template_id, client_ids: s.client_ids.slice(i, i + BATCH_MAX),
+            batch_id, audience_id: audience_id || null, audience_name: audience_name || null, soft_opt_in: !!soft_opt_in,
+            trigger_type: 'manual', scheduled: true, _service_invoke: true,
+            _campaign: { template_name: template.name, mode, by: user?.email || '' },
+          },
+        });
+        rows++;
+      }
+    }
+    return Response.json({ success: true, scheduled: true, batch_id, slots: summary, personal: plan.personal, pushed: plan.pushed, cap: plan.cap, queue_rows: rows });
+  }
+
+  // ── Send-outs waiting on the queue, by batch ─────────────────────────────
+  if (action === 'scheduled_list') {
+    const by = new Map<string, any>();
+    for (const m of await scheduledCampaignMessages(sr)) {
+      const p = m.payload;
+      const k = p.batch_id || m.id;
+      const g = by.get(k) || { batch_id: k, template_id: p.template_id, template_name: p._campaign?.template_name || '', audience_name: p.audience_name || '', mode: p._campaign?.mode, by: p._campaign?.by || m.queued_by, count: 0, first: m.send_after, last: m.send_after, times: new Map<string, number>() };
+      g.count += p.client_ids?.length || 0;
+      if (m.send_after < g.first) g.first = m.send_after;
+      if (m.send_after > g.last) g.last = m.send_after;
+      g.times.set(m.send_after, (g.times.get(m.send_after) || 0) + (p.client_ids?.length || 0));
+      by.set(k, g);
+    }
+    const list = [...by.values()].map((g) => ({ ...g, times: [...g.times.entries()].sort().map(([at, count]) => ({ at, count })) })).sort((a, b) => a.first.localeCompare(b.first));
+    return Response.json({ success: true, scheduled: list });
+  }
+
+  if (action === 'cancel_scheduled') {
+    const bid = String(body.batch_id || '');
+    if (!bid) return Response.json({ success: false, error: 'Missing batch_id' });
+    const rows = (await scheduledCampaignMessages(sr)).filter((m: any) => (m.payload.batch_id || m.id) === bid);
+    for (const m of rows) await sr.entities.ScheduledMessage.update(m.id, { status: 'cancelled', error: `Cancelled by ${user?.email || 'staff'}` });
+    return Response.json({ success: true, cancelled: rows.reduce((a: number, m: any) => a + (m.payload.client_ids?.length || 0), 0) });
   }
 
   // ── The rest of a send-out after the quota ran out: log them, don't call Resend ──

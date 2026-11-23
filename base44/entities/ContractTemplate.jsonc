@@ -2,6 +2,7 @@
   "name": "ContractTemplate",
   "type": "object",
   "properties": {
+    "content": { "type": "string", "title": "Agreement text (HTML, with {{placeholders}})" },
     "name": {
       "type": "string",
       "title": "Template Name"

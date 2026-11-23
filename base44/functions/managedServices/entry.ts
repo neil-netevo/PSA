@@ -11,6 +11,7 @@
 // Entity triggers: Invoice / Sale saved as Paid with a plan product on it → the plan is set up for the client.
 //                  Ticket resolved for a pay-as-you-go client → its time is charged (credit) or invoiced.
 // Scheduled (daily): renewals coming up are flagged, and ends / plan changes booked for the renewal date happen.
+import { fillContract } from '../../shared/contractDoc.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGetAll, apiPost } from '../../shared/netlockApi.ts';
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
@@ -42,7 +43,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   // Entity triggers (invoice / sale paid) may run with no user: they only re-read the saved record
   // by id and act on what is genuinely there, so they're safe for any caller.
-  const isTrigger = ['Invoice', 'Sale', 'Ticket'].includes(body.event?.entity_name);
+  const isTrigger = ['Invoice', 'Sale', 'Ticket', 'Contract'].includes(body.event?.entity_name);
   if (!isTrigger && (!caller || !STAFF.includes(caller.role))) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const user: any = caller || { email: 'system', role: 'system', full_name: 'Automatic (payment)' };
 
@@ -161,18 +162,26 @@ Deno.serve(async (req) => {
         if (!c) {
           const t = await one('ContractTemplate', plan.contract_template_id);
           if (!t) { r = { status: 'action', detail: 'The contract template on this plan no longer exists.' }; break; }
-          c = await db.Contract.create({
+          const fields: any = {
             contract_number: `CON${Date.now().toString().slice(-6)}`, title: `${svc.plan_name} – ${svc.client_name}`, client_id: client.id,
             template_id: t.id, status: 'Draft', start_date: svc.start_date, end_date: svc.renewal_date || null,
             value: Number(svc.unit_price || 0) * Number(svc.quantity || 1), billing_period: plan.frequency === 'None' ? 'Monthly' : plan.frequency,
-            description: t.description || '', terms: t.terms || '', notes: t.terms || '', renewal_notice_days: plan.renewal_notice_days,
-            auto_renew: true, linked_product_ids: [svc.product_id], line_items: [], tags: ['service-plan'],
-          });
+            description: t.description || '', terms: t.terms || '', notes: '', renewal_notice_days: plan.renewal_notice_days,
+            auto_renew: true, contract_period: plan.term_months || null, linked_product_ids: [svc.product_id], line_items: [], tags: ['service-plan'],
+          };
+          // The agreement text, filled in for this client and plan, ready to check and send for signature.
+          if (t.content) {
+            const product = await one('Product', svc.product_id);
+            fields.content = await fillContract(b, t.content, { client, contract: fields, svc, product });
+          }
+          c = await db.Contract.create(fields);
           upd.contract_id = c.id;
         }
         r = c.status === 'Active'
           ? { status: 'done', detail: `Contract ${c.contract_number} is active` }
-          : { status: 'action', detail: `Contract ${c.contract_number} is ${c.status}. Agree it with the client, then set it to Active.` };
+          : { status: 'action', detail: c.status === 'Awaiting Signature'
+            ? `Contract ${c.contract_number} has been sent and is waiting for the client's signature.`
+            : `Contract ${c.contract_number} is ${c.status}. Check it on Contracts, then send it for signature (or set it to Active).` };
         break;
       }
       case 'monitoring': {
@@ -584,6 +593,16 @@ Deno.serve(async (req) => {
 
   try {
     if (isTrigger) {
+      // A contract signed (or set to Active by hand): bring its service's waiting steps up to date
+      // (monitoring pack, SLA), instead of waiting for someone to open the client.
+      if (body.event.entity_name === 'Contract') {
+        if (body.event.type !== 'update' || !(body.changed_fields || []).includes('status')) return Response.json({ ok: true, ignored: 'no status change' });
+        const c = await one('Contract', body.event.entity_id);
+        if (c?.status !== 'Active') return Response.json({ ok: true, ignored: 'not active' });
+        const svcs = (await db.ClientService.filter({ contract_id: c.id }).catch(() => [])).filter((s: any) => !['ended', 'cancelled'].includes(s.status));
+        for (const s of svcs) await runSteps(s).catch(() => {});
+        return Response.json({ ok: true, services: svcs.length });
+      }
       if (body.event.entity_name === 'Ticket') {
         if (body.event.type !== 'update' || !(body.changed_fields || []).includes('status')) return Response.json({ ok: true, ignored: 'no status change' });
         const t = await one('Ticket', body.event.entity_id);

@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import ContractProductPicker from "@/components/contracts/ContractProductPicker";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+import RichTextEditor from "@/components/tickets/RichTextEditor";
+import { Loader2, Wand2, Lock } from "lucide-react";
 
 export default function ContractFormModal({ contract, clients: initialClients, templates, onClose, onSave, embedded = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
@@ -25,6 +27,34 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   const [savedContract, setSavedContract] = useState(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const [editorKey, setEditorKey] = useState(0);
+  const [filling, setFilling] = useState(false);
+  const [fillMsg, setFillMsg] = useState("");
+  const signed = !!form.signature?.signed_at;
+
+  // The template's agreement text with this client's details, plan, SLA and prices filled in.
+  const fill = async (templateId, current) => {
+    const f = current || form;
+    const tid = templateId || selectedTemplateId || f.template_id;
+    if (!f.client_id) { setFillMsg("Choose the client, then press Fill in from template."); return; }
+    if (!tid) { setFillMsg("Choose a template first."); return; }
+    setFilling(true); setFillMsg("");
+    try {
+      const r = await base44.functions.invoke("contracts", { action: "render", template_id: tid, client_id: f.client_id, contract: { ...f, content: undefined, signature: undefined } });
+      if (r.data?.error) throw new Error(r.data.error);
+      setForm(x => ({ ...x, content: r.data.html, template_id: tid }));
+      setEditorKey(k => k + 1);
+      setFillMsg(r.data.service ? `Filled in from the client's ${r.data.service.plan_name} service. Check it and edit anything that needs changing.` : "Filled in. The client has no managed service, so the services section lists this contract's products.");
+    } catch (e) { setFillMsg(e?.response?.data?.error || e.message); }
+    setFilling(false);
+  };
+
+  const unlock = async () => {
+    if (!confirm("Unlock this signed contract to change it? The signature is kept in the contract's history, the old signing link stops working, and it will need signing again.")) return;
+    const r = await base44.functions.invoke("contracts", { action: "unlock", contract_id: contract.id }).catch(e => ({ data: { error: e?.response?.data?.error || e.message } }));
+    if (r.data?.error) { alert(r.data.error); return; }
+    setForm(f => ({ ...f, signature: null, signed_date: null, status: "Draft" }));
+  };
 
   const calcEndDate = (startDate, period) => {
     if (!startDate || !period) return "";
@@ -58,13 +88,17 @@ export default function ContractFormModal({ contract, clients: initialClients, t
       title: t.name || f.title,
       template_id: templateId,
       ...(billingPeriod ? { billing_period: billingPeriod } : {}),
-      ...(t.content ? { content: t.content } : {}),
-      ...(t.terms ? { notes: t.terms } : {}),
+      ...(t.terms && !t.content ? { notes: t.terms } : {}),
       line_items: Array.isArray(t.line_items) && t.line_items.length ? [...t.line_items] : f.line_items,
       discount_type: t.discount_type || "none",
       discount_value: t.discount_value ?? 0,
     }));
     setPickerKey(k => k + 1);
+    if (t.content) {
+      if (form.content && !confirm("Replace the agreement text with this template's?")) return;
+      if (form.client_id) fill(templateId, { ...form, template_id: templateId });
+      else { setForm(f => ({ ...f, content: t.content })); setEditorKey(k => k + 1); setFillMsg("Choose the client, then press Fill in from template to put their details in."); }
+    }
   };
 
   const billingPeriodToFrequency = (period) => {
@@ -135,7 +169,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Status</label>
             <select value={form.status} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
-              {["Draft", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => <option key={s}>{s}</option>)}
+              {["Draft", "Awaiting Signature", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => <option key={s}>{s}</option>)}
             </select>
           </div>
           <div>
@@ -212,9 +246,27 @@ export default function ContractFormModal({ contract, clients: initialClients, t
             />
           </div>
           <div className="md:col-span-2">
-            <label className="text-xs text-slate-500 mb-1 block">Contract Content</label>
-            <p className="text-xs text-slate-400 mb-1">Placeholders: {"{{client_name}}"}, {"{{start_date}}"}, {"{{end_date}}"}, {"{{value}}"}</p>
-            <textarea value={form.content || ""} onChange={e => set("content", e.target.value)} rows={8} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-y font-mono" />
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-xs text-slate-500 block">Agreement (what the client reads and signs)</label>
+              {!signed && (
+                <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={filling} onClick={() => fill()}>
+                  {filling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />} Fill in from template
+                </Button>
+              )}
+            </div>
+            {fillMsg && <p className="text-xs text-slate-500 mb-1">{fillMsg}</p>}
+            {signed ? (
+              <div className="rounded-md border border-emerald-300 bg-emerald-50/40">
+                <p className="text-xs text-emerald-800 px-3 py-2 border-b border-emerald-200 flex items-center gap-1.5"><Lock className="h-3 w-3" />
+                  Signed by {form.signature.name} on {new Date(form.signature.signed_at).toLocaleString("en-GB")}. It can't be changed.
+                  {contract?.id && <button type="button" className="ml-auto underline" onClick={unlock}>Unlock to change</button>}</p>
+                <div className="prose prose-sm max-w-none px-3 py-2 max-h-80 overflow-y-auto text-slate-900" dangerouslySetInnerHTML={{ __html: form.content || "" }} />
+              </div>
+            ) : (
+              <div className="rounded-md border border-slate-300 bg-white max-h-[28rem] overflow-y-auto">
+                <RichTextEditor key={editorKey} value={form.content || ""} onChange={v => set("content", v)} placeholder="Choose a template above, or write the agreement here" />
+              </div>
+            )}
           </div>
           <div className="md:col-span-2">
             <label className="text-xs text-slate-500 mb-1 block">Notes</label>

@@ -1,0 +1,34 @@
+{
+  "name": "Managed Services - Contract Agreed",
+  "description": "When a contract becomes Active (signed online or set by hand), its managed service carries on with the steps that were waiting for it: monitoring pack and SLA.",
+  "trigger": {
+    "condition": "${ (.trigger.changed_fields | index(\"status\") != null) }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "Contract"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "managed_services_contract_agreed",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "managedServices",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

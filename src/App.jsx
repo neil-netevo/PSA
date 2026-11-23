@@ -46,6 +46,7 @@ import MissedCalls from "@/pages/MissedCalls";
 import Campaigns from "@/pages/Campaigns";
 import CampaignPost from "@/pages/CampaignPost";
 import PortalArticle from "@/pages/PortalArticle";
+import ContractSign from "@/pages/ContractSign";
 import NewInvoice from "@/pages/NewInvoice";
 import Notifications from "@/pages/Notifications";
 import AIAnalyst from "@/pages/AIAnalyst";
@@ -73,6 +74,7 @@ function AuthenticatedApp() {
       <Routes>
         <Route path="/portal" element={<ClientPortal />} />
         <Route path="/portal/article/:slug" element={<PortalArticle />} />
+        <Route path="/portal/contract/:token" element={<ContractSign />} />
         <Route path="/view-quote/:id" element={<CustomerView />} />
         <Route path="/ticket-status/:id" element={<TicketStatus />} />
         <Route path="/it-health-check" element={<ITHealthCheck />} />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Send, CheckCircle, AlertCircle, Search, Loader2, Users, MousePointerClick } from "lucide-react";
+import { X, Send, CheckCircle, AlertCircle, Search, Loader2, Users, MousePointerClick, CalendarClock, Sparkles, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BLOCK_LABELS } from "@/lib/marketingConsent";
@@ -16,6 +16,11 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
   const [search, setSearch] = useState("");
   const [progress, setProgress] = useState(null);     // {done,total}
   const [results, setResults] = useState(null);
+  const [when, setWhen] = useState("best");          // now | at | best
+  const [at, setAt] = useState("");                  // datetime-local, UK time
+  const [plan, setPlan] = useState(null);            // preview from the server
+  const [planErr, setPlanErr] = useState("");
+  const [scheduled, setScheduled] = useState(null);
 
   const activeTemplates = templates.filter(t => t.is_active);
   const template = templates.find(t => t.id === templateId);
@@ -45,6 +50,23 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
     return members.filter(m => selected.includes(m.id) && sendable(m));
   }, [members, mode, selected, isMarketing]);
 
+  // Marketing defaults to the best time; service messages to now.
+  useEffect(() => { if (template) setWhen(template.is_marketing ? "best" : "now"); }, [templateId]);
+
+  // Preview when the emails would go out (and what the daily cap does to it).
+  const recipientKey = recipients.map(r => r.id).join(",");
+  useEffect(() => {
+    setPlan(null); setPlanErr("");
+    if (!templateId || !recipients.length || (when === "at" && !at)) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      base44.functions.invoke("sendCampaignEmail", { action: "plan", template_id: templateId, client_ids: recipients.map(r => r.id), mode: when, at: when === "at" ? new Date(at).toISOString() : undefined })
+        .then(r => { if (cancelled) return; if (r.data?.success) setPlan(r.data); else setPlanErr(r.data?.error || "Couldn't work out the times"); })
+        .catch(e => { if (!cancelled) setPlanErr(e?.response?.data?.error || e.message); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [templateId, recipientKey, when, at]);
+
   const blocked = useMemo(() => {
     if (!members || mode !== "audience") return {};
     const out = {};
@@ -58,11 +80,29 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
     return members.filter(m => m.email && (!q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q))).slice(0, 300);
   }, [members, search]);
 
+  // "Now" goes straight out unless the daily cap pushes some to later days; the rest go on the queue.
+  const queueIt = when !== "now" || (plan && plan.pushed > 0);
+
   const handleSend = async () => {
     if (!template || recipients.length === 0) return;
-    if (!confirm(`Send "${template.name}" to ${recipients.length} client${recipients.length !== 1 ? "s" : ""}?`)) return;
     const ids = recipients.map(r => r.id);
     const batch_id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    if (queueIt) {
+      if (!plan) return;
+      if (!confirm(`Schedule "${template.name}" for ${recipients.length} client${recipients.length !== 1 ? "s" : ""}, ${describeSpan(plan.slots)}?`)) return;
+      setProgress({ done: 0, total: ids.length });
+      try {
+        const r = await base44.functions.invoke("sendCampaignEmail", {
+          action: "schedule", template_id: templateId, client_ids: ids, batch_id, mode: when, at: when === "at" ? new Date(at).toISOString() : undefined,
+          audience_id: audience?.id, audience_name: audience?.name, soft_opt_in: mode === "audience" && !!audience?.rules?.include_soft_opt_in,
+        });
+        if (!r.data?.success) throw new Error(r.data?.error || "Couldn't schedule it");
+        setScheduled(r.data);
+      } catch (e) { setPlanErr(e?.response?.data?.error || e.message); }
+      setProgress(null);
+      return;
+    }
+    if (!confirm(`Send "${template.name}" to ${recipients.length} client${recipients.length !== 1 ? "s" : ""} now?`)) return;
     const r = await runCampaignSend({
       template_id: templateId, ids, batch_id, audience_id: audience?.id, audience_name: audience?.name,
       soft_opt_in: mode === "audience" && !!audience?.rules?.include_soft_opt_in, onProgress: setProgress,
@@ -71,6 +111,19 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
   };
 
   const nameOf = (id) => members?.find(m => m.id === id)?.name || id;
+
+  if (scheduled) {
+    return (
+      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+        <div className="bg-card border border-border rounded-xl w-full max-w-md p-6 space-y-4">
+          <h2 className="font-semibold text-lg text-foreground flex items-center gap-2"><CalendarClock className="h-5 w-5 text-primary" /> Campaign scheduled</h2>
+          <PlanList plan={scheduled} />
+          <p className="text-xs text-muted-foreground">It's on the Results tab under Scheduled, where you can cancel it before it goes.</p>
+          <div className="flex justify-end pt-1"><Button onClick={onSent}>Done</Button></div>
+        </div>
+      </div>
+    );
+  }
 
   if (results) {
     const ok = results.list.filter(r => r.success);
@@ -119,10 +172,12 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
           <h2 className="font-semibold text-foreground text-lg">Send Campaign</h2>
           <div className="flex gap-2 items-center">
             <Button variant="outline" onClick={onClose} disabled={sending}>Cancel</Button>
-            <Button className="gap-1.5" disabled={!template || recipients.length === 0 || sending || loadingMembers} onClick={handleSend}>
+            <Button className="gap-1.5" disabled={!template || recipients.length === 0 || sending || loadingMembers || !plan} onClick={handleSend}>
               {sending
                 ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {progress.done}/{progress.total}</>
-                : <><Send className="h-3.5 w-3.5" /> Send to {recipients.length || "…"}</>}
+                : queueIt
+                  ? <><CalendarClock className="h-3.5 w-3.5" /> Schedule {recipients.length || "…"}</>
+                  : <><Send className="h-3.5 w-3.5" /> Send to {recipients.length || "…"}</>}
             </Button>
             {!sending && <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
           </div>
@@ -216,8 +271,65 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
               {selected.length > 0 && <p className="text-xs text-muted-foreground mt-1.5">{selected.length} selected</p>}
             </div>
           )}
+
+          <div className="space-y-2 border-t border-border pt-4">
+            <label className="text-xs text-muted-foreground font-medium block">When</label>
+            <div className="flex gap-1 bg-muted rounded-md p-0.5 w-fit">
+              {[["best", "Best time", Sparkles], ["at", "At a time", CalendarClock], ["now", "Now", Zap]].map(([k, l, Icon]) => (
+                <button key={k} disabled={sending} onClick={() => setWhen(k)}
+                  className={`px-3 py-1.5 text-xs rounded flex items-center gap-1 ${when === k ? "bg-background shadow-sm font-medium text-foreground" : "text-muted-foreground"}`}><Icon className="h-3 w-3" />{l}</button>
+              ))}
+            </div>
+            {when === "best" && <p className="text-xs text-muted-foreground">Clients who've opened our emails before get it at the time they usually read them. Everyone else gets the next business or home slot (Campaigns → Timing).</p>}
+            {when === "at" && <Input type="datetime-local" value={at} onChange={e => setAt(e.target.value)} className="h-8 w-auto text-sm" disabled={sending} />}
+            {recipients.length > 0 && template && (when !== "at" || at) && (
+              planErr ? <p className="text-xs text-red-600">{planErr}</p>
+                : !plan ? <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Working out the times…</p>
+                : (when !== "now" || plan.pushed > 0) && <PlanList plan={plan} />
+            )}
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+const fmtSlot = (iso) => new Date(iso).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmtDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short" });
+function describeSpan(slots) {
+  if (!slots?.length) return "";
+  const a = slots[0].at, b = slots[slots.length - 1].at;
+  return fmtDay(a) === fmtDay(b) ? (slots.length === 1 ? `at ${fmtSlot(a)}` : `on ${fmtDay(a)}`) : `from ${fmtDay(a)} to ${fmtDay(b)}`;
+}
+
+/** When the emails will go: the busiest times first are less useful than in order, so in order. */
+function PlanList({ plan }) {
+  const now = Date.now();
+  const rows = plan.slots || [];
+  // Group by day so 70 personal times don't make a 70-line list.
+  const days = [];
+  for (const s of rows) {
+    const d = fmtDay(s.at);
+    let g = days.find(x => x.day === d);
+    if (!g) days.push(g = { day: d, count: 0, personal: 0, times: [] });
+    g.count += s.count; g.personal += s.personal || 0; g.times.push(s);
+  }
+  return (
+    <div className="rounded-lg border border-border p-3 text-sm space-y-1.5">
+      {days.slice(0, 10).map(g => {
+        const main = g.times.filter(t => t.count - (t.personal || 0) > 0).sort((a, b) => b.count - a.count);
+        return (
+          <p key={g.day} className="flex justify-between gap-3">
+            <span className="text-foreground">{g.day}
+              <span className="text-muted-foreground">{main.length ? ` · ${main.slice(0, 3).map(t => new Date(t.at).getTime() <= now + 60000 ? "straight away" : new Date(t.at).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" })).join(", ")}` : ""}
+                {g.personal ? `${main.length ? " +" : " ·"} ${g.personal} at their own time` : ""}</span></span>
+            <span className="font-medium tabular-nums">{g.count}</span>
+          </p>
+        );
+      })}
+      {days.length > 10 && <p className="text-xs text-muted-foreground">…and {days.length - 10} more days</p>}
+      {plan.personal > 0 && <p className="text-xs text-muted-foreground pt-1">{plan.personal} client{plan.personal !== 1 ? "s" : ""} will get it at the time they usually open our emails.</p>}
+      {plan.pushed > 0 && <p className="text-xs text-amber-700 pt-1">{plan.pushed} moved to later days to keep to {plan.cap} campaign emails a day.</p>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Copy, Download, ExternalLink, Facebook, Linkedin, Loader2, CalendarClock, RefreshCw, CheckCircle2, X } from "lucide-react";
+import { Copy, Download, ExternalLink, Facebook, Linkedin, Loader2, CalendarClock, RefreshCw, CheckCircle2, X, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -17,6 +17,7 @@ export default function SocialPublish({ network, post, text, image, dirty, onCha
   const [when, setWhen] = useState("");
   const [account, setAccount] = useState("");
   const [liUrl, setLiUrl] = useState("");
+  const [bestWhy, setBestWhy] = useState("");
   useEffect(() => { socialStatus().then(setSt); }, []);
 
   const approved = ["approved", "sent"].includes(post.status);
@@ -31,6 +32,19 @@ export default function SocialPublish({ network, post, text, image, dirty, onCha
       if (r.data?.error) setMsg({ tone: "err", text: r.data.error }); else { await onChanged(); return r.data; }
     } catch (e) { setMsg({ tone: "err", text: e?.response?.data?.error || e.message }); }
     finally { setBusy(""); }
+  };
+
+  // Fill the schedule box with the suggested time (shown in this browser's local time).
+  const bestTime = async () => {
+    setBusy("best"); setMsg(null);
+    try {
+      const r = await base44.functions.invoke("sendTimes", { action: "facebook_best", post_id: post.id });
+      if (r.data?.error) throw new Error(r.data.error);
+      const d = new Date(r.data.at);
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      setWhen(local); setBestWhy(`${fmt(r.data.at)}: ${r.data.reason}`);
+    } catch (e) { setMsg({ tone: "err", text: e?.response?.data?.error || e.message }); }
+    setBusy("");
   };
 
   const copy = () => { navigator.clipboard?.writeText(fullText); setMsg({ tone: "ok", text: link ? "Copied the text and tracked link." : "Copied." }); };
@@ -100,12 +114,16 @@ export default function SocialPublish({ network, post, text, image, dirty, onCha
               {busy === "pub" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Facebook className="h-3.5 w-3.5" />} Publish now
             </Button>
             <span className="text-xs text-muted-foreground">or</span>
-            <Input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} className="h-8 w-auto text-sm" />
+            <Input type="datetime-local" value={when} onChange={e => { setWhen(e.target.value); setBestWhy(""); }} className="h-8 w-auto text-sm" />
+            <Button size="sm" variant="ghost" className="gap-1" disabled={!!busy} onClick={bestTime}>
+              {busy === "best" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Best time
+            </Button>
             <Button size="sm" variant="outline" className="gap-1.5" disabled={!!busy || !!notReady || !when}
               onClick={() => call("sch", { action: "publish_facebook", account_id: account || undefined, schedule_at: new Date(when).toISOString() })}>
               {busy === "sch" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />} Schedule
             </Button>
           </div>
+          {bestWhy && <p className="text-xs text-muted-foreground">{bestWhy}</p>}
           {notReady && <p className="text-xs text-muted-foreground">{notReady}</p>}
           {f?.last_error && <p className="text-xs text-red-600">Last attempt failed: {f.last_error}</p>}
           <p className="text-[11px] text-muted-foreground">Posts the Facebook image with this text{link ? " and a tracked link to the article" : ""}.</p>

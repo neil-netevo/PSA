@@ -12,6 +12,8 @@ import PostsTab from "@/components/campaigns/PostsTab";
 import SocialTab from "@/components/campaigns/SocialTab";
 import { pct } from "@/lib/marketingConsent";
 import { runCampaignSend } from "@/lib/campaignSend";
+import ScheduledSends from "@/components/campaigns/ScheduledSends";
+import SendTimesTab from "@/components/campaigns/SendTimesTab";
 
 const STATUS_COLORS = {
   sent: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
@@ -207,7 +209,7 @@ export default function Campaigns() {
       )}
 
       <div className="flex border-b border-border gap-0 overflow-x-auto">
-        {[["results", "Results"], ["ideas", "Ideas"], ["posts", "Posts"], ["social", "Social"], ["templates", "Templates"], ["audiences", "Audiences"], ["history", "Send History"]].map(([k, l]) => (
+        {[["results", "Results"], ["ideas", "Ideas"], ["posts", "Posts"], ["social", "Social"], ["templates", "Templates"], ["audiences", "Audiences"], ["timing", "Timing"], ["history", "Send History"]].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2.5 text-sm border-b-2 transition-colors font-medium whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {l}
@@ -218,6 +220,7 @@ export default function Campaigns() {
       {loading && <div className="text-center py-16 text-muted-foreground">Loading…</div>}
 
       {/* Results: one row per send-out */}
+      {!loading && tab === "results" && <ScheduledSends reloadKey={sends.length} />}
       {!loading && tab === "results" && (
         groups.length === 0 ? <div className="text-center py-16 text-muted-foreground">Nothing sent yet.</div> : (
           <div className="bg-card border border-border rounded-xl overflow-x-auto">
@@ -284,6 +287,7 @@ export default function Campaigns() {
       {!loading && tab === "ideas" && <IdeasTab audiences={audiences} />}
       {!loading && tab === "posts" && <PostsTab />}
       {!loading && tab === "social" && <SocialTab />}
+      {!loading && tab === "timing" && <SendTimesTab />}
 
       {/* Templates */}
       {!loading && tab === "templates" && (

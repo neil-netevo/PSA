@@ -20,8 +20,10 @@
       "title": "Status",
       "enum": [
         "pending",
+        "sending",
         "sent",
-        "failed"
+        "failed",
+        "cancelled"
       ],
       "default": "pending"
     },

@@ -2,6 +2,14 @@
   "name": "Contract",
   "type": "object",
   "properties": {
+    "content": { "type": "string", "title": "Agreement text (HTML)" },
+    "sign_token": { "type": "string", "title": "Signing link token" },
+    "sent_at": { "type": "string", "format": "date-time", "title": "Sent for signature" },
+    "sent_to": { "type": "string", "title": "Sent to" },
+    "viewed_at": { "type": "string", "format": "date-time", "title": "First viewed" },
+    "signature": { "type": "object", "title": "Signature (name, position, image, signed_at, ip, user_agent, content_sha256)" },
+    "signature_history": { "type": "array", "title": "Earlier signatures", "items": { "type": "object" } },
+    "history": { "type": "array", "title": "Sent / viewed / signed log", "items": { "type": "object" } },
     "contract_number": {
       "type": "string",
       "title": "Contract #"
@@ -23,6 +31,7 @@
       "title": "Status",
       "enum": [
         "Draft",
+        "Awaiting Signature",
         "Active",
         "Expired",
         "Cancelled",

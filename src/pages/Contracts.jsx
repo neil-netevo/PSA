@@ -7,8 +7,8 @@ import ContractFormModal from "@/components/contracts/ContractFormModal";
 import ExportModal from "@/components/shared/ExportModal";
 import ImportEntityModal from "@/components/shared/ImportEntityModal";
 import ContractTemplateManager from "@/components/contracts/ContractTemplateManager";
+import SendContractModal from "@/components/contracts/SendContractModal";
 import { formatDate } from "@/lib/utils";
-import { companyFor } from "@/lib/company";
 
 export default function Contracts() {
   const [contracts, setContracts] = useState([]);
@@ -24,6 +24,7 @@ export default function Contracts() {
   const [tab, setTab] = useState("contracts");
   const [showExport, setShowExport] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [sending, setSending] = useState(null);
   const EXPORT_COLUMNS = [
     { key: "contract_number", label: "Contract #" },
     { key: "title", label: "Title" },
@@ -63,34 +64,12 @@ export default function Contracts() {
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const statusColors = { Draft: "slate", Active: "green", Expired: "red", Cancelled: "slate", "Pending Renewal": "yellow" };
+  const statusColors = { Draft: "slate", "Awaiting Signature": "amber", Active: "green", Expired: "red", Cancelled: "slate", "Pending Renewal": "yellow" };
 
   const deleteContract = async (c) => {
     if (!window.confirm(`Delete contract "${c.title}"? This cannot be undone.`)) return;
     await base44.entities.Contract.delete(c.id);
     setContracts(prev => prev.filter(x => x.id !== c.id));
-  };
-
-  const emailContract = async (c) => {
-    const client = clients.find(cl => cl.id === c.client_id);
-    if (!client?.email) { alert("Client has no email address on record."); return; }
-    if (!window.confirm(`Send contract details to ${client.email}?`)) return;
-    try {
-      const co = await companyFor(c);
-      const res = await base44.functions.invoke('sendInvoiceEmail', {
-        to: client.email,
-        from_name: co.company_trading_name,
-        subject: `Contract #${c.contract_number} - ${c.title}`,
-        body: `Dear ${client.company_name},\n\nPlease find your service contract details below:\n\nContract: ${c.title}\nContract #: ${c.contract_number}\nStart Date: ${c.start_date || 'N/A'}\nEnd Date: ${c.end_date || 'N/A'}\nValue: £${(c.value || 0).toFixed(2)} (${c.billing_cycle || 'N/A'})\nStatus: ${c.status}\n\nIf you have any questions, please don't hesitate to get in touch.\n\nThank you.\n\n${co.company_trading_name}`,
-      });
-      if (res.data?.success) {
-        alert("Contract email sent successfully!");
-      } else {
-        alert("Failed to send email: " + (res.data?.error || "Unknown error"));
-      }
-    } catch (err) {
-      alert("Error sending email: " + err.message);
-    }
   };
 
   return (
@@ -128,7 +107,7 @@ export default function Contracts() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..." className="pl-9" />
             </div>
-            {["All", "Draft", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
+            {["All", "Draft", "Awaiting Signature", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
               <button key={s} onClick={() => setStatusFilter(s)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
             ))}
@@ -163,10 +142,11 @@ export default function Contracts() {
                         </td>
                         <td className="px-4 py-3">
                           <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
+                          {c.status === "Awaiting Signature" && c.viewed_at && <span className="block text-[10px] text-muted-foreground mt-0.5">opened</span>}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex gap-1">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailContract(c)}><Mail className="h-3.5 w-3.5" /></Button>
+                            <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" title="Send for signature, print or sign in person" onClick={() => setSending(c)}><Mail className="h-3.5 w-3.5" />{c.signature?.signed_at ? "Signed" : "Sign"}</Button>
                             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditContract(c); setShowModal(true); }}>Edit</Button>
                             <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50" onClick={() => deleteContract(c)}><Trash2 className="h-3.5 w-3.5" /></Button>
                           </div>
@@ -181,6 +161,7 @@ export default function Contracts() {
 
       </div>
       {showModal && <ContractFormModal key={editContract?.id || "new"} contract={editContract} clients={clients} templates={templates} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {sending && <SendContractModal contract={sending} client={clients.find(x => x.id === sending.client_id)} onClose={() => setSending(null)} onSent={load} />}
       {showExport && (
         <ExportModal
           title="Contracts"

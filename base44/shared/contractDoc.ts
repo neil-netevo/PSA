@@ -1,0 +1,207 @@
+// Contract documents: the standard Managed Services Agreement, filling in its placeholders from
+// the client, the service plan, the SLA and the company profile, and the signing audit trail.
+// The text is a starting point to edit per client, written in plain English; have it checked
+// before relying on it.
+import { companyFor } from './company.ts';
+import { addMonths, planOf, KIND_LABEL } from './servicePlans.ts';
+import { tdLabel } from './threatdownProducts.ts';
+
+export const STANDARD_TEMPLATE_NAME = 'Managed Services Agreement (standard)';
+
+export const STANDARD_TEMPLATE_HTML = `
+<h1>Managed Services Agreement</h1>
+<p><strong>Agreement number:</strong> {{contract_number}}<br><strong>Date:</strong> {{today}}</p>
+<p>This agreement is between <strong>{{our_legal_name}}</strong>{{our_reg_number_text}}{{our_address_text}} ("we", "us") and <strong>{{client_name}}</strong>{{client_address_text}} ("you").</p>
+
+<h2>1. What this agreement covers</h2>
+<p>We will provide the <strong>{{plan_name}}</strong> service described below for {{coverage}}. The service starts on <strong>{{start_date}}</strong> and runs for {{term}}{{end_date_text}}.</p>
+
+<h2>2. The services</h2>
+{{services}}
+<p>Anything not listed above, such as new equipment, projects, on-site visits, data recovery and work on devices that aren't covered, is outside this agreement. We will quote for it or charge it at our standard rates, and agree it with you first.</p>
+
+<h2>3. Service levels</h2>
+{{service_levels}}
+<p>Times are measured from when you report the problem to us by phone, email or the client portal, or when our monitoring alerts us. Response means a technician has started work on it. Fix targets are what we aim for; some problems depend on third parties (such as your internet provider or software suppliers) and take longer.</p>
+
+<h2>4. Fees and payment</h2>
+<p>The fee is <strong>{{price_text}}</strong>, billed {{billing_text}}. Invoices are due within 14 days. If a payment is more than 30 days late we may pause the service, after telling you first. We may change our fees at renewal; we will tell you at least {{renewal_notice_days}} days before.</p>
+
+<h2>5. Renewal and ending the agreement</h2>
+<p>{{renewal_text}} Either of us can end the agreement at the end of a term by telling the other at least {{renewal_notice_days}} days before. Either of us can end it straight away if the other seriously breaks it and doesn't put it right within 30 days of being asked. When the agreement ends we will remove our monitoring and security software and hand back any of your passwords and information we hold.</p>
+
+<h2>6. What we need from you</h2>
+<ul>
+<li>Keep our software installed on covered devices and don't remove or disable it.</li>
+<li>Give us remote access when needed, and tell us about changes such as new devices, staff or software.</li>
+<li>Keep supported, licensed versions of your software and replace equipment that is no longer supported by its maker.</li>
+<li>Keep your own backups of important data unless backup is listed in the services above.</li>
+<li>Tell us promptly about any security problem, such as a suspicious email you've clicked or a lost device.</li>
+</ul>
+
+<h2>7. Security and your data</h2>
+<p>Security software greatly reduces risk but no product can stop every threat. We will act on alerts in line with the service levels and do our best to limit any damage. We process your personal data only to provide the services, under UK GDPR and the Data Protection Act 2018, and keep it confidential. Our suppliers for the services (such as our monitoring and security platforms) process data only for that purpose.</p>
+
+<h2>8. Liability</h2>
+<p>We are not liable for loss of profits, business or data, or for indirect losses. Our total liability under this agreement in any 12 months is limited to the fees you paid in that period. Nothing in this agreement limits liability for death or personal injury caused by negligence, for fraud, or anything else that can't be limited by law. If you are a consumer, your statutory rights are not affected.</p>
+
+<h2>9. General</h2>
+<p>This agreement, with any quote or order form it refers to, is the whole agreement between us about these services. Changes must be agreed in writing (email is fine). This agreement is governed by the law of England and Wales.</p>
+<p>Questions about this agreement: {{our_email}} or {{our_phone}}. Support: {{our_support_email}}.</p>
+`.trim();
+
+const esc = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const money = (n: any) => `£${(Number(n) || 0).toFixed(2)}`;
+const ukDate = (d: any) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+const hrs = (h: any) => { const n = Number(h) || 0; if (!n) return 'best endeavours'; if (n < 1) return `${Math.round(n * 60)} minutes`; return `${n} hour${n === 1 ? '' : 's'}`; };
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const list = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+
+/** Support hours from Settings → Working Hours, e.g. "Monday to Friday, 09:00 to 17:00". */
+async function supportHours(db: any): Promise<string> {
+  const rows = (await db.WorkingHours.list().catch(() => [])).filter((w: any) => w.is_working_day).sort((a: any, b: any) => a.day_of_week - b.day_of_week);
+  if (!rows.length) return 'Monday to Friday, 09:00 to 17:00';
+  const same = rows.every((r: any) => r.start_time === rows[0].start_time && r.end_time === rows[0].end_time);
+  const days = rows.map((r: any) => r.day_of_week);
+  const run = days.every((d: number, i: number) => i === 0 || d === days[i - 1] + 1);
+  const dayText = run && days.length > 2 ? `${DAYS[days[0]]} to ${DAYS[days[days.length - 1]]}` : days.map((d: number) => DAYS[d]).join(', ');
+  return same ? `${dayText}, ${rows[0].start_time} to ${rows[0].end_time}, excluding UK bank holidays` : rows.map((r: any) => `${DAYS[r.day_of_week]} ${r.start_time} to ${r.end_time}`).join('; ');
+}
+
+function servicesHtml(plan: any, product: any, contract: any): string {
+  if (!plan?.enabled) {
+    const items = (contract?.line_items || []).map((l: any) => esc(l.description || l.short_description || '')).filter(Boolean);
+    return items.length ? list(items) : '<p>As set out in the attached quote or order form.</p>';
+  }
+  const parts: string[] = [];
+  if (plan.kind === 'payg') {
+    parts.push('<h3>Remote support, pay as you go</h3>');
+    parts.push(list([
+      `Remote support when you ask for it, charged at ${money(plan.payg_rate)} an hour (before VAT) in ${plan.payg_block_minutes}-minute blocks, with a ${plan.payg_min_minutes}-minute minimum per session`,
+      plan.payg_default_mode === 'prepaid' ? 'Time is taken from prepaid credit; we will tell you when your credit is running low' : 'Each job is invoiced when it is finished',
+    ]));
+  }
+  if (plan.netlock) {
+    parts.push('<h3>Management</h3>');
+    parts.push(list([
+      'Our remote management agent (NetLock RMM) installed on each covered device',
+      'Windows and supported application updates applied on a regular schedule',
+      'Remote support for covered devices during support hours',
+      'A record of your devices, their hardware and installed software',
+    ]));
+    parts.push('<h3>Monitoring</h3>');
+    const mon = ['24/7 automated monitoring of covered devices, alerting us to problems such as low disk space, failing services, high memory or processor use and unexpected shutdowns'];
+    if (plan.monitoring_sensor_ids?.length || plan.monitoring_job_ids?.length) mon.push('Extra checks and maintenance tasks for your service, switched on once this agreement is signed');
+    if (plan.status_email) mon.push('A regular email showing the status of your devices');
+    if (plan.monthly_report) mon.push('A monthly health and security report');
+    parts.push(list(mon));
+  }
+  if (plan.threatdown) {
+    parts.push('<h3>Security</h3>');
+    const prods: string[] = plan.threatdown_products || ['ep'];
+    // EDR includes Endpoint Protection, so list it once.
+    const sec = prods.filter((p) => !(p === 'ep' && prods.includes('edr')))
+      .map((p) => `ThreatDown ${esc(tdLabel(p))}${p === 'edr' ? ' (includes Endpoint Protection)' : ''}`);
+    if (plan.threatdown_servers) sec.push('Servers are covered as well as workstations');
+    sec.push('We review security alerts and deal with threats that are found');
+    parts.push(list(sec));
+  }
+  if (!parts.length) parts.push(`<p>${esc(product?.name || KIND_LABEL[plan.kind as keyof typeof KIND_LABEL] || 'The service')} as described in the product description.</p>`);
+  return parts.join('\n');
+}
+
+async function serviceLevelsHtml(db: any, plan: any, client: any): Promise<string> {
+  const id = plan?.sla_policy_id || client?.sla_policy_id;
+  const all = await db.SLAPolicy.list().catch(() => []);
+  const sla = (id && all.find((s: any) => s.id === id)) || all.find((s: any) => /standard/i.test(s.name || '')) || null;
+  const hours = await supportHours(db);
+  if (!sla) return `<p><strong>Support hours:</strong> ${esc(hours)}. We respond to requests as quickly as we can, normally the same working day.</p>`;
+  const row = (label: string, what: string, k: string) => `<strong>${label}</strong> (${what}): response within ${hrs(sla[`response_time_${k}`])}, fix target ${hrs(sla[`resolution_time_${k}`])}`;
+  return [
+    `<p><strong>Support hours:</strong> ${esc(hours)}.${sla.business_hours_only ? ' Response and fix times count support hours only.' : ' Response and fix times run around the clock.'}</p>`,
+    `<p>Service level: <strong>${esc(sla.name)}</strong></p>`,
+    list([
+      row('Critical', 'you cannot work, or a security incident', 'critical'),
+      row('High', 'a serious problem affecting several people or a key system', 'high'),
+      row('Medium', 'a problem affecting one person, with a workaround', 'medium'),
+      row('Low', 'questions, changes and minor problems', 'low'),
+    ]),
+  ].join('\n');
+}
+
+const clientName = (c: any) => c?.company_name || [c?.first_name, c?.last_name].filter(Boolean).join(' ') || 'the client';
+const clientAddress = (c: any) => [c?.address, c?.address_line1, c?.address_line2, c?.city, c?.town, c?.county, c?.postcode].filter((x) => x && String(x).trim()).map(String).join(', ');
+
+/**
+ * Fill a template's placeholders. ctx.svc / ctx.product (a service plan product) are optional:
+ * a contract made by hand fills from the contract's own fields and line items.
+ */
+export async function fillContract(base44: any, html: string, ctx: { client: any; contract?: any; svc?: any; product?: any }) {
+  const db = base44.asServiceRole.entities;
+  const co: any = await companyFor(base44);
+  const { client, svc, product } = ctx;
+  const contract = ctx.contract || {};
+  const plan = product ? planOf(product) : null;
+  const qty = Number(svc?.quantity || 1);
+  const unit = Number(svc?.unit_price ?? product?.price ?? 0);
+  const value = contract.value ?? unit * qty;
+  const period = contract.billing_period || plan?.frequency || 'Monthly';
+  const months = plan?.term_months || Number(contract.contract_period) || 12;
+  let start = contract.start_date || svc?.start_date || new Date().toISOString().slice(0, 10);
+  const end = contract.end_date || svc?.renewal_date || '';
+  // Services linked from the old system can have the start set to the next renewal: count back a term.
+  if (end && start >= end) start = addMonths(end, -months);
+  const notice = contract.renewal_notice_days || plan?.renewal_notice_days || 30;
+  const perDevice = plan?.per !== 'client';
+  const coverage = plan?.enabled
+    ? perDevice ? `${qty} device${qty === 1 ? '' : 's'}` : plan.max_devices ? `up to ${plan.max_devices} devices` : 'your devices'
+    : 'the items listed below';
+  const vat = co.vat_registered ? ' plus VAT' : '';
+  const priceText = plan?.kind === 'payg' ? `charged per job as set out in section 2${vat}` :
+    perDevice && plan?.enabled && qty > 1 ? `${money(unit)} per device${vat} (${money(value)} for ${qty} devices)` : `${money(value)}${vat}`;
+  const billingText = { Monthly: 'monthly in advance', Quarterly: 'quarterly in advance', Annually: 'annually in advance', 'One-off': 'once', None: 'as work is done' }[period as string] || String(period).toLowerCase();
+  const vars: Record<string, string> = {
+    contract_number: esc(contract.contract_number || ''),
+    today: ukDate(new Date().toISOString()),
+    our_company: esc(co.company_trading_name || co.company_name),
+    our_legal_name: esc(co.company_name || co.company_trading_name),
+    our_reg_number_text: co.company_reg_number ? `, company number ${esc(co.company_reg_number)}` : '',
+    our_address: esc(co.address_one_line || ''),
+    our_address_text: co.address_one_line ? `, ${esc(co.address_one_line)}` : '',
+    our_email: esc(co.company_email || ''),
+    our_support_email: esc(co.company_support_email || co.company_email || ''),
+    our_phone: esc(co.company_phone || ''),
+    client_name: esc(clientName(client)),
+    client_address: esc(clientAddress(client)),
+    client_address_text: clientAddress(client) ? ` of ${esc(clientAddress(client))}` : '',
+    plan_name: esc(product?.name || contract.title || 'managed IT'),
+    coverage,
+    quantity: String(qty),
+    device_limit: plan?.max_devices ? String(plan.max_devices) : 'no limit',
+    start_date: ukDate(start),
+    end_date: ukDate(end),
+    end_date_text: end ? ` (until ${ukDate(end)})` : '',
+    term: plan?.frequency === 'None' && plan?.enabled ? 'until either of us ends it' : `${months} month${months === 1 ? '' : 's'}`,
+    price: money(unit), value: money(value), price_text: priceText, billing_period: esc(period), billing_text: billingText,
+    renewal_notice_days: String(notice),
+    renewal_text: contract.auto_renew === false
+      ? 'The agreement ends at the end of the term unless we both agree to renew it.'
+      : 'At the end of each term the agreement renews for the same length of time unless either of us ends it as below.',
+    services: servicesHtml(plan, product, contract),
+    service_levels: await serviceLevelsHtml(db, plan, client),
+    support_hours: esc(await supportHours(db)),
+  };
+  // The editor wraps a placeholder on its own line in <p>; the lists and headings can't go inside one.
+  const blocks = String(html || '').replace(/<p>\s*(\{\{(?:services|service_levels)\}\})\s*<\/p>/g, '$1');
+  return blocks.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? vars[k] : m));
+}
+
+export async function sha256(text: string) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export const newSignToken = () => {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};

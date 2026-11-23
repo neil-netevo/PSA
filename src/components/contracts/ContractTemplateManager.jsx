@@ -4,6 +4,10 @@ import { Plus, Trash2, Edit2, X, Save, FileText, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ContractProductPicker from "@/components/contracts/ContractProductPicker";
+import RichTextEditor from "@/components/tickets/RichTextEditor";
+import { Loader2, ShieldCheck } from "lucide-react";
+
+const PLACEHOLDERS = ["client_name", "client_address", "contract_number", "start_date", "end_date", "term", "plan_name", "coverage", "price_text", "billing_text", "value", "renewal_notice_days", "services", "service_levels", "support_hours", "our_company", "our_legal_name", "our_address", "our_email", "our_phone", "today"];
 
 export default function ContractTemplateManager({ templates, setTemplates }) {
   const [editingId, setEditingId] = useState(null);
@@ -42,6 +46,18 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
   };
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const [seeding, setSeeding] = useState(false);
+  const seed = async () => {
+    setSeeding(true);
+    try {
+      const r = await base44.functions.invoke("contracts", { action: "seed_standard" });
+      if (r.data?.error) throw new Error(r.data.error);
+      const t = r.data.template;
+      setTemplates(prev => prev.some(x => x.id === t.id) ? prev.map(x => x.id === t.id ? t : x) : [...prev, t]);
+      if (r.data.existed) alert("The standard agreement is already in your templates.");
+    } catch (e) { alert(e?.response?.data?.error || e.message); }
+    setSeeding(false);
+  };
 
   const isEditing = creating || editingId !== null;
 
@@ -53,9 +69,14 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
           <p className="text-sm text-slate-500">Create reusable templates to quickly generate client contracts.</p>
         </div>
         {!isEditing && (
-          <Button size="sm" onClick={startCreate} className="bg-blue-600 hover:bg-blue-700">
-            <Plus className="h-4 w-4 mr-1" /> New Template
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={seed} disabled={seeding} title="Management, monitoring and security, with the plan's SLA">
+              {seeding ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-1" />} Add standard Managed Services Agreement
+            </Button>
+            <Button size="sm" onClick={startCreate} className="bg-blue-600 hover:bg-blue-700">
+              <Plus className="h-4 w-4 mr-1" /> New Template
+            </Button>
+          </div>
         )}
       </div>
 
@@ -89,15 +110,11 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
               />
             </div>
             <div className="md:col-span-2">
-              <label className="text-xs text-slate-500 mb-1 block">Contract Content</label>
-              <p className="text-xs text-slate-400 mb-2">Use placeholders like {"{{client_name}}"}, {"{{start_date}}"}, {"{{end_date}}"}, {"{{value}}"} — these will be filled in when creating a contract.</p>
-              <textarea
-                value={form.content || ""}
-                onChange={e => set("content", e.target.value)}
-                rows={14}
-                placeholder={"SERVICE AGREEMENT\n\nThis agreement is entered into between Netevo and {{client_name}}.\n\nSERVICES PROVIDED:\n...\n\nTERM:\nThis agreement commences on {{start_date}} and continues until {{end_date}}.\n\nFEES:\nThe monthly fee for the services described herein is £{{value}}.\n\nTERMS AND CONDITIONS:\n..."}
-                className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-none font-mono"
-              />
+              <label className="text-xs text-slate-500 mb-1 block">Agreement text</label>
+              <p className="text-xs text-slate-400 mb-2">Placeholders are filled in when a contract is made for a client: {PLACEHOLDERS.map(p => `{{${p}}}`).join(", ")}. {"{{services}}"} and {"{{service_levels}}"} become the plan's services and the SLA, so put each on a line of its own.</p>
+              <div className="rounded-md border border-slate-300 bg-white max-h-[32rem] overflow-y-auto">
+                <RichTextEditor key={editingId || "new"} value={form.content || ""} onChange={v => set("content", v)} placeholder="Write the agreement here" />
+              </div>
             </div>
           </div>
           <div className="flex justify-end gap-2">
@@ -136,7 +153,7 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
                       <p className="text-xs text-slate-400 ml-6 mt-1">{t.linked_product_ids.length} linked product{t.linked_product_ids.length > 1 ? "s" : ""}</p>
                     )}
                     {t.content && (
-                      <p className="text-xs text-slate-400 ml-6 mt-1 truncate font-mono">{t.content.slice(0, 100)}...</p>
+                      <p className="text-xs text-slate-400 ml-6 mt-1 truncate">{t.content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 120)}…</p>
                     )}
                   </div>
                   <div className="flex gap-1 flex-shrink-0">
