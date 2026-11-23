@@ -303,3 +303,106 @@ export function contractSections(html: string): { id: string; title: string; htm
     return { id: `s${i + 1}`, title, html: part };
   });
 }
+
+// ── AI-written agreement ──────────────────────────────────────────────────
+
+const plain = (h: any) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+/** Does the agreement have any words in it (the editor leaves "<p></p>" when empty)? */
+export const hasAgreementText = (html: any) => plain(html).length > 0;
+
+/** Only the tags the editor and signing page use; no attributes, scripts or styles. */
+export function cleanAgreementHtml(html: string) {
+  return String(html || '')
+    .replace(/```html?|```/g, '')
+    .replace(/<(script|style|iframe|object)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(\/?)(h1|h2|h3|p|ul|ol|li|strong|em|b|i|br)\b[^>]*>/gi, '<$1$2>')
+    .replace(/<(?!\/?(h1|h2|h3|p|ul|ol|li|strong|em|b|i|br)>)[^>]+>/gi, '')
+    .trim();
+}
+
+/**
+ * Everything known about the contract, as plain facts for the AI: each product with its cost and
+ * what its plan includes (monitoring, security, remote access, reports, reviews), the SLA,
+ * support hours, term and company details.
+ */
+export async function contractFacts(base44: any, ctx: { client: any; contract?: any; svc?: any; product?: any; items?: ContractItem[] }) {
+  const db = base44.asServiceRole.entities;
+  const co: any = await companyFor(base44);
+  const built = await buildContract(base44, '', ctx); // for the dates, term and totals it works out
+  const sg: any = built.suggest;
+  const { client, svc } = ctx;
+  let items: ContractItem[] = ctx.items || [];
+  if (!items.length && ctx.product) items = [{ product: ctx.product, plan: planOf(ctx.product), qty: Number(svc?.quantity || 1), price: Number(svc?.unit_price ?? ctx.product?.sell_price ?? 0) }];
+  const names = await sensorNamesFor(items);
+  const plans = items.filter((i) => i.plan?.enabled);
+  const slaId = plans.find((i) => i.plan.sla_policy_id)?.plan.sla_policy_id || client?.sla_policy_id;
+  const all = await db.SLAPolicy.list().catch(() => []);
+  const sla = (slaId && all.find((s: any) => s.id === slaId)) || all.find((s: any) => /standard/i.test(s.name || '')) || null;
+  const pri = (k: string) => sla ? { response_hours: Number(sla[`response_time_${k}`]) || null, fix_target_hours: Number(sla[`resolution_time_${k}`]) || null } : null;
+  return {
+    provider: { trading_name: co.company_trading_name, legal_name: co.company_name, company_number: co.company_reg_number || null, address: co.address_one_line || null,
+      email: co.company_email, support_email: co.company_support_email, phone: co.company_phone, vat_registered: !!co.vat_registered, vat_rate: co.vat_rate || 0 },
+    client: { name: clientName(client), address: clientAddress(client) || null, type: client?.client_category === 'Business' || client?.client_category === 'Both' ? 'business' : 'home user (consumer)' },
+    contract: { number: ctx.contract?.contract_number || null, start_date: sg.start_date, end_date: sg.end_date, term_months: sg.contract_period, billing: sg.billing_period,
+      renewal_notice_days: sg.renewal_notice_days, auto_renew: ctx.contract?.auto_renew !== false, total_per_billing_period: sg.value },
+    products: items.map((i) => {
+      const p = i.plan;
+      const base: any = { name: String(i.product?.name || i.description || '').trim(), description: plain(i.product?.short_description || i.product?.description || '').slice(0, 600) || null,
+        quantity: i.qty, unit_price: i.price, line_total: Math.round(i.qty * i.price * 100) / 100 };
+      if (!p?.enabled) return { ...base, type: 'product or service (not a managed plan)' };
+      return {
+        ...base,
+        type: { managed: 'managed service plan', essentials: 'Netevo Essentials (remote support access only)', payg: 'pay-as-you-go remote support' }[p.kind as string],
+        priced: p.per === 'client' ? 'per client' : 'per device', max_devices: p.max_devices || null, billing: p.frequency, term_months: p.term_months || null,
+        management: p.netlock ? 'NetLock RMM agent: patching of Windows and supported apps, remote support, hardware and software inventory' : null,
+        remote_access: p.netlock ? { unattended: 'unattended: we may connect without the user present for maintenance; we ask before taking control while someone is using it; sessions logged',
+          attended: 'only with the user\'s permission each time; they can end it; sessions logged', none: 'no remote access' }[p.remote_access as string] : 'no remote access',
+        monitoring: p.netlock ? {
+          base: '24/7 automated monitoring with alerts (disk space, services, memory/CPU, unexpected shutdowns)',
+          extra_checks: (p.monitoring_sensor_ids || []).map((id: number) => names.get(Number(id)) || `check #${id}`),
+          scheduled_tasks: (p.monitoring_job_ids || []).length,
+          start: (p.monitoring_sensor_ids || []).length || (p.monitoring_job_ids || []).length ? 'extra checks switch on once the agreement is signed' : null,
+        } : null,
+        security: p.threatdown ? { products: ((p.threatdown_products || ['ep']) as string[]).filter((x, _i, a) => !(x === 'ep' && a.includes('edr'))).map((x: string) => `ThreatDown ${tdLabel(x)}${x === 'edr' ? ' (includes Endpoint Protection)' : ''}`), servers_covered: !!p.threatdown_servers,
+          handling: 'we review security alerts and deal with threats found' } : null,
+        reports: [p.status_email ? 'daily service status email on working days' : null, p.monthly_report ? 'monthly health and security report' : null].filter(Boolean),
+        service_review: p.review_period && p.review_period !== 'none' ? REVIEW_TEXT[p.review_period] : null,
+        pay_as_you_go: p.kind === 'payg' ? { rate_per_hour_ex_vat: p.payg_rate, block_minutes: p.payg_block_minutes, minimum_minutes: p.payg_min_minutes, mode: p.payg_default_mode === 'prepaid' ? 'prepaid credit' : 'invoiced after each job' } : null,
+      };
+    }),
+    service_levels: sla ? { name: sla.name, support_hours: await supportHours(db), clock: sla.business_hours_only ? 'support hours only' : '24/7',
+      critical: pri('critical'), high: pri('high'), medium: pri('medium'), low: pri('low') } : { support_hours: await supportHours(db) },
+  };
+}
+
+/** Ask the AI to write the agreement from the facts. Returns clean HTML with numbered <h2> sections. */
+export async function aiWriteContract(base44: any, facts: any, reference: string, instructions = '') {
+  const prompt = `You are writing a managed IT services agreement for a UK IT support company to send to its client for approval and signature.
+
+Write it from these facts only. Do not invent prices, products, features, response times or company details that aren't in the facts. Where something isn't given, leave it out.
+
+FACTS (JSON):
+${JSON.stringify(facts, null, 2)}
+
+A standard version of the agreement is below for the structure and the legal terms we normally use. Keep its legal protections (payment terms, renewal and notice, client responsibilities, security and data protection under UK GDPR, liability limits, consumer rights note, governing law of England and Wales) but rewrite the services, service levels and fees so they describe these products specifically.
+
+STANDARD VERSION:
+${plain(reference).slice(0, 12000)}
+
+Requirements:
+- Plain, friendly UK English that a ${facts.client?.type === 'business' ? 'small business owner' : 'home user'} understands. Short sentences. Use "we" and "you".
+- Output HTML only, using just these tags: h1, h2, h3, p, ul, li, strong, br. No other tags, no attributes, no markdown, no code fences.
+- Start with <h1>Managed Services Agreement</h1>, then a short paragraph with the agreement number, date, and who it is between.
+- Use numbered <h2> headings for each section (e.g. <h2>1. What this agreement covers</h2>). The client approves each <h2> section separately, so keep each section about one topic.
+- Include these sections in this order: what the agreement covers; the services (an <h3> per product, covering what it includes: management, remote access, monitoring with any extra checks named, security products, reports, and service reviews with how often); service levels (support hours and the response and fix target for each priority, saying what each priority means); fees (a list with every product, quantity, unit price and line total, then the total and how it's billed${facts.provider?.vat_registered ? ', saying prices are plus VAT' : ''}); payment; renewal and ending the agreement; what we need from you; security and your data; liability; general.
+- Pay-as-you-go support: describe the hourly rate, blocks and minimum instead of a fixed fee.
+- Prices in pounds with two decimals, e.g. £55.00.
+${instructions ? `\nExtra instructions from our staff: ${instructions}\n` : ''}`;
+  const r: any = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    prompt,
+    response_json_schema: { type: 'object', properties: { html: { type: 'string', description: 'The complete agreement as HTML' } }, required: ['html'] },
+  });
+  const html = cleanAgreementHtml(typeof r === 'string' ? r : r?.html || '');
+  if (!hasAgreementText(html) || !/<h2>/i.test(html)) throw new Error('The AI did not return an agreement. Try again.');
+  return html;
+}

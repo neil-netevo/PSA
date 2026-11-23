@@ -6,7 +6,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor, companyFrom } from '../../shared/company.ts';
 import { publicBase } from '../../shared/campaign.ts';
-import { contractSections, sha256 } from '../../shared/contractDoc.ts';
+import { contractSections, hasAgreementText, sha256 } from '../../shared/contractDoc.ts';
 
 const esc = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clientName = (c: any) => c?.company_name || [c?.first_name, c?.last_name].filter(Boolean).join(' ') || '';
@@ -22,6 +22,7 @@ Deno.serve(async (req) => {
   const [c] = await db.Contract.filter({ sign_token: token }).catch(() => []);
   if (!c) return Response.json({ error: 'This link is not valid any more. Please ask us for a new one.' }, { status: 404 });
   const now = new Date().toISOString();
+  if (!hasAgreementText(c.content) && !c.signature) return Response.json({ error: "This agreement isn't ready yet. We'll send it to you when it is." }, { status: 404 });
 
   // ── The access code (contracts made before codes existed open with the link alone) ──
   if (c.access_code) {

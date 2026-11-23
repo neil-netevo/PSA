@@ -9,7 +9,7 @@ import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import ContractProductPicker from "@/components/contracts/ContractProductPicker";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import RichTextEditor from "@/components/tickets/RichTextEditor";
-import { Loader2, Wand2, Lock } from "lucide-react";
+import { Loader2, Wand2, Lock, Sparkles } from "lucide-react";
 
 export default function ContractFormModal({ contract, clients: initialClients, templates, onClose, onSave, embedded = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
@@ -35,14 +35,17 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   // Generate the agreement: the chosen template (or the standard agreement) filled in from the
   // products picked below and their service plans, or from the client's managed service.
   const [productsChanged, setProductsChanged] = useState(false);
-  const fill = async (templateId, current) => {
+  const [aiNote, setAiNote] = useState("");
+  const [showAi, setShowAi] = useState(false);
+  const fill = async (templateId, current, ai = false) => {
     const f = current || form;
     const tid = templateId || selectedTemplateId || f.template_id || undefined;
     if (!f.client_id) { setFillMsg("Choose the client first, then press Generate agreement."); return; }
-    if (f.content && !current && !confirm("Replace the agreement text with a newly generated one? Changes you've made to it will be lost.")) return;
-    setFilling(true); setFillMsg("");
+    const hasText = String(f.content || "").replace(/<[^>]+>/g, "").trim();
+    if (hasText && !current && !confirm("Replace the agreement text with a newly generated one? Changes you've made to it will be lost.")) return;
+    setFilling(ai ? "ai" : "fill"); setFillMsg(ai ? "The AI is writing the agreement from the products, plans, SLA and prices. This takes up to a minute…" : "");
     try {
-      const r = await base44.functions.invoke("contracts", { action: "render", template_id: tid, client_id: f.client_id, contract: { ...f, content: undefined, signature: undefined, history: undefined } });
+      const r = await base44.functions.invoke("contracts", { action: "render", template_id: tid, client_id: f.client_id, ai, instructions: ai ? aiNote : undefined, contract: { ...f, content: undefined, signature: undefined, history: undefined } });
       if (r.data?.error) throw new Error(r.data.error);
       const sg = r.data.suggest || {};
       // Fill in the contract's own fields from the plans where they're still empty.
@@ -56,7 +59,8 @@ export default function ContractFormModal({ contract, clients: initialClients, t
         auto_renew: x.auto_renew || !!sg.auto_renew,
       }));
       setEditorKey(k => k + 1); setProductsChanged(false);
-      setFillMsg(r.data.used?.length ? `Generated from ${r.data.used.join(", ")}. Check it and edit anything that needs changing.`
+      setFillMsg(ai ? `Written by AI from ${r.data.used?.length ? r.data.used.join(", ") : "the products"}. Read it carefully and correct anything before sending.`
+        : r.data.used?.length ? `Generated from ${r.data.used.join(", ")}. Check it and edit anything that needs changing.`
         : "Generated. None of the products picked is a service plan, so the services section lists the products.");
     } catch (e) { setFillMsg(e?.response?.data?.error || e.message); }
     setFilling(false);
@@ -264,13 +268,27 @@ export default function ContractFormModal({ contract, clients: initialClients, t
             <div className="flex items-center justify-between gap-2 mb-1">
               <label className="text-xs text-slate-500 block">Agreement (what the client reads and signs)</label>
               {!signed && (
-                <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={filling} onClick={() => fill()}>
-                  {filling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />} Generate agreement
-                </Button>
+                <div className="flex gap-1.5">
+                  <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={!!filling} onClick={() => fill()}>
+                    {filling === "fill" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />} Generate agreement
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1 border-violet-300 text-violet-700" disabled={!!filling} onClick={() => setShowAi(v => !v)}>
+                    {filling === "ai" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} Write with AI
+                  </Button>
+                </div>
               )}
             </div>
-            {!form.content && !signed && <p className="text-xs text-slate-500 mb-1">Pick the client and the products (above), then Generate agreement: security, remote access, monitoring, reports, reviews and the SLA come from each product's service plan.</p>}
+            {!String(form.content || "").replace(/<[^>]+>/g, "").trim() && !signed && <p className="text-xs text-slate-500 mb-1">Pick the client and the products (above), then Generate agreement: security, remote access, monitoring, reports, reviews and the SLA come from each product's service plan.</p>}
             {productsChanged && form.content && !signed && <p className="text-xs text-amber-700 mb-1">The products have changed since the agreement was generated. Generate it again to update the services and fees.</p>}
+            {showAi && !signed && (
+              <div className="mb-2 rounded-md border border-violet-200 bg-violet-50/60 p-2 space-y-1.5">
+                <p className="text-xs text-slate-600">The AI writes the whole agreement from the client, every product and its cost, and each plan's monitoring, security, remote access, reports, reviews and SLA. Anything you'd like it to include or change?</p>
+                <textarea value={aiNote} onChange={e => setAiNote(e.target.value)} rows={2} placeholder="Optional, e.g. 'mention the on-site visit is included', 'keep it short'" className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-xs px-2 py-1.5" />
+                <Button type="button" size="sm" className="h-7 text-xs gap-1 bg-violet-600 hover:bg-violet-700" disabled={!!filling} onClick={() => { setShowAi(false); fill(undefined, undefined, true); }}>
+                  <Sparkles className="h-3 w-3" /> Write the agreement
+                </Button>
+              </div>
+            )}
             {fillMsg && <p className="text-xs text-slate-500 mb-1">{fillMsg}</p>}
             {signed ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50/40">

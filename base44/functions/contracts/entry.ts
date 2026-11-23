@@ -5,7 +5,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor, companyFrom } from '../../shared/company.ts';
 import { publicBase } from '../../shared/campaign.ts';
-import { buildContract, type ContractItem, newSignToken, STANDARD_TEMPLATE_HTML, STANDARD_TEMPLATE_NAME } from '../../shared/contractDoc.ts';
+import { aiWriteContract, buildContract, contractFacts, type ContractItem, hasAgreementText, newSignToken, STANDARD_TEMPLATE_HTML, STANDARD_TEMPLATE_NAME } from '../../shared/contractDoc.ts';
 import { planOf } from '../../shared/servicePlans.ts';
 
 const STAFF = ['admin', 'manager', 'sales', 'technician'];
@@ -72,7 +72,13 @@ Deno.serve(async (req) => {
         svc = all.find((s: any) => contract.id && s.contract_id === contract.id) || all[0] || null;
       }
       const product = svc && !items.some((i) => i.plan?.enabled) ? await one('Product', svc.product_id) : null;
-      const built = await buildContract(b, html, { client, contract, svc, product, items: product ? [] : items });
+      const ctx = { client, contract, svc, product, items: product ? [] : items };
+      const built = await buildContract(b, html, ctx);
+      // AI: writes the whole agreement from the facts, using the filled standard text as its guide.
+      if (body.ai === true) {
+        const facts = await contractFacts(b, ctx);
+        built.html = await aiWriteContract(b, facts, built.html, String(body.instructions || '').slice(0, 1500));
+      }
       const used = product ? [`${svc.plan_name} (the client's managed service)`] : items.filter((i) => i.plan?.enabled).map((i) => i.product?.name);
       return Response.json({ success: true, html: built.html, suggest: built.suggest, used, template_id: t?.id || null,
         service: svc ? { id: svc.id, plan_name: svc.plan_name } : null });
@@ -82,7 +88,7 @@ Deno.serve(async (req) => {
     if (body.action === 'link') {
       const c = await one('Contract', body.contract_id);
       if (!c) return Response.json({ error: 'Contract not found' }, { status: 404 });
-      if (!c.content) return Response.json({ error: 'This contract has no agreement text yet. Edit it and fill it from a template first.' }, { status: 400 });
+      if (!hasAgreementText(c.content)) return Response.json({ error: 'This contract has no agreement text yet. Edit it and press Generate agreement or Write with AI first.' }, { status: 400 });
       const url = signUrl(await ensureToken(c));
       return Response.json({ success: true, url, code: c.access_code });
     }
@@ -91,7 +97,7 @@ Deno.serve(async (req) => {
     if (body.action === 'send') {
       const c = await one('Contract', body.contract_id);
       if (!c) return Response.json({ error: 'Contract not found' }, { status: 404 });
-      if (!c.content) return Response.json({ error: 'This contract has no agreement text yet' }, { status: 400 });
+      if (!hasAgreementText(c.content)) return Response.json({ error: 'This contract has no agreement text yet. Edit it and press Generate agreement or Write with AI first.' }, { status: 400 });
       if (c.signature?.signed_at) return Response.json({ error: 'This contract is already signed' }, { status: 400 });
       if (['Cancelled', 'Expired'].includes(c.status)) return Response.json({ error: `This contract is ${c.status}` }, { status: 400 });
       const client = await one('Client', c.client_id);

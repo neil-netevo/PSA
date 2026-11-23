@@ -16,6 +16,7 @@ export default function SendContractModal({ contract, client, onClose, onSent })
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(null);
   const signed = !!contract.signature?.signed_at;
+  const hasText = !!String(contract.content || "").replace(/<[^>]+>/g, "").trim();
 
   const [code, setCode] = useState(contract.access_code || "");
   const link = async () => {
@@ -55,8 +56,8 @@ export default function SendContractModal({ contract, client, onClose, onSent })
           <button onClick={onClose}><X className="h-4 w-4 text-muted-foreground" /></button>
         </div>
 
-        {!contract.content ? (
-          <p className="text-sm text-amber-700">This contract has no agreement text yet. Edit it and press Generate agreement first.</p>
+        {!hasText ? (
+          <p className="text-sm text-amber-700">This contract has no agreement text yet. Edit it and press Generate agreement or Write with AI first.</p>
         ) : signed ? (
           <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
             Signed by <span className="font-medium">{contract.signature.name}</span>{contract.signature.position ? `, ${contract.signature.position}` : ""} on {when(contract.signature.signed_at)}
@@ -81,8 +82,8 @@ export default function SendContractModal({ contract, client, onClose, onSent })
             <p className="text-xs text-amber-800">Edit the contract, then send it again. They'll approve the sections afresh.</p>
           </div>
         )}
-        {contract.content && !signed && code && <p className="text-xs text-muted-foreground">Access code for the client: <span className="font-mono font-semibold text-foreground tracking-wider">{code}</span> (it's in the email; give it out by phone if needed).</p>}
-        {contract.content && (
+        {hasText && !signed && code && <p className="text-xs text-muted-foreground">Access code for the client: <span className="font-mono font-semibold text-foreground tracking-wider">{code}</span> (it's in the email; give it out by phone if needed).</p>}
+        {hasText && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-3">
             <Button size="sm" variant="outline" className="gap-1.5" disabled={!!busy} onClick={() => open("view")}><Eye className="h-3.5 w-3.5" /> View</Button>
             <Button size="sm" variant="outline" className="gap-1.5" disabled={!!busy} onClick={() => open("print")}><Printer className="h-3.5 w-3.5" /> Print</Button>
