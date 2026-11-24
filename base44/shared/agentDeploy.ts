@@ -293,6 +293,8 @@ if ($DoNetLock) {
       if ($hasNl) {
         # Another NetLock server's agent is here: swap it for ours (see Invoke-NetLockTransfer).
         Say "[NetLock]    Moving this PC from the previous provider's NetLock to $Company (a few minutes)..."
+        Say "[NetLock]    If you ran this from the old NetLock console, this window stops here: the old agent is"
+        Say "             removed, so its shell closes. The move carries on by itself; check the PSA for the result."
         Report 'transferring'
         $t = Invoke-NetLockTransfer $exe.FullName
         if ($t -eq 'transferred') { $result.netlock = 'transferred'; Say '[NetLock]    Moved.' Green }
