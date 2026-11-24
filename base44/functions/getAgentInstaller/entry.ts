@@ -4,7 +4,7 @@ import { companyFor } from '../../shared/company.ts';
 import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
 import { apiGetAll } from '../../shared/netlockApi.ts';
 import {
-  approvePending, cmdLauncher, THREATDOWN_MSI, usbLauncher, installerBase, linkProblem, linkUrls, netlockInstaller, netlockInstallerArgs, windowsInstallScript,
+  approvePending, cmdLauncher, ensureClientTenant, THREATDOWN_MSI, usbLauncher, installerBase, linkProblem, linkUrls, netlockInstaller, netlockInstallerArgs, windowsInstallScript,
 } from '../../shared/agentDeploy.ts';
 
 // PUBLIC (no sign-in): the customer-facing end of "Deploy agents". Everything hangs off the
@@ -38,6 +38,26 @@ code{display:block;background:var(--code);border:1px solid var(--bd);border-radi
 Deno.serve(async (req) => {
   const b = createClientFromRequest(req);
   const db = b.asServiceRole.entities;
+  // The link's NetLock installer. The client's tenant is checked first: if it was deleted in NetLock,
+  // or the client was linked to a tenant ID that belongs to someone else on our server, the right
+  // tenant is found or made and the link moved to it. A new tenant needs a minute or two for NetLock
+  // to build its installer, so that attempt fails with a "try again shortly".
+  const installerFor = async (dep: any, arch: 'win-x64' | 'win-arm64') => {
+    const [client] = await db.Client.filter({ id: dep.client_id }).catch(() => []);
+    if (!client) throw new Error('This link\'s client no longer exists.');
+    const r = await ensureClientTenant(b, client, dep.service_id || undefined);
+    if (String(r.tenant.id) !== String(dep.netlock_tenant_id)) {
+      const upd = { netlock_tenant_id: String(r.tenant.id), netlock_location_id: r.location ? String(r.location.id) : '', netlock_location_name: r.location?.name || '' };
+      console.warn(`[getAgentInstaller] link ${dep.id} moved from NetLock tenant ${dep.netlock_tenant_id} to ${r.tenant.id} (${client.company_name || client.id})`);
+      await db.AgentDeployment.update(dep.id, upd);
+      Object.assign(dep, upd);
+    }
+    try { return await netlockInstaller(Number(dep.netlock_tenant_id), Number(dep.netlock_location_id) || undefined, arch); }
+    catch (e) {
+      if (r.created) throw new Error('This client has just been set up in our NetLock, which takes a minute or two. Please run this again in 2 minutes.');
+      throw e;
+    }
+  };
   const q = new URL(req.url).searchParams;
   const token = (q.get('t') || '').trim();
   const f = (q.get('f') || 'page').toLowerCase();
@@ -133,7 +153,7 @@ Deno.serve(async (req) => {
       ];
       for (const a of archs) {
         if (dep.include_netlock && dep.netlock_tenant_id) {
-          const inst = await netlockInstaller(Number(dep.netlock_tenant_id), Number(dep.netlock_location_id) || undefined, a === 'arm64' ? 'win-arm64' : 'win-x64');
+          const inst = await installerFor(dep, a === 'arm64' ? 'win-arm64' : 'win-x64');
           files.push({ name: `netlock-${a}.zip`, url: inst.url });
         }
         if (dep.include_threatdown) files.push({ name: `threatdown-${a}.msi`, url: THREATDOWN_MSI[a] });
@@ -178,7 +198,7 @@ Deno.serve(async (req) => {
     if (f === 'netlock') {
       if (!dep.include_netlock || !dep.netlock_tenant_id) return new Response('Not part of this link', { status: 404 });
       const arch = q.get('arch') === 'win-arm64' ? 'win-arm64' : 'win-x64';
-      const inst = await netlockInstaller(Number(dep.netlock_tenant_id), Number(dep.netlock_location_id) || undefined, arch);
+      const inst = await installerFor(dep, arch);
       const r = await fetch(inst.url);
       if (!r.ok || !r.body) throw new Error(`NetLock download failed (${r.status})`);
       return new Response(r.body, { headers: {
@@ -286,7 +306,8 @@ Deno.serve(async (req) => {
     console.error('[getAgentInstaller]', f, (e as Error).message);
     const msg = `Sorry, the installer could not be prepared: ${(e as Error).message} Please contact ${companyName}.`;
     if (f === 'ps1') return text(`Write-Host '${msg.replace(/'/g, "''")}' -ForegroundColor Red\n`, 'text/plain; charset=utf-8');
-    if (f === 'page') return page('Something went wrong', `<h1>Something went wrong</h1><p>${esc(msg)}</p>`, 502);
-    return new Response(msg, { status: 502 });
+    if (f === 'page') return page('Something went wrong', `<h1>Something went wrong</h1><p>${esc(msg)}</p>`, 503);
+    // Not 502: Cloudflare replaces a 502's body with its own, hiding the reason from the installer.
+    return new Response(msg, { status: 503 });
   }
 });

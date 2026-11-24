@@ -255,6 +255,12 @@ export async function ensureTenantForClient(b: Base44, client: any, opts: { name
     if (tenant?.pendingDeletion) tenant = null;
   }
   const name = (opts.name || client?.company_name || '').trim();
+  // Some clients carry a tenant ID from another NetLock server (ClickIT's), and that number can belong
+  // to a different client's tenant on ours. Only trust the ID when the GUID (or, with no GUID, the name) agrees.
+  if (tenant) {
+    const sameName = (t: any) => [t.name, t.company].some((n: string) => (n || '').trim().toLowerCase() === name.toLowerCase());
+    if (client.netlock_tenant_guid ? tenant.guid !== client.netlock_tenant_guid : !(name && sameName(tenant))) tenant = null;
+  }
   let created = false;
   if (!tenant) {
     if (!name) throw new Error('The client has no company name to use for the NetLock tenant.');

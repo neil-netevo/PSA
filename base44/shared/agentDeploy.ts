@@ -14,6 +14,8 @@
 // NetLock to machines that already have the NetLock agent.
 
 import { apiGet, apiGetAll } from './netlockApi.ts';
+import { ensureTenantForClient } from './netlockPsa.ts';
+import { planOf } from './servicePlans.ts';
 import { legacyFunctions } from './legacyTools.ts';
 
 /** ThreatDown's generic Windows MSIs (each redirects to the current signed build on cdn.mwbsys.com). */
@@ -71,6 +73,22 @@ export async function findNetlockPackage(tenantId: number, locationId?: number) 
   const pkgs = await apiGetAll(`/v1/agent-packages?tenantId=${tenantId}`);
   const managed = pkgs.filter((p: any) => p.managed && p.tenantId === tenantId);
   return managed.find((p: any) => locationId && p.locationId === locationId) || managed[0] || null;
+}
+
+/**
+ * The client's NetLock tenant and location. If the tenant was deleted in NetLock since the PSA
+ * linked it, a new one is made (with the service plan's policy) and the client is relinked.
+ */
+export async function ensureClientTenant(b: any, client: any, serviceId?: string) {
+  const db = b.asServiceRole.entities;
+  let policyName: string | undefined;
+  if (serviceId) {
+    const [svc] = await db.ClientService.filter({ id: serviceId }).catch(() => []);
+    const [product] = svc ? await db.Product.filter({ id: svc.product_id }).catch(() => []) : [];
+    if (product) policyName = planOf(product).netlock_policy || undefined;
+  }
+  const name = (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`).trim() || undefined;
+  return ensureTenantForClient(b, client, { name, policyName });
 }
 
 /** { url, sha512 } of the built installer zip, or an Error that says what's missing. */
@@ -235,7 +253,7 @@ function Report($stage) {
 }
 function Get-File($url, $path) {
   for ($i = 1; $i -le 3; $i++) {
-    try { Invoke-WebRequest -Uri $url -OutFile $path -UseBasicParsing -TimeoutSec 600; return } catch { if ($i -eq 3) { throw } ; Start-Sleep -Seconds (5 * $i) }
+    try { Invoke-WebRequest -Uri $url -OutFile $path -UseBasicParsing -TimeoutSec 600; return } catch { if ($i -eq 3) { if ($_.ErrorDetails.Message) { throw $_.ErrorDetails.Message } ; throw } ; Start-Sleep -Seconds (5 * $i) }
   }
 }
 

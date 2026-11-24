@@ -1,12 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { deviceUsage } from '../../shared/serviceDevices.ts';
 import { apiGetAll, apiPost, NetLockApiError } from '../../shared/netlockApi.ts';
-import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
 import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
 import { companyFor, companyLine } from '../../shared/company.ts';
 import { LEGACY_TOOLS } from '../../shared/legacyTools.ts';
 import {
-  approvePending, findNetlockPackage, installerBase, linkProblem, linkUrls, newToken, THREATDOWN_DETECT, threatdownPushScript,
+  approvePending, ensureClientTenant, findNetlockPackage, installerBase, linkProblem, linkUrls, newToken, THREATDOWN_DETECT, threatdownPushScript,
 } from '../../shared/agentDeploy.ts';
 
 // Client page → "Deploy agents". Makes, sends and tracks one-click installer links for NetLock
@@ -90,11 +89,10 @@ Deno.serve(async (req) => {
 
       let tenantId = Number(client.netlock_tenant_id) || 0, location: any = null;
       if (wantNl) {
-        if (!tenantId) {
-          // No NetLock tenant yet: make one (and its first location) now.
-          const r = await ensureTenantForClient(b, client);
-          tenantId = r.tenant.id; location = r.location;
-        }
+        // The client's tenant, made now (with its first location) if it has none yet or the one it
+        // was linked to has since been deleted in NetLock.
+        const r = await ensureClientTenant(b, client, body.service_id || undefined);
+        tenantId = r.tenant.id; location = r.location;
         const locs = await apiGetAll(`/v1/locations?tenantId=${tenantId}`);
         location = locs.find((l: any) => String(l.id) === String(body.location_id || ''))
           || locs.find((l: any) => l.name === client.netlock_location) || location || locs[0];
@@ -115,7 +113,12 @@ Deno.serve(async (req) => {
       const svc = body.service_id ? (await db.ClientService.filter({ id: body.service_id }))[0] : null;
       if (svc && svc.client_id === client.id) {
         const u = await deviceUsage(db, svc, undefined, client);
-        if (u.allowed != null) {
+        if (u.allowed != null && transfer) {
+          // Moving PCs from ClickIT's NetLock doesn't add devices: the ones being moved are usually
+          // already counted (ThreatDown, or an earlier attempt). So a transfer link may cover the
+          // plan's whole allowance, not just the free places.
+          maxUses = maxUses ? Math.min(maxUses, u.allowed) : u.allowed;
+        } else if (u.allowed != null) {
           if (u.left === 0) throw new Error(`${svc.plan_name} covers ${u.allowed} device${u.allowed === 1 ? '' : 's'} and all ${u.allowed} are in use (${u.devices.join(', ')}). Remove a device or move them to a bigger plan first.`);
           maxUses = maxUses ? Math.min(maxUses, u.left!) : u.left!;
         }
