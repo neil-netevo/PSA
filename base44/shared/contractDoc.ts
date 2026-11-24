@@ -71,6 +71,38 @@ async function supportHours(db: any): Promise<string> {
 
 export type ContractItem = { product: any; plan: any | null; qty: number; price: number; description?: string };
 
+/** What each ThreatDown product does, in plain words (for the agreement and the AI). */
+export const TD_PLAIN: Record<string, string> = {
+  ep: 'Next-generation antivirus that stops viruses, ransomware, spyware and other malicious software before it can run, blocks dangerous and fake websites, and stops attempts to break in by guessing passwords. It learns from threats seen across millions of devices and updates itself automatically.',
+  edr: 'Everything in Endpoint Protection, plus round-the-clock recording of what happens on each device so suspicious behaviour is spotted even when it is something new that antivirus has never seen. If something gets through we can see exactly what it did, cut the device off from the network with one click to stop it spreading, remove every trace of it, and on Windows roll files back to before a ransomware attack.',
+  mdr: 'ThreatDown\'s own team of security analysts watches your devices 24 hours a day, 365 days a year, investigates anything suspicious and acts to contain real threats straight away, day or night, so a person is checking even when we are asleep.',
+  itdr: 'Watches your online accounts (such as Microsoft 365 sign-ins) for signs that a password has been stolen or an account taken over, and alerts us so it can be locked down quickly.',
+  email: 'Checks incoming email for phishing, fake invoices, impersonation and harmful attachments or links before they reach your inbox (Microsoft 365 and Google Workspace).',
+  dns: 'Blocks access to known harmful, scam and unwanted websites for every covered device, wherever it is connected, before the page even loads.',
+  va: 'Regularly scans your devices for out-of-date or unsafe software and settings that attackers could use, so they can be fixed before they are exploited.',
+  mobile: 'Protection for phones and tablets against harmful apps, scam texts and dangerous websites.',
+  appblock: 'Lets us stop chosen programs from running on your devices, for example unapproved or risky software.',
+};
+
+const ACTIVE_ASSET = (a: any) => !['Retired', 'Disposed', 'Lost', 'Stolen', 'Sold'].includes(String(a?.status || ''));
+/** The client's devices we look after (not retired), for the "devices covered" schedule. */
+export async function coveredAssets(db: any, clientId: string) {
+  if (!clientId) return [];
+  const all = await db.Asset.filter({ client_id: clientId }).catch(() => []);
+  const rank = (a: any) => (a.rmm_node_id ? 0 : 1);
+  return all.filter(ACTIVE_ASSET).sort((a: any, b: any) => rank(a) - rank(b) || String(a.name || '').localeCompare(String(b.name || ''))).slice(0, 60).map((a: any) => ({
+    name: String(a.name || a.asset_tag || 'Device').trim(),
+    type: a.asset_type || 'Device',
+    make_model: [a.manufacturer, a.model].filter(Boolean).join(' ') || null,
+    operating_system: a.os || null,
+    serial: a.serial_number && !/virtualbox|vmware|default|to be filled/i.test(a.serial_number) ? a.serial_number : null,
+    our_agent_installed: !!a.rmm_node_id,
+    security_installed: !!a.managed_security || !!a.security_software,
+    currently_online: a.custom_data?.online ?? null,
+  }));
+}
+const deviceLine = (a: any) => `<strong>${esc(a.name)}</strong> – ${esc([a.type, a.make_model, a.operating_system].filter(Boolean).join(', '))}${a.serial ? ` (serial ${esc(a.serial)})` : ''}`;
+
 const REVIEW_TEXT: Record<string, string> = {
   monthly: 'every month', quarterly: 'every three months', six_monthly: 'every six months', annual: 'once a year',
 };
@@ -79,7 +111,7 @@ const coverageOf = (plan: any, qty: number) =>
   plan.per !== 'client' ? `${qty} device${qty === 1 ? '' : 's'}` : plan.max_devices ? `up to ${plan.max_devices} devices` : 'your devices';
 
 /** The services section, from every product on the contract: plans merged, other products listed. */
-function servicesHtml(items: ContractItem[], sensorNames: Map<number, string>): string {
+function servicesHtml(items: ContractItem[], sensorNames: Map<number, string>, devices: any[] = []): string {
   const plans = items.filter((i) => i.plan?.enabled);
   const others = items.filter((i) => !i.plan?.enabled);
   if (!plans.length) {
@@ -124,7 +156,7 @@ function servicesHtml(items: ContractItem[], sensorNames: Map<number, string>): 
     const prods = [...new Set(plans.filter((i) => i.plan.threatdown).flatMap((i) => i.plan.threatdown_products || ['ep']))] as string[];
     // EDR includes Endpoint Protection, so list it once.
     const sec = prods.filter((p) => !(p === 'ep' && prods.includes('edr')))
-      .map((p) => `ThreatDown ${esc(tdLabel(p))}${p === 'edr' ? ' (includes Endpoint Protection)' : ''}${p === 'mdr' ? ': ThreatDown\'s security team watches for and responds to threats around the clock' : ''}`);
+      .map((p) => `<strong>ThreatDown ${esc(tdLabel(p))}</strong>${TD_PLAIN[p] ? `: ${esc(TD_PLAIN[p])}` : ''}`);
     if (any((p) => p.threatdown && p.threatdown_servers)) sec.push('Servers are covered as well as workstations');
     sec.push('We review security alerts and deal with threats that are found');
     parts.push(list(sec));
@@ -146,6 +178,12 @@ function servicesHtml(items: ContractItem[], sensorNames: Map<number, string>): 
   }
   const extra = others.map((i) => esc(i.description || i.product?.name || '')).filter(Boolean);
   if (extra.length) { parts.push('<h3>Also included</h3>'); parts.push(list(extra)); }
+  const managed = devices.filter((d) => d.our_agent_installed);
+  if (managed.length && any((p) => p.netlock || p.threatdown)) {
+    parts.push('<h3>Devices covered</h3>');
+    parts.push('<p>These are the devices we look after today. Tell us when you get a new device or stop using one and we\'ll update this list; new devices are covered as soon as our agent is installed.</p>');
+    parts.push(list(managed.map(deviceLine)));
+  }
   return parts.join('\n');
 }
 
@@ -182,12 +220,15 @@ const clientAddress = (c: any) => [c?.address, c?.address_line1, c?.address_line
 
 /** Sensor names from NetLock for the monitoring list (skipped if NetLock doesn't answer quickly). */
 async function sensorNamesFor(items: ContractItem[]): Promise<Map<number, string>> {
-  const out = new Map<number, string>();
+  return new Map([...(await sensorInfoFor(items))].map(([k, v]) => [k, v.name]));
+}
+async function sensorInfoFor(items: ContractItem[]): Promise<Map<number, { name: string; description: string }>> {
+  const out = new Map<number, { name: string; description: string }>();
   if (!items.some((i) => i.plan?.monitoring_sensor_ids?.length)) return out;
   try {
     const { monitoringCatalogue } = await import('./netlockPolicies.ts');
     const cat: any = await Promise.race([monitoringCatalogue(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
-    for (const x of cat.sensors || []) out.set(Number(x.id), String(x.name || '').replace(/^Netevo[:\s-]*/i, '').trim());
+    for (const x of cat.sensors || []) out.set(Number(x.id), { name: String(x.name || '').replace(/^Netevo[:\s-]*/i, '').trim(), description: String(x.description || '').trim() });
   } catch { /* names are a nice-to-have */ }
   return out;
 }
@@ -253,7 +294,7 @@ export async function buildContract(base44: any, html: string, ctx: { client: an
     renewal_text: contract.auto_renew === false
       ? 'The agreement ends at the end of the term unless we both agree to renew it.'
       : 'At the end of each term the agreement renews for the same length of time unless either of us ends it as below.',
-    services: servicesHtml(items, await sensorNamesFor(items)),
+    services: servicesHtml(items, await sensorNamesFor(items), await coveredAssets(db, client?.id)),
     service_levels: await serviceLevelsHtml(db, plans.find((i) => i.plan.sla_policy_id)?.plan || plan, client),
     support_hours: esc(await supportHours(db)),
   };
@@ -333,7 +374,8 @@ export async function contractFacts(base44: any, ctx: { client: any; contract?: 
   const { client, svc } = ctx;
   let items: ContractItem[] = ctx.items || [];
   if (!items.length && ctx.product) items = [{ product: ctx.product, plan: planOf(ctx.product), qty: Number(svc?.quantity || 1), price: Number(svc?.unit_price ?? ctx.product?.sell_price ?? 0) }];
-  const names = await sensorNamesFor(items);
+  const info = await sensorInfoFor(items);
+  const devices = await coveredAssets(db, client?.id);
   const plans = items.filter((i) => i.plan?.enabled);
   const slaId = plans.find((i) => i.plan.sla_policy_id)?.plan.sla_policy_id || client?.sla_policy_id;
   const all = await db.SLAPolicy.list().catch(() => []);
@@ -358,18 +400,23 @@ export async function contractFacts(base44: any, ctx: { client: any; contract?: 
         remote_access: p.netlock ? { unattended: 'unattended: we may connect without the user present for maintenance; we ask before taking control while someone is using it; sessions logged',
           attended: 'only with the user\'s permission each time; they can end it; sessions logged', none: 'no remote access' }[p.remote_access as string] : 'no remote access',
         monitoring: p.netlock ? {
-          base: '24/7 automated monitoring with alerts (disk space, services, memory/CPU, unexpected shutdowns)',
-          extra_checks: (p.monitoring_sensor_ids || []).map((id: number) => names.get(Number(id)) || `check #${id}`),
+          base: '24/7 automated monitoring with alerts to us (disk space, services, memory/CPU, unexpected shutdowns), so we often spot and fix problems before you notice them',
+          extra_checks: (p.monitoring_sensor_ids || []).map((id: number) => { const x = info.get(Number(id)); return x ? { name: x.name, technical_detail: x.description || null } : { name: `check #${id}` }; }),
           scheduled_tasks: (p.monitoring_job_ids || []).length,
           start: (p.monitoring_sensor_ids || []).length || (p.monitoring_job_ids || []).length ? 'extra checks switch on once the agreement is signed' : null,
         } : null,
-        security: p.threatdown ? { products: ((p.threatdown_products || ['ep']) as string[]).filter((x, _i, a) => !(x === 'ep' && a.includes('edr'))).map((x: string) => `ThreatDown ${tdLabel(x)}${x === 'edr' ? ' (includes Endpoint Protection)' : ''}`), servers_covered: !!p.threatdown_servers,
+        security: p.threatdown ? { products: ((p.threatdown_products || ['ep']) as string[]).filter((x, _i, a) => !(x === 'ep' && a.includes('edr'))).map((x: string) => ({ name: `ThreatDown ${tdLabel(x)}`, what_it_does: TD_PLAIN[x] || null })), servers_covered: !!p.threatdown_servers,
           handling: 'we review security alerts and deal with threats found' } : null,
         reports: [p.status_email ? 'daily service status email on working days' : null, p.monthly_report ? 'monthly health and security report' : null].filter(Boolean),
         service_review: p.review_period && p.review_period !== 'none' ? REVIEW_TEXT[p.review_period] : null,
         pay_as_you_go: p.kind === 'payg' ? { rate_per_hour_ex_vat: p.payg_rate, block_minutes: p.payg_block_minutes, minimum_minutes: p.payg_min_minutes, mode: p.payg_default_mode === 'prepaid' ? 'prepaid credit' : 'invoiced after each job' } : null,
       };
     }),
+    devices_covered: {
+      note: devices.length ? 'the client\'s devices on our records today; our_agent_installed=false means not yet set up' : 'no devices recorded yet: they are added as our agent is installed',
+      paid_for: plans.filter((i) => i.plan.kind !== 'payg').map((i) => ({ product: String(i.product?.name || '').trim(), devices: i.plan.per === 'client' ? (i.plan.max_devices ? `up to ${i.plan.max_devices}` : 'all the client\'s devices') : i.qty })),
+      list: devices,
+    },
     service_levels: sla ? { name: sla.name, support_hours: await supportHours(db), clock: sla.business_hours_only ? 'support hours only' : '24/7',
       critical: pri('critical'), high: pri('high'), medium: pri('medium'), low: pri('low') } : { support_hours: await supportHours(db) },
   };
@@ -389,12 +436,25 @@ A standard version of the agreement is below for the structure and the legal ter
 STANDARD VERSION:
 ${plain(reference).slice(0, 12000)}
 
+Who reads it and the tone:
+- The reader is a ${facts.client?.type === 'business' ? 'small business owner' : 'home user'} deciding whether to sign. We want to win their business and leave them feeling looked after: confident, warm and reassuring, showing that every part of their IT and security is watched and handled by us, so they can get on with their ${facts.client?.type === 'business' ? 'work' : 'day'}.
+- Explain the benefit of each thing in everyday words ("what this means for you"), not just the technical name. No jargon without a short explanation.
+- Stay honest: no guarantees that nothing will ever go wrong, no claims beyond the facts, no exclamation marks, no hard sell. The legal sections stay clear and fair.
+
 Requirements:
-- Plain, friendly UK English that a ${facts.client?.type === 'business' ? 'small business owner' : 'home user'} understands. Short sentences. Use "we" and "you".
+- Plain, friendly UK English. Short sentences. Use "we" and "you".
 - Output HTML only, using just these tags: h1, h2, h3, p, ul, li, strong, br. No other tags, no attributes, no markdown, no code fences.
 - Start with <h1>Managed Services Agreement</h1>, then a short paragraph with the agreement number, date, and who it is between.
 - Use numbered <h2> headings for each section (e.g. <h2>1. What this agreement covers</h2>). The client approves each <h2> section separately, so keep each section about one topic.
-- Include these sections in this order: what the agreement covers; the services (an <h3> per product, covering what it includes: management, remote access, monitoring with any extra checks named, security products, reports, and service reviews with how often); service levels (support hours and the response and fix target for each priority, saying what each priority means); fees (a list with every product, quantity, unit price and line total, then the total and how it's billed${facts.provider?.vat_registered ? ', saying prices are plus VAT' : ''}); payment; renewal and ending the agreement; what we need from you; security and your data; liability; general.
+- Include these sections in this order:
+  1. What this agreement covers: a short, reassuring overview in a few sentences and a bullet list of the main protections ("in short, you're covered for…").
+  2. Devices covered: list every device in devices_covered.list where our_agent_installed is true (name, type, make/model, operating system), say how many devices are paid for, and explain simply that new or replacement devices are added when they tell us and our agent is installed${facts.products?.some((p: any) => p.priced === 'per device') ? ', and extra devices are charged at the per-device price in the fees' : ''}. Mention devices not yet set up (our_agent_installed false) only as "to be set up". If there are no devices, say they will be listed as we set them up.
+  3. The services: an <h3> per product, covering management (patching, inventory, what that protects them from), remote access, and reports and reviews with how often.
+  4. Monitoring: what 24/7 monitoring means in simple terms, then a bullet for each extra check: its name in <strong> and one or two plain sentences on what it watches for and why it matters to them (use technical_detail to understand it, but do not copy technical wording). Say the extra checks switch on once the agreement is signed if the facts say so.
+  5. Security: an <h3> or bullet for each ThreatDown product, explaining in plain words what it protects against and what it does for them (based on what_it_does), whether servers are covered, and that we review alerts and deal with threats found.
+  6. Service levels: support hours, and the response and fix target for each priority, saying in plain words what each priority means with an example.
+  7. Fees: a list with every product, quantity, unit price and line total, then the total and how it's billed${facts.provider?.vat_registered ? ', saying prices are plus VAT' : ''}.
+  Then: payment; renewal and ending the agreement; what we need from you; security and your data; liability; general.
 - Pay-as-you-go support: describe the hourly rate, blocks and minimum instead of a fixed fee.
 - Prices in pounds with two decimals, e.g. £55.00.
 ${instructions ? `\nExtra instructions from our staff: ${instructions}\n` : ''}`;
