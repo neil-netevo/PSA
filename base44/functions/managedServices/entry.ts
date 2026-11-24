@@ -142,8 +142,9 @@ Deno.serve(async (req) => {
         const devices = deps.flatMap((d: any) => d.devices || []);
         const ok = devices.filter((d: any) => ['installed', 'already_installed', 'transferred', 'already_ours'].includes(d.netlock) || ['installed', 'already_installed'].includes(d.threatdown));
         if (!ok.length && svc.agents_carried) { r = { status: 'done', detail: 'Agents already on the devices (kept from the previous plan)' }; break; }
+        const names = [...new Set(ok.map((d: any) => String(d.hostname || '').toUpperCase()).filter(Boolean))]; // one per PC, not per attempt
         r = ok.length
-          ? { status: 'done', detail: `${ok.length} device${ok.length > 1 ? 's' : ''} installed: ${ok.map((d: any) => d.hostname).filter(Boolean).slice(0, 6).join(', ')}` }
+          ? { status: 'done', detail: `${names.length} device${names.length > 1 ? 's' : ''} installed: ${names.slice(0, 6).join(', ')}` }
           : { status: 'waiting', detail: deps.length ? `Install link ready${devices.length ? `, ${devices.length} attempt${devices.length > 1 ? 's' : ''} so far` : ', nothing installed yet'}` : 'Email the install link or save it to USB.' };
         break;
       }

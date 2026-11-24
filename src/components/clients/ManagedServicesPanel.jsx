@@ -176,7 +176,8 @@ function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
 }
 
 /** Move this client's PCs from ClickIT's old NetLock server to ours (a transfer install link). */
-function TransferModal({ client, service, plan, onClose, onDone }) {
+function TransferModal({ client, service, plan, tools, onClose, onDone }) {
+  const lg = useLegacy(plan);
   const [link, setLink] = useState(null);
   const [to, setTo] = useState(client.email || "");
   const [busy, setBusy] = useState("");
@@ -186,7 +187,7 @@ function TransferModal({ client, service, plan, onClose, onDone }) {
   const make = async () => {
     setBusy("make"); setErr("");
     try {
-      const made = await deploy({ action: "create", transfer: true, client_id: client.id, service_id: service.id, threatdown: !!plan.threatdown, label: `Move from ClickIT: ${service.plan_name}` });
+      const made = await deploy({ action: "create", transfer: true, client_id: client.id, service_id: service.id, threatdown: !!plan.threatdown, label: `Move from ClickIT: ${service.plan_name}`, ...lg.payload });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
       setLink(made.link); onDone(r.service, made.warning);
     } catch (e) { setErr(errMsg(e)); }
@@ -205,12 +206,13 @@ function TransferModal({ client, service, plan, onClose, onDone }) {
         On each PC that has ClickIT's NetLock agent, this removes it and installs ours in its place{plan.threatdown ? ", then adds ThreatDown" : ""}.
         PCs already on ours are left alone. Moved PCs are authorized automatically, and you get a notification if a move fails.
       </p>
-      {!link ? (
+      {!link ? (<>
+        <LegacyToolsPicker tools={tools} selected={lg.selected} onSelected={lg.setSelected} mode={lg.mode} onMode={lg.setMode} authorised={lg.authorised} onAuthorised={lg.setAuthorised} compact />
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={make} disabled={!!busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Making link…</> : "Make transfer link"}</Button>
+          <Button onClick={make} disabled={!!busy || lg.blocked}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Making link…</> : "Make transfer link"}</Button>
         </div>
-      ) : (
+      </>) : (
         <div className="space-y-3">
           <div className="rounded-lg border border-border p-3 space-y-2">
             <p className="text-sm font-medium">No one at the PCs: push it from ClickIT's console</p>
@@ -532,7 +534,7 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
       {modal === "remove" && <RemoveServiceModal service={service} isAdmin={isAdmin} onClose={() => setModal(null)} onDone={(s, deletedId) => { if (deletedId) onDeleted?.(deletedId); else if (s) onChange(s); }} />}
       {modal === "topup" && <CardPaymentModal client={client} serviceId={service.id} onClose={() => setModal(null)} onPaid={() => act("payg", { action: "run_step", service_id: service.id, step: "payg" })} />}
       {modal === "renewal" && <RenewalModal service={service} plans={plans} onClose={() => setModal(null)} onDone={(s, reload) => { if (reload) onReload?.(); else if (s) onChange(s); }} />}
-      {modal === "transfer" && <TransferModal client={client} service={service} plan={plan || {}} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); if (w) setMsg(w); }} />}
+      {modal === "transfer" && <TransferModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); if (w) setMsg(w); }} />}
       {modal === "usb" && <UsbModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
     </div>
   );
