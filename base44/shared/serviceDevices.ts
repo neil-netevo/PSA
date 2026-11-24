@@ -23,7 +23,7 @@ export async function deviceUsage(db: any, svc: any, product?: any, client?: any
   for (const id of svc.deployment_ids || []) {
     const [d] = await db.AgentDeployment.filter({ id }).catch(() => []);
     for (const dev of d?.devices || []) {
-      if (['installed', 'already_installed'].includes(dev.netlock) || ['installed', 'already_installed'].includes(dev.threatdown)) names.add(short(dev.hostname));
+      if (['installed', 'already_installed', 'transferred', 'already_ours'].includes(dev.netlock) || ['installed', 'already_installed'].includes(dev.threatdown)) names.add(short(dev.hostname));
     }
   }
   let netlockOk = true;

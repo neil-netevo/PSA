@@ -259,7 +259,9 @@ export default function ClientDetail() {
       .catch(() => {});
   };
   useEffect(loadSecurity, [client?.id]);
-  const hasSecurity = !!client?.threatdown_site_id || Object.keys(securitySnaps).length > 0;
+  // Always shown: "Deploy agents" (first installs, and moving PCs from ClickIT's NetLock) lives here,
+  // and is most needed by clients that have no ThreatDown site or security data yet.
+  const hasSecurity = !!client;
   const visibleSections = ALL_SECTIONS.filter(s => s !== "client_security" || hasSecurity);
 
   // Opened from Security Posture: /clients/:id#security scrolls to the Security section.

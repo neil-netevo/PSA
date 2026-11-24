@@ -175,6 +175,66 @@ function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
   );
 }
 
+/** Move this client's PCs from ClickIT's old NetLock server to ours (a transfer install link). */
+function TransferModal({ client, service, plan, onClose, onDone }) {
+  const [link, setLink] = useState(null);
+  const [to, setTo] = useState(client.email || "");
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  const [copied, setCopied] = useState("");
+  const make = async () => {
+    setBusy("make"); setErr("");
+    try {
+      const made = await deploy({ action: "create", transfer: true, client_id: client.id, service_id: service.id, threatdown: !!plan.threatdown, label: `Move from ClickIT: ${service.plan_name}` });
+      const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
+      setLink(made.link); onDone(r.service, made.warning);
+    } catch (e) { setErr(errMsg(e)); }
+    setBusy("");
+  };
+  const copy = async (k, text) => { await navigator.clipboard.writeText(text).catch(() => {}); setCopied(k); setTimeout(() => setCopied(""), 1500); };
+  const email = async () => {
+    setBusy("email"); setErr(""); setNote("");
+    try { const r = await deploy({ action: "email", deployment_id: link.id, to }); setNote(`Sent to ${r.sent.join(", ")}`); }
+    catch (e) { setErr(errMsg(e)); }
+    setBusy("");
+  };
+  return (
+    <Modal title="Move PCs from ClickIT NetLock" onClose={onClose}>
+      <p className="text-sm text-muted-foreground">
+        On each PC that has ClickIT's NetLock agent, this removes it and installs ours in its place{plan.threatdown ? ", then adds ThreatDown" : ""}.
+        PCs already on ours are left alone. Moved PCs are authorized automatically, and you get a notification if a move fails.
+      </p>
+      {!link ? (
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={make} disabled={!!busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Making link…</> : "Make transfer link"}</Button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-border p-3 space-y-2">
+            <p className="text-sm font-medium">No one at the PCs: push it from ClickIT's console</p>
+            <p className="text-xs text-muted-foreground">In ClickIT's NetLock console, select the PCs, open <b>Run Command</b>, choose PowerShell and paste this.</p>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => copy("script", link.script)}>{copied === "script" ? "Copied" : "Copy script for old console"}</Button>
+          </div>
+          <div className="rounded-lg border border-border p-3 space-y-2">
+            <p className="text-sm font-medium">Someone at the PC: send the link</p>
+            <div className="flex gap-1.5">
+              <Input className="h-8 text-sm" value={to} onChange={e => setTo(e.target.value)} placeholder="customer@example.com" />
+              <Button size="sm" className="h-8" disabled={!to.trim() || !!busy} onClick={email}>{busy === "email" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Mail className="h-3.5 w-3.5 mr-1" /> Email</>}</Button>
+            </div>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => copy("link", link.page)}>{copied === "link" ? "Copied" : "Copy link"}</Button>
+          </div>
+          {note && <p className="text-sm text-emerald-700">{note}</p>}
+          <p className="text-xs text-muted-foreground">The link works for 14 days. Progress for each PC shows under Security → Deploy agents.</p>
+          <div className="flex justify-end"><Button variant="outline" onClick={onClose}>Done</Button></div>
+        </div>
+      )}
+      {err && <p className="text-sm text-red-600">{err}</p>}
+    </Modal>
+  );
+}
+
 function UsbModal({ client, service, plan, tools, onClose, onDone }) {
   const lg = useLegacy(plan);
   const [arm, setArm] = useState(false);
@@ -417,6 +477,9 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
                     <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setModal("email")}><Mail className="h-3.5 w-3.5" /> Email install link</Button>
                     <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setModal("usb")}><Usb className="h-3.5 w-3.5" /> Save to USB</Button>
                   </>}
+                  {st.key === "install" && plan?.netlock && (
+                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setModal("transfer")}><RefreshCw className="h-3.5 w-3.5" /> Move from ClickIT NetLock</Button>
+                  )}
                   {st.key === "install" && st.status === "done" && (plan?.netlock || plan?.threatdown) && (
                     <button className="text-xs text-primary hover:underline" onClick={() => setModal("email")}>Install on more devices</button>
                   )}
@@ -469,6 +532,7 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
       {modal === "remove" && <RemoveServiceModal service={service} isAdmin={isAdmin} onClose={() => setModal(null)} onDone={(s, deletedId) => { if (deletedId) onDeleted?.(deletedId); else if (s) onChange(s); }} />}
       {modal === "topup" && <CardPaymentModal client={client} serviceId={service.id} onClose={() => setModal(null)} onPaid={() => act("payg", { action: "run_step", service_id: service.id, step: "payg" })} />}
       {modal === "renewal" && <RenewalModal service={service} plans={plans} onClose={() => setModal(null)} onDone={(s, reload) => { if (reload) onReload?.(); else if (s) onChange(s); }} />}
+      {modal === "transfer" && <TransferModal client={client} service={service} plan={plan || {}} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); if (w) setMsg(w); }} />}
       {modal === "usb" && <UsbModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
     </div>
   );
