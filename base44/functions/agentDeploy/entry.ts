@@ -20,7 +20,7 @@ const HAS_TD = /malwarebytes|threatdown/i;
 
 const publicLink = (d: any, base: string) => ({
   id: d.id, label: d.label || '', created_date: d.created_date, created_by_email: d.created_by_email || '',
-  include_netlock: !!d.include_netlock, include_threatdown: !!d.include_threatdown,
+  include_netlock: !!d.include_netlock, include_threatdown: !!d.include_threatdown, transfer: !!d.netlock_transfer,
   netlock_location_name: d.netlock_location_name || '', kind: d.kind || 'link', legacy_mode: d.legacy_mode || 'off', legacy_tools: d.legacy_tools || [], expires_at: d.expires_at, max_uses: d.max_uses || 0,
   use_count: d.use_count || 0, download_count: d.download_count || 0, revoked: !!d.revoked, sent_to: d.sent_to || '',
   last_used_at: d.last_used_at || null, devices: d.devices || [], problem: linkProblem(d), ...linkUrls(base, d.token),
@@ -83,7 +83,9 @@ Deno.serve(async (req) => {
 
     if (body.action === 'create') {
       const client = await loadClient(body.client_id);
-      const wantNl = body.netlock !== false, wantTd = body.threatdown !== false;
+      // A transfer link moves PCs from another NetLock server (ClickIT's) to ours, so it always includes NetLock.
+      const transfer = body.transfer === true;
+      const wantNl = transfer || body.netlock !== false, wantTd = body.threatdown !== false;
       if (!wantNl && !wantTd) throw new Error('Choose at least one agent to install.');
 
       let tenantId = Number(client.netlock_tenant_id) || 0, location: any = null;
@@ -119,8 +121,9 @@ Deno.serve(async (req) => {
         }
       }
       const dep = await db.AgentDeployment.create({
-        client_id: client.id, client_name: client.company_name || '', label: String(body.label || (usb ? 'USB package' : '')).slice(0, 80), kind: usb ? 'usb' : 'link',
-        token: newToken(), include_netlock: wantNl, include_threatdown: wantTd,
+        client_id: client.id, client_name: client.company_name || '',
+        label: String(body.label || (transfer ? 'Move from ClickIT NetLock' : usb ? 'USB package' : '')).slice(0, 80), kind: usb ? 'usb' : 'link',
+        token: newToken(), include_netlock: wantNl, include_threatdown: wantTd, netlock_transfer: transfer,
         netlock_tenant_id: wantNl ? String(tenantId) : '', netlock_location_id: location ? String(location.id) : '',
         netlock_location_name: location?.name || '', threatdown_site_id: wantTd ? client.threatdown_site_id : '',
         auto_approve: body.auto_approve !== false, expires_at: new Date(Date.now() + days * 86400_000).toISOString(),
@@ -149,7 +152,9 @@ Deno.serve(async (req) => {
       const note = body.message ? `<p>${esc(String(body.message)).replace(/\n/g, '<br>')}</p>` : '';
       const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#222;max-width:560px">
         <p>Hello,</p>${note}
-        <p>To set up ${esc(name)}'s protection and support on your computer, click the button below on each Windows PC and follow the three short steps on the page.</p>
+        <p>${dep.netlock_transfer
+          ? `To move your computer's support over to ${esc(name)}, click the button below on each Windows PC and follow the three short steps on the page. It replaces the previous support agent; nothing else on the computer changes.`
+          : `To set up ${esc(name)}'s protection and support on your computer, click the button below on each Windows PC and follow the three short steps on the page.`}</p>
         <p style="margin:24px 0"><a href="${urls.page}" style="background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Set up my computer</a></p>
         <p style="color:#666;font-size:13px">The link works until ${new Date(dep.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. If you have any questions, just reply to this email.</p>
         <p>Thanks,<br>${esc(name)}</p><p style="color:#999;font-size:12px">${esc(companyLine(co))}</p></div>`;

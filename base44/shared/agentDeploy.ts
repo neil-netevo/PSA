@@ -50,6 +50,8 @@ export const linkUrls = (base: string, token: string) => {
     ps1: u('ps1'),
     // For technicians: paste into an admin PowerShell window, or use as an Intune / GPO / RMM command.
     oneLiner: `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex (irm '${u('ps1')}')"`,
+    // The same as plain PowerShell, for an RMM's "run script" box (e.g. the old NetLock console's Run Command).
+    script: `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'\niex (irm '${u('ps1')}')`,
   };
 };
 
@@ -105,15 +107,103 @@ export async function approvePending(tenantId: number, hostnames: string[]): Pro
 
 const psq = (s: string) => `'${String(s).replace(/'/g, "''")}'`; // PowerShell single-quoted literal
 
+// ------------------------------------------------------------------ NetLock transfer
+//
+// Moving a PC from another NetLock server (ClickIT's old one) to ours. Both are NetLock, so the
+// agents share service names and folders: our installer, run with its built-in server config,
+// does a "clean" install, which stops and removes whatever NetLock agent is there and installs
+// ours (NetLock Agent Installer, Program.cs: no arguments + embedded config → mode clean).
+//
+// The clean step kills NetLock_RMM_Agent_Comm.exe. When the script is pushed from the old
+// server's console it runs under that agent, so the swap itself runs as a one-off SYSTEM
+// scheduled task (this worker), which carries on whatever happens to the script that started it.
+// The installer exits 0 even when it gives up, so success means: it printed "Installation
+// finished." and the Comm Agent service is running as a new process.
+
+const TRANSFER_WORKER = String.raw`$ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$dir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$job = Get-Content -Path (Join-Path $dir 'job.json') -Raw | ConvertFrom-Json
+$log = Join-Path $dir 'transfer.log'
+function Log($m) { Add-Content -Path $log -Value ('{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $m) }
+$err = ''; $code = ''; $out = Join-Path $dir 'installer-output.txt'
+try {
+  Log 'Running the NetLock installer (removes the old agent, then installs ours)'
+  $argList = @("$($job.args)" -split ' ' | Where-Object { $_ })
+  $p = if ($argList.Count) { Start-Process -FilePath $job.exe -ArgumentList $argList -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out }
+       else { Start-Process -FilePath $job.exe -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out }
+  $code = $p.ExitCode; Log "Installer exit code $code"
+} catch { $err = "Could not run the NetLock installer: $($_.Exception.Message)"; Log $err }
+$finished = (Test-Path $out) -and ((Get-Content -Path $out -Raw -ErrorAction SilentlyContinue) -match 'Installation finished\.')
+$ok = $false
+for ($i = 0; $i -lt 36 -and -not $ok; $i++) {
+  $s = Get-CimInstance Win32_Service -Filter "Name='NetLock_RMM_Agent_Comm'" -ErrorAction SilentlyContinue
+  if ($s -and $s.State -eq 'Running' -and [int]$s.ProcessId -ne [int]$job.oldPid) { $ok = $true } else { Start-Sleep -Seconds 5 }
+}
+$ok = $ok -and $finished
+if (-not $ok -and -not $err) {
+  $last = ''; if (Test-Path $out) { $last = ((Get-Content -Path $out -ErrorAction SilentlyContinue | Where-Object { $_ -match 'Error|Abort|KO' } | Select-Object -Last 2) -join ' / ') }
+  $err = "NetLock transfer did not complete (installer finished: $finished, exit code $code). $last".Trim()
+}
+$state = if ($ok) { 'transferred' } else { 'failed' }
+Log "Result: $state $err"
+Set-Content -Path (Join-Path $dir 'status.txt') -Value $state
+$body = [ordered]@{ stage = 'transferred'; hostname = $env:COMPUTERNAME; netlock = $state; errors = @(@($err) | Where-Object { $_ }) } | ConvertTo-Json -Compress
+for ($i = 1; $i -le 5; $i++) { try { Invoke-RestMethod -Method Post -Uri $job.report -ContentType 'application/json' -Body $body -TimeoutSec 20 | Out-Null; break } catch { Start-Sleep -Seconds (10 * $i) } }
+if ($ok) { Remove-Item -Path $job.exe -Force -ErrorAction SilentlyContinue }
+Unregister-ScheduledTask -TaskName $job.task -Confirm:$false -ErrorAction SilentlyContinue
+`;
+
+// Runs inside windowsInstallScript (needs $NlArgs, $ReportUrl, $CheckUrl, $result).
+const TRANSFER_FUNCTIONS = String.raw`
+$TransferWorker = @'
+${TRANSFER_WORKER}
+'@
+
+# Asks the PSA whether this PC is already connected to our NetLock (so a rerun changes nothing).
+function Test-OnOurNetLock {
+  $b = @{ hostname = $env:COMPUTERNAME; serial = $result.serial } | ConvertTo-Json -Compress
+  $r = Invoke-RestMethod -Method Post -Uri $CheckUrl -ContentType 'application/json' -Body $b -TimeoutSec 30
+  return [bool]$r.on_ours
+}
+
+# Hands the installer to a SYSTEM scheduled task and waits for its answer: transferred | failed | pending.
+function Invoke-NetLockTransfer($exePath) {
+  $dir = Join-Path $env:ProgramData 'Netevo NetLock Transfer'
+  if (Test-Path $dir) { Remove-Item -Path $dir -Recurse -Force }
+  New-Item -ItemType Directory -Path $dir -Force | Out-Null
+  # Only SYSTEM and Administrators may write here: the task runs what is in this folder as SYSTEM.
+  & icacls.exe $dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+  $inst = Join-Path $dir 'NetLock_RMM_Agent_Installer.exe'
+  Copy-Item -Path $exePath -Destination $inst -Force
+  $task = 'Netevo NetLock transfer'
+  $old = 0; try { $old = [int](Get-CimInstance Win32_Service -Filter "Name='NetLock_RMM_Agent_Comm'").ProcessId } catch {}
+  [ordered]@{ exe = $inst; args = $NlArgs; report = $ReportUrl; task = $task; oldPid = $old } | ConvertTo-Json | Set-Content -Path (Join-Path $dir 'job.json') -Encoding UTF8
+  Set-Content -Path (Join-Path $dir 'worker.ps1') -Value $TransferWorker -Encoding UTF8
+  $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $dir 'worker.ps1') + '"')
+  $pri = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+  Register-ScheduledTask -TaskName $task -Action $act -Principal $pri -Settings $set -Force | Out-Null
+  Start-ScheduledTask -TaskName $task
+  $status = Join-Path $dir 'status.txt'
+  for ($i = 0; $i -lt 150 -and -not (Test-Path $status); $i++) { Start-Sleep -Seconds 5 }
+  if (Test-Path $status) { return (Get-Content -Path $status -Raw).Trim() }
+  return 'pending'
+}
+`;
+
 /** The installer the end user (or a technician) runs. Needs admin rights. */
 export function windowsInstallScript(o: {
-  clientName: string; companyName: string; links: { ps1: string; netlockX64?: string; netlockArm64?: string; report: string };
+  clientName: string; companyName: string; links: { ps1: string; netlockX64?: string; netlockArm64?: string; report: string; check?: string };
   netlock: boolean; threatdownToken: string | null; netlockArgs: string;
   legacyIds?: string[]; legacyMode?: 'off' | 'check' | 'remove';
+  transfer?: boolean;
 }): string {
   const legacyMode = o.legacyIds?.length ? (o.legacyMode || 'off') : 'off';
+  const transfer = !!(o.transfer && o.netlock && o.links.check);
   return `# ${o.companyName} - security agent installer for ${o.clientName.replace(/[\r\n]/g, ' ')}
-# Installs: ${[o.netlock && 'NetLock RMM', o.threatdownToken && 'ThreatDown'].filter(Boolean).join(' + ')}. Safe to run again.
+# Installs: ${[o.netlock && (transfer ? 'NetLock RMM (moves the PC from another NetLock server)' : 'NetLock RMM'), o.threatdownToken && 'ThreatDown'].filter(Boolean).join(' + ')}. Safe to run again.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -123,6 +213,8 @@ $ReportUrl = ${psq(o.links.report)}
 $DoNetLock = $${o.netlock ? 'true' : 'false'}
 $TdToken   = ${psq(o.threatdownToken || '')}
 $NlArgs    = ${psq(o.netlockArgs)}
+$Transfer  = $${transfer ? 'true' : 'false'}
+$CheckUrl  = ${psq(o.links.check || '')}
 $NlUrl     = @{ 'x64' = ${psq(o.links.netlockX64 || '')}; 'arm64' = ${psq(o.links.netlockArm64 || '')} }
 $TdMsi     = @{ 'x64' = ${psq(THREATDOWN_MSI.x64)}; 'x86' = ${psq(THREATDOWN_MSI.x86)}; 'arm64' = ${psq(THREATDOWN_MSI.arm64)} }
 
@@ -157,16 +249,20 @@ function Get-Agent($name, $url, $path) {
 $work = Join-Path $env:TEMP ('agent-setup-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 Say ''
-Say "  $Company - installing security agents on $($env:COMPUTERNAME)" Cyan
+Say "  $Company - ${transfer ? 'moving $($env:COMPUTERNAME) to our support' : 'installing security agents on $($env:COMPUTERNAME)'}" Cyan
 Say '  This takes a few minutes. Please leave this window open.' Cyan
 Say ''
 Report 'started'
 
 # ---------------- NetLock RMM
+${transfer ? TRANSFER_FUNCTIONS : ''}
 if ($DoNetLock) {
   try {
-    if (Get-Service -Name 'NetLock*' -ErrorAction SilentlyContinue) {
+    $hasNl = [bool](Get-Service -Name 'NetLock*' -ErrorAction SilentlyContinue)
+    if ($hasNl -and -not $Transfer) {
       $result.netlock = 'already_installed'; Say '[NetLock]    Already installed.' Green
+    } elseif ($hasNl -and (Test-OnOurNetLock)) {
+      $result.netlock = 'already_ours'; Say "[NetLock]    Already connected to $Company." Green
     } elseif ($arch -eq 'x86') {
       $result.netlock = 'unsupported_32bit'; Say '[NetLock]    32-bit Windows is not supported.' Yellow
     } else {
@@ -176,12 +272,22 @@ if ($DoNetLock) {
       Expand-Archive -Path $zip -DestinationPath (Join-Path $work 'netlock') -Force
       $exe = Get-ChildItem -Path (Join-Path $work 'netlock') -Filter '*.exe' -Recurse | Select-Object -First 1
       if (-not $exe) { throw 'The NetLock download did not contain an installer.' }
+      if ($hasNl) {
+        # Another NetLock server's agent is here: swap it for ours (see Invoke-NetLockTransfer).
+        Say "[NetLock]    Moving this PC from the previous provider's NetLock to $Company (a few minutes)..."
+        Report 'transferring'
+        $t = Invoke-NetLockTransfer $exe.FullName
+        if ($t -eq 'transferred') { $result.netlock = 'transferred'; Say '[NetLock]    Moved.' Green }
+        elseif ($t -eq 'pending') { $result.netlock = 'transfer_pending'; Say '[NetLock]    Still working in the background; it reports back when done.' Yellow }
+        else { $result.netlock = 'failed'; $result.errors += 'NetLock transfer failed (see C:\\ProgramData\\Netevo NetLock Transfer\\transfer.log)'; Say '[NetLock]    The move did not complete.' Red }
+      } else {
       Say '[NetLock]    Installing...'
       $p = if ($NlArgs) { Start-Process -FilePath $exe.FullName -ArgumentList $NlArgs -Wait -PassThru -WindowStyle Hidden } else { Start-Process -FilePath $exe.FullName -Wait -PassThru -WindowStyle Hidden }
       $ok = $false
       for ($i = 0; $i -lt 24 -and -not $ok; $i++) { if (Get-Service -Name 'NetLock*' -ErrorAction SilentlyContinue) { $ok = $true } else { Start-Sleep -Seconds 5 } }
       if ($ok) { $result.netlock = 'installed'; Say '[NetLock]    Installed.' Green }
       else { $result.netlock = 'failed'; $result.errors += "NetLock installer exit code $($p.ExitCode), service not found"; Say "[NetLock]    Did not install (exit code $($p.ExitCode))." Red }
+      }
     }
   } catch { $result.netlock = 'failed'; $result.errors += "NetLock: $($_.Exception.Message)"; Say "[NetLock]    Failed: $($_.Exception.Message)" Red }
 }

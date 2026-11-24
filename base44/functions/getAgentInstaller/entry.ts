@@ -2,6 +2,7 @@ import { Zip, ZipPassThrough } from 'npm:fflate@0.8.2';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor } from '../../shared/company.ts';
 import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
+import { apiGetAll } from '../../shared/netlockApi.ts';
 import {
   approvePending, cmdLauncher, THREATDOWN_MSI, usbLauncher, installerBase, linkProblem, linkUrls, netlockInstaller, netlockInstallerArgs, windowsInstallScript,
 } from '../../shared/agentDeploy.ts';
@@ -46,7 +47,7 @@ Deno.serve(async (req) => {
 
   const [dep] = token.length >= 20 ? await db.AgentDeployment.filter({ token }).catch(() => []) : [];
   // The use limit is checked when an install starts; a running install may still fetch NetLock and report back.
-  const problem = linkProblem(dep, f === 'netlock' || f === 'report');
+  const problem = linkProblem(dep, f === 'netlock' || f === 'report' || f === 'check');
   if (problem) {
     if (f === 'page') {
       return page('Link not available', `<h1>Link not available</h1><p>${esc(problem)}</p>
@@ -65,9 +66,13 @@ Deno.serve(async (req) => {
   try {
     if (f === 'page') {
       const what = [dep.include_netlock && 'remote support and monitoring', dep.include_threatdown && 'ThreatDown endpoint protection'].filter(Boolean).join(' and ');
+      const intro = dep.netlock_transfer
+        ? `<h1>Move this computer to ${esc(companyName)}</h1>
+        <p>This switches the computer's support agent over to ${esc(companyName)}${dep.include_threatdown ? ' and adds ThreatDown endpoint protection' : ''} for <span class="who">${esc(dep.client_name)}</span>. Nothing else on the computer changes.</p>`
+        : `<h1>Protect this computer</h1>
+        <p>${esc(companyName)} will install ${esc(what)} for <span class="who">${esc(dep.client_name)}</span>.</p>`;
       return page(`${companyName} security setup`, `
-        <h1>Protect this computer</h1>
-        <p>${esc(companyName)} will install ${esc(what)} for <span class="who">${esc(dep.client_name)}</span>.</p>
+        ${intro}
         <a class="btn" href="${esc(urls.cmd)}" download="${esc(companyName.replace(/[^A-Za-z0-9]+/g, ''))}Setup.cmd">Download installer</a>
         <ol>
           <li>Open the downloaded file. If Windows says it protected your PC, click <b>More info</b> then <b>Run anyway</b>.</li>
@@ -94,8 +99,9 @@ Deno.serve(async (req) => {
       }
       return windowsInstallScript({
         clientName: dep.client_name || '', companyName,
-        links: { ps1: urls.ps1, netlockX64: u('netlock&arch=win-x64'), netlockArm64: u('netlock&arch=win-arm64'), report: u('report') },
+        links: { ps1: urls.ps1, netlockX64: u('netlock&arch=win-x64'), netlockArm64: u('netlock&arch=win-arm64'), report: u('report'), check: u('check') },
         netlock: !!dep.include_netlock && !!dep.netlock_tenant_id,
+        transfer: !!dep.netlock_transfer,
         threatdownToken: tdToken,
         netlockArgs: netlockInstallerArgs(),
         legacyIds: dep.legacy_tools || [],
@@ -181,6 +187,22 @@ Deno.serve(async (req) => {
       } });
     }
 
+    // Transfer links: is this PC already connected to our NetLock? (Same name, and same serial when
+    // both sides know it, seen in the last 20 minutes.) Answers yes/no only.
+    if (f === 'check' && req.method === 'POST') {
+      if (!dep.netlock_transfer) return new Response('Not found', { status: 404 });
+      let r: any = {};
+      try { r = await req.json(); } catch { /* empty */ }
+      const host = String(r.hostname || '').toLowerCase().split('.')[0].slice(0, 64);
+      const serial = String(r.serial || '').trim().toLowerCase();
+      if (!host) return Response.json({ on_ours: false });
+      const devices = await apiGetAll('/v1/devices');
+      const recent = (d: any) => d.online || (d.lastAccess && Date.now() - Date.parse(d.lastAccess) < 20 * 60_000);
+      const match = devices.find((d: any) => String(d.deviceName || '').toLowerCase().split('.')[0] === host
+        && (!serial || !d.serialNumber || String(d.serialNumber).trim().toLowerCase() === serial) && recent(d));
+      return Response.json({ on_ours: !!match });
+    }
+
     if (f === 'report' && req.method === 'POST') {
       let r: any = {};
       try { r = await req.json(); } catch { /* empty */ }
@@ -193,20 +215,53 @@ Deno.serve(async (req) => {
           id: clip(l?.id, 30), name: clip(l?.name, 80), kind: clip(l?.kind, 10), found: clip(l?.found, 200), action: clip(l?.action, 10), detail: clip(l?.detail, 300),
         })),
       };
-      // One row per machine: the latest stage replaces the earlier one.
-      const seen = (dep.devices || []).some((d: any) => d.hostname && d.hostname === entry.hostname);
+      // One row per machine: the latest stage replaces the earlier one. The transfer worker only
+      // sends what it knows (stage, NetLock result), so it keeps the rest of the row; and a
+      // 'finished' report never hides a transfer result the worker sent after it.
+      const prev = (dep.devices || []).find((d: any) => d.hostname && d.hostname === entry.hostname);
+      const seen = !!prev;
+      if (prev && entry.stage === 'transferred') {
+        for (const k of ['serial', 'os', 'arch', 'user', 'threatdown'] as const) if (!entry[k]) (entry as any)[k] = prev[k] || '';
+        if (!entry.legacy.length) entry.legacy = prev.legacy || [];
+        if (prev.stage === 'finished') entry.stage = 'finished';
+      }
+      if (prev?.transfer_result && entry.netlock === 'transfer_pending') entry.netlock = prev.transfer_result;
+      if (entry.stage === 'transferred' || entry.netlock === 'transferred') (entry as any).transfer_result = entry.netlock;
+      else if (prev?.transfer_result) (entry as any).transfer_result = prev.transfer_result;
       const devices = (dep.devices || []).filter((d: any) => d.hostname !== entry.hostname).concat([entry]).slice(-200);
       const patch: any = { devices, last_used_at: now };
       // A use is a new computer: running it again on the same one (a retry) doesn't use up a place.
       if (entry.stage === 'started' && !seen) patch.use_count = (dep.use_count || 0) + 1;
       await db.AgentDeployment.update(dep.id, patch);
 
-      if (entry.stage === 'finished') {
+      // The transfer worker reports on its own (the script that started it may have been stopped,
+      // e.g. when pushed from the old console). A failed move needs a person: the PC may have no agent.
+      const fromWorker = r.stage === 'transferred';
+      if (fromWorker && entry.netlock === 'failed' && dep.created_by_email) {
+        await db.Notification.create({
+          user_email: dep.created_by_email, type: 'rmm_alert', is_read: false, link: `/clients/${dep.client_id}`,
+          title: `NetLock transfer failed: ${entry.hostname} (${dep.client_name})`,
+          message: `${entry.errors.join('; ') || 'The new agent did not start.'} Check the PC: it may have neither NetLock agent now. Log: C:\\ProgramData\\Netevo NetLock Transfer\\transfer.log`,
+          entity_type: 'AgentDeployment', entity_id: dep.id,
+        }).catch(() => {});
+      }
+      if (fromWorker && entry.netlock === 'transferred' && dep.auto_approve !== false && dep.netlock_tenant_id && entry.hostname) {
+        const tenantId = Number(dep.netlock_tenant_id);
+        (async () => {
+          for (let i = 0; i < 10; i++) {
+            await new Promise((res) => setTimeout(res, 30_000));
+            const ok = await approvePending(tenantId, [entry.hostname]).catch(() => []);
+            if (ok.length) { console.log(`[getAgentInstaller] authorized moved PC ${entry.hostname} in NetLock tenant ${tenantId}`); return; }
+          }
+        })();
+      }
+
+      if (r.stage === 'finished') {
         const failed = entry.netlock === 'failed' || entry.threatdown === 'failed' || entry.legacy.some((l: any) => l.action === 'failed');
         if (dep.created_by_email) {
           await db.Notification.create({
             user_email: dep.created_by_email, type: 'rmm_alert', is_read: false, link: `/clients/${dep.client_id}`,
-            title: `${failed ? 'Agent install problem' : 'Agents installed'}: ${entry.hostname} (${dep.client_name})`,
+            title: `${failed ? 'Agent install problem' : entry.netlock === 'transferred' ? 'Moved to our NetLock' : 'Agents installed'}: ${entry.hostname} (${dep.client_name})`,
             message: `NetLock: ${entry.netlock} · ThreatDown: ${entry.threatdown}${entry.legacy.length ? ` · Old tools: ${entry.legacy.map((l: any) => `${l.name} ${l.action}`).join(', ')}` : ''}${entry.errors.length ? ` · ${entry.errors.join('; ')}` : ''}`,
             entity_type: 'AgentDeployment', entity_id: dep.id,
           }).catch(() => {});

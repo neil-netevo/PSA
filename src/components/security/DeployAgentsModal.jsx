@@ -15,8 +15,8 @@ const call = async (action, args) => {
   return d;
 };
 
-const STATE_TONE = { installed: "good", already_installed: "good", failed: "bad", skipped: "muted", unsupported_32bit: "warn" };
-const STATE_TEXT = { installed: "installed", already_installed: "already there", failed: "failed", skipped: "—", unsupported_32bit: "32-bit, skipped" };
+const STATE_TONE = { installed: "good", already_installed: "good", failed: "bad", skipped: "muted", unsupported_32bit: "warn", transferred: "good", already_ours: "good", transfer_pending: "warn" };
+const STATE_TEXT = { installed: "installed", already_installed: "already there", failed: "failed", skipped: "—", unsupported_32bit: "32-bit, skipped", transferred: "moved", already_ours: "already ours", transfer_pending: "moving…" };
 const fmt = (s) => (s ? new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 
 function CopyButton({ text, label }) {
@@ -48,6 +48,7 @@ function LinkCard({ link, contacts, onChanged, setResult }) {
         <Link2 className="h-4 w-4 text-muted-foreground" />
         <span className="font-medium">{link.label || what}</span>
         {link.label && <Pill>{what}</Pill>}
+        {link.transfer && <Pill tone="warn">moves from old NetLock</Pill>}
         {link.netlock_location_name && <Pill tone="info">{link.netlock_location_name}</Pill>}
         {live ? <Pill tone="good">active</Pill> : <Pill tone="bad">{link.revoked ? "revoked" : "expired / used up"}</Pill>}
         <span className="text-xs text-muted-foreground ml-auto">
@@ -59,6 +60,7 @@ function LinkCard({ link, contacts, onChanged, setResult }) {
           <div className="flex flex-wrap gap-1.5">
             <CopyButton text={link.page} label="Copy link" />
             <CopyButton text={link.oneLiner} label="Copy PowerShell" />
+            {link.transfer && <CopyButton text={link.script} label="Copy script for old console" />}
             <Button size="sm" variant="outline" className="h-7 text-xs" asChild><a href={link.cmd}>Download .cmd</a></Button>
             {link.include_netlock && link.devices.length > 0 && (
               <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!busy}
@@ -88,8 +90,8 @@ function LinkCard({ link, contacts, onChanged, setResult }) {
           <tbody>
             {[...link.devices].reverse().map((d) => (
               <tr key={d.hostname} className="border-t border-border" title={(d.errors || []).join("\n")}>
-                <td className="py-1">{d.hostname}{d.stage === "started" && <span className="text-muted-foreground"> (installing…)</span>}</td>
-                <td>{d.stage === "finished" ? <Pill tone={STATE_TONE[d.netlock]}>{STATE_TEXT[d.netlock] || d.netlock}</Pill> : "…"}</td>
+                <td className="py-1">{d.hostname}{d.stage === "started" && <span className="text-muted-foreground"> (installing…)</span>}{d.stage === "transferring" && <span className="text-muted-foreground"> (moving…)</span>}</td>
+                <td>{d.stage === "finished" || d.stage === "transferred" ? <Pill tone={STATE_TONE[d.netlock]}>{STATE_TEXT[d.netlock] || d.netlock}</Pill> : "…"}</td>
                 <td>{d.stage === "finished" ? <Pill tone={STATE_TONE[d.threatdown]}>{STATE_TEXT[d.threatdown] || d.threatdown}</Pill> : "…"}</td>
                 <td className="text-right text-muted-foreground">{fmt(d.at)}</td>
               </tr>
@@ -106,7 +108,7 @@ export default function DeployAgentsModal({ client, onClose }) {
   const [err, setErr] = useState("");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState("");
-  const [form, setForm] = useState({ netlock: true, threatdown: true, location_id: "", expires_days: "14", max_uses: "0", label: "" });
+  const [form, setForm] = useState({ netlock: true, threatdown: true, transfer: false, location_id: "", expires_days: "14", max_uses: "0", label: "" });
   const [showAll, setShowAll] = useState(false);
 
   const load = () => call("status", { client_id: client.id }).then((d) => { setSt(d); setErr(""); }).catch((e) => setErr(e.message));
@@ -158,9 +160,17 @@ export default function DeployAgentsModal({ client, onClose }) {
           <div className="space-y-3">
             <h3 className="text-sm font-semibold">New install link</h3>
             <div className="flex flex-wrap gap-4 text-sm">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={form.netlock} onChange={(e) => setForm({ ...form, netlock: e.target.checked })} /> NetLock RMM</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.netlock || form.transfer} disabled={form.transfer} onChange={(e) => setForm({ ...form, netlock: e.target.checked })} /> NetLock RMM</label>
               <label className={`flex items-center gap-2 ${st.threatdown.ready ? "" : "opacity-50"}`}><input type="checkbox" disabled={!st.threatdown.ready} checked={form.threatdown} onChange={(e) => setForm({ ...form, threatdown: e.target.checked })} /> ThreatDown</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.transfer} onChange={(e) => setForm({ ...form, transfer: e.target.checked, netlock: e.target.checked || form.netlock })} /> Move PCs from ClickIT NetLock</label>
             </div>
+            {form.transfer && (
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                On a PC that has ClickIT's NetLock agent, this removes it and installs ours in its place (PCs already on ours are left alone).
+                Run it from the link, or use <b>Copy script for old console</b> and paste it into Run Command in ClickIT's NetLock console to move PCs without anyone at them.
+                Each moved PC is authorized here automatically and you're told if a move fails.
+              </p>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {st.netlock.locations.length > 1 && (
                 <Field label="NetLock location">
@@ -176,7 +186,7 @@ export default function DeployAgentsModal({ client, onClose }) {
               </Field>
               <Field label="Label (optional)"><Input className="h-9" value={form.label} placeholder="e.g. New laptops" onChange={(e) => setForm({ ...form, label: e.target.value })} /></Field>
             </div>
-            <Button size="sm" onClick={create} disabled={!!busy || (!form.netlock && !form.threatdown)}>
+            <Button size="sm" onClick={create} disabled={!!busy || (!form.netlock && !form.threatdown && !form.transfer)}>
               {busy === "create" ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Link2 className="h-3.5 w-3.5 mr-1" />}Create link
             </Button>
             <p className="text-xs text-muted-foreground">

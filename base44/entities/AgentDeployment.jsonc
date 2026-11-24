@@ -16,6 +16,7 @@
     "token": { "type": "string", "title": "Link token" },
     "include_netlock": { "type": "boolean", "title": "Install NetLock RMM", "default": true },
     "include_threatdown": { "type": "boolean", "title": "Install ThreatDown", "default": true },
+    "netlock_transfer": { "type": "boolean", "title": "Move PCs from another NetLock server (e.g. ClickIT's) to ours", "default": false },
     "netlock_tenant_id": { "type": "string", "title": "NetLock Tenant ID" },
     "netlock_location_id": { "type": "string", "title": "NetLock Location ID" },
     "netlock_location_name": { "type": "string", "title": "NetLock Location" },
