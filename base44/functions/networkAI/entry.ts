@@ -7,6 +7,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { ACTIONS, collect, connFromRecord, deviceAction, detect, networkSites, rawGet } from '../../shared/unifiApi.ts';
 import { aiInstructions, buildReport, reportMarkdown, runCheck, sha256 } from '../../shared/networkMonitor.ts';
 import { clientName, publicBase } from '../../shared/campaign.ts';
+import { buildStep, CHANGE_DOC, ensureSite, planLog, readConfig } from '../../shared/networkFix.ts';
 
 const err = (e: unknown) => String((e as any)?.message || e).slice(0, 400);
 const str = (v: unknown, n: number) => String(v ?? '').replace(/\u0000/g, '').trim().slice(0, n);
@@ -109,6 +110,23 @@ Deno.serve(async (req) => {
           await db.Notification.create({ user_email: s.started_by, type: 'system_alert', title: `AI ${ok ? 'ran' : 'tried'}: ${label}`, message: `${s.title}. Reason: ${reason || '—'}${ok ? '' : `. Failed: ${error}`}`, link: `/network-tools?session=${s.id}`, entity_type: 'NetworkMonitorSession', entity_id: s.id, is_read: false }).catch(() => {});
         }
         return ok ? Response.json({ ok: true, done: label }) : Response.json({ error }, { status: 502 });
+      }
+      case 'fix_plan': {
+        // Guided fix plan for this session (read only). Only a technician in the PSA can approve or undo steps.
+        const [plan] = await db.NetworkFixPlan.filter({ session_id: s.id }, '-created_date', 1);
+        if (!plan) return Response.json({ plan: null, note: 'No fix plan yet. A technician starts one in the PSA (Fix issues).', change_doc: CHANGE_DOC });
+        const { backup_file_uri, ...rest } = plan;
+        return Response.json({ plan: { ...rest, steps: (plan.steps || []).map(({ backup, ...x }: any) => x) }, change_doc: CHANGE_DOC });
+      }
+      case 'propose_fix': {
+        // Suggest a step; it is added as "proposed" for the technician to review. Nothing is applied.
+        const [plan] = await db.NetworkFixPlan.filter({ session_id: s.id, status: 'active' }, '-created_date', 1);
+        if (!plan) return Response.json({ error: 'No open fix plan for this session' }, { status: 409 });
+        const c = await ensureSite(await connFromRecord(conn));
+        const cfg = await readConfig(c);
+        const step = buildStep(cfg, { ...(body.step || {}), proposed_by: `${str(body.by, 60) || 'AI assistant'} (via API)` }, (plan.steps || []).length + 1);
+        await db.NetworkFixPlan.update(plan.id, { steps: [...(plan.steps || []), step], log: planLog(plan, str(body.by, 60) || 'AI assistant', `Step proposed via API: ${step.title}${step.note ? ` (${step.note})` : ''}`, step) });
+        return Response.json({ ok: true, step, note: 'Added for the technician to review and approve.' });
       }
       default:
         return Response.json({ error: 'Unknown action. Send {"action":"help"}.' }, { status: 400 });

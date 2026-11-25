@@ -220,6 +220,8 @@ Body actions:
   {"action":"device","device_id":"..."}               one device's latest data and its history in this session
   {"action":"get","path":"/api/s/{site}/stat/sta"}    read-only UniFi Network API (paths under /integration/v1/, /api/s/{site}/, /v2/api/site/{site}/)
   {"action":"finding","text":"...","severity":"warning"}   record what you've worked out (shown to the engineer in the PSA)
+  {"action":"fix_plan"}                               the guided fix plan, if a technician has started one (steps, status, log)
+  {"action":"propose_fix","step":{...}}               suggest a fix step; a technician reviews and approves it in the PSA. Step: {"title","problem","issue_keys":[],"kind":"config|action|manual","change":{...},"action":{...},"instructions","why","risk":"low|medium|high","disruption","verify"} (send fix_plan to see the change format)
 ${session.allow_actions ? `  {"action":"act","type":"restart_device","device_id":"...","reason":"..."}
   {"action":"act","type":"power_cycle_port","device_id":"...","port_idx":3,"reason":"..."}
   {"action":"act","type":"locate_device","mac":"..."}

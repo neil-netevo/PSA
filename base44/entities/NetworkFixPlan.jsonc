@@ -1,0 +1,119 @@
+{
+  "name": "NetworkFixPlan",
+  "type": "object",
+  "description": "Guided, one-at-a-time fixes for a Network Tools monitoring session, done with a technician present. Full config backup first; each settings change keeps what it replaced so it can be undone, and is undone automatically if not confirmed in time.",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "title": "Monitoring session"
+    },
+    "connection_id": {
+      "type": "string",
+      "title": "UniFi connection"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "active",
+        "completed",
+        "abandoned"
+      ],
+      "default": "active"
+    },
+    "technician": {
+      "type": "string",
+      "title": "Technician (email)"
+    },
+    "technician_name": {
+      "type": "string",
+      "title": "Technician"
+    },
+    "presence": {
+      "type": "object",
+      "title": "Technician presence (where, contact, confirmed_at)"
+    },
+    "auto_undo_minutes": {
+      "type": "number",
+      "title": "Auto-undo after (minutes) unless confirmed"
+    },
+    "backup_file_uri": {
+      "type": "string",
+      "title": "Full config backup (private file)"
+    },
+    "backup_at": {
+      "type": "string",
+      "title": "Backup taken",
+      "format": "date-time"
+    },
+    "backup_counts": {
+      "type": "object",
+      "title": "What the backup holds"
+    },
+    "steps": {
+      "type": "array",
+      "title": "Steps",
+      "items": {
+        "type": "object"
+      }
+    },
+    "log": {
+      "type": "array",
+      "title": "Log",
+      "items": {
+        "type": "object"
+      }
+    },
+    "plan_notes": {
+      "type": "string",
+      "title": "AI notes on the plan"
+    },
+    "created_by": {
+      "type": "string",
+      "title": "Created by"
+    },
+    "completed_at": {
+      "type": "string",
+      "title": "Finished",
+      "format": "date-time"
+    },
+    "summary": {
+      "type": "string",
+      "title": "Outcome summary"
+    }
+  },
+  "required": [
+    "session_id",
+    "connection_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

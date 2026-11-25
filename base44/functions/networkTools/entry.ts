@@ -4,11 +4,14 @@
 // actions: connections | save_connection | delete_connection | discover | sites | check
 //          | sessions | session | start | stop | extend | new_token | poll_now | analyse
 //          | report | client_report | act | ack_issue | note
+//          | fix_get | fix_create | fix_approve | fix_manual_done | fix_confirm | fix_undo | fix_skip | fix_extend
+//          | fix_edit | fix_add | fix_replan | fix_undo_all | fix_finish | fix_backup   (guided fixes, see shared/networkFix.ts)
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { ACTIONS, collect, connFromRecord, deviceAction, detect, discover, encryptSecret, networkSites, type Conn } from '../../shared/unifiApi.ts';
+import { ACTIONS, collect, connFromRecord, deviceAction, detect, discover, encryptSecret, netPut, networkSites, type Conn } from '../../shared/unifiApi.ts';
 import { aiInstructions, AI_GRACE_HOURS, buildReport, counts, MAX_HOURS, newToken, reportMarkdown, runCheck, sha256 } from '../../shared/networkMonitor.ts';
 import { clientName, publicBase } from '../../shared/campaign.ts';
 import { companyFor } from '../../shared/company.ts';
+import { AUTO_UNDO_DEFAULT, backupOf, buildStep, CHANGE_DOC, confirmValues, configForAI, ensureSite, planChange, planLog, readConfig, runFixAction, sendUndo, TERMINAL, undoStep } from '../../shared/networkFix.ts';
 
 const STAFF = ['admin', 'manager', 'technician'];
 const MANAGERS = ['admin', 'manager'];
@@ -86,6 +89,78 @@ ${JSON.stringify(r.open_issues).slice(0, 12000)}`;
     const analysis = { ...out, at: new Date().toISOString(), by: user.email, checks: r.session.checks };
     await db.NetworkMonitorSession.update(s.id, { ai_analysis: analysis });
     return analysis;
+  };
+
+
+  // ---------------------------------------------------------------- guided fixes
+  const who = user.full_name || user.email;
+  const needPlan = async () => {
+    const p = await one('NetworkFixPlan', body.plan_id);
+    if (!p) throw new Error('Fix plan not found');
+    return p;
+  };
+  const planFor = async (stepId: string) => {
+    const plans = await db.NetworkFixPlan.filter({ status: 'active' }, '-created_date', 50);
+    const p = body.plan_id ? await needPlan() : plans.find((x: any) => (x.steps || []).some((s: any) => s.id === stepId));
+    if (!p) throw new Error('Fix plan not found');
+    const step = (p.steps || []).find((s: any) => s.id === stepId);
+    if (!step) throw new Error('Step not found');
+    return { plan: p, step };
+  };
+  const liveConn = async (plan: any) => {
+    const rec = await one('UnifiConnection', plan.connection_id);
+    if (!rec) throw new Error('The UniFi connection has been deleted');
+    return await ensureSite(await connFromRecord(rec));
+  };
+  const saveStep = (plan: any, stepId: string, patch: any, logText?: string) => db.NetworkFixPlan.update(plan.id, {
+    steps: plan.steps.map((s: any) => (s.id === stepId ? { ...s, ...patch } : s)),
+    ...(logText ? { log: planLog(plan, who, logText, plan.steps.find((s: any) => s.id === stepId)) } : {}),
+  });
+  const sessionLog = async (sessionId: string, label: string, reason = '', ok = true, error = '') => {
+    const s = await one('NetworkMonitorSession', sessionId);
+    if (s) await db.NetworkMonitorSession.update(s.id, { actions_log: [...(s.actions_log || []), { at: new Date().toISOString(), by: user.email, type: 'fix', label, reason, ok, error }].slice(-200) });
+  };
+  /** AI: ordered, one-problem-per-step plan from the analysis, open issues and live config. */
+  const proposeSteps = async (s: any, cfg: any, done: any[], presence: any) => {
+    const analysis = s.ai_analysis || await analyse(s);
+    const open = (s.issues || []).filter((i: any) => !i.resolved_at).map((i: any) => ({ key: i.key, severity: i.severity, title: i.title, detail: i.detail, device: i.device_name, occurrences: i.occurrences, recurrences: i.recurrences }));
+    const prompt = `You are a senior network engineer planning how to fix problems on a client's Ubiquiti UniFi network, for Netevo IT (UK).
+A technician is present (${presence?.where === 'on_site' ? 'on site' : `remote, with ${presence?.contact || 'someone'} on site`}) and will approve each step, watch it, and confirm the problem has cleared before the next one. Before each settings change the old values are saved and the change is undone automatically if the technician doesn't confirm it.
+
+Make an ordered list of steps:
+- ONE problem per step, so each can be checked on its own. Start with the lowest-risk, least disruptive fixes; leave restarts, firmware updates and anything on the gateway until later.
+- Only propose changes the evidence supports. Do not change things that are working. Don't repeat steps already done (listed below).
+- For Wi-Fi: on 2.4 GHz use 20 MHz and non-overlapping channels 1, 6, 11, spreading neighbouring APs apart; lowering 2.4 GHz power or a minimum data rate can help retries; be conservative with min_rssi.
+- Never change network names, passwords, VLANs, firewall, routing or WAN settings. Physical work (cables, moving equipment, the ISP router) is a "manual" step with clear instructions.
+- issue_keys: the keys of the open issues (below) the step should clear. verify: what will show it worked and how long to watch.
+- risk: low/medium/high. disruption: what users notice (e.g. "Wi-Fi on AP5 drops for about 30 seconds").
+
+${CHANGE_DOC}
+
+Steps already done or decided: ${JSON.stringify(done.map((x: any) => ({ n: x.n, title: x.title, status: x.status, note: x.note }))).slice(0, 4000)}
+
+Engineer's AI analysis: ${JSON.stringify(analysis).slice(0, 10000)}
+
+Open issues: ${JSON.stringify(open).slice(0, 10000)}
+
+Current configuration: ${JSON.stringify(configForAI(cfg)).slice(0, 30000)}`;
+    const obj = { type: 'object', additionalProperties: true };
+    const schema = {
+      type: 'object',
+      properties: {
+        notes: { type: 'string', description: 'Short note to the technician about the plan as a whole' },
+        steps: { type: 'array', items: { type: 'object', properties: {
+          title: { type: 'string' }, problem: { type: 'string' }, issue_keys: { type: 'array', items: { type: 'string' } },
+          kind: { type: 'string', enum: ['config', 'action', 'manual'] },
+          change: { type: 'object', properties: { target: { type: 'string', enum: ['device', 'wlan'] }, device: { type: 'string' }, radios: { type: 'array', items: obj }, ports: { type: 'array', items: obj }, wlan: { type: 'string' }, set: obj } },
+          action: { type: 'object', properties: { type: { type: 'string' }, device: { type: 'string' }, port_idx: { type: 'number' }, mac: { type: 'string' } } },
+          instructions: { type: 'string' }, why: { type: 'string' }, risk: { type: 'string', enum: ['low', 'medium', 'high'] }, disruption: { type: 'string' }, verify: { type: 'string' },
+        }, required: ['title', 'problem', 'kind', 'why', 'risk', 'verify'] } },
+      },
+      required: ['steps'],
+    };
+    const out: any = await b.asServiceRole.integrations.Core.InvokeLLM({ prompt, response_json_schema: schema });
+    return { notes: String(out?.notes || '').slice(0, 2000), raw: (out?.steps || []).slice(0, 15) };
   };
 
   try {
@@ -268,6 +343,9 @@ ${JSON.stringify(r.open_issues).slice(0, 12000)}`;
           reach !== null ? { label: 'Network reachable', value: `${reach}% of checks` } : null,
           { label: 'Items needing attention', value: String(sm.open_issues) },
         ].filter(Boolean);
+        const fixPlans = await db.NetworkFixPlan.filter({ connection_id: s.connection_id }, '-created_date', 5).catch(() => []);
+        const fixes = fixPlans.filter((p: any) => p.session_id === s.id || (new Date(p.created_date).getTime() >= new Date(s.started_at).getTime() - 864e5))
+          .flatMap((p: any) => (p.steps || []).filter((x: any) => x.status !== 'proposed').map((x: any) => ({ step: x.title, outcome: x.status, when: x.confirmed_at || x.rolled_back_at || x.applied_at, note: x.confirm_note || x.undo_reason || x.note || '' })));
         const prompt = `You are writing a short network health report for a client of ${co.company_name || 'an IT support company'} (UK). The reader runs or manages the business and is NOT technical.
 Use plain UK English. Avoid jargon; where a technical term is unavoidable (Wi-Fi channel, double NAT), explain it in a few words. Explain what each problem means for staff day to day (slow Wi-Fi, dropped video calls, etc.).
 Be honest and calm: do not exaggerate, do not invent problems or figures that are not in the data, and say what is working well. Do not mention MAC addresses, IP addresses, port numbers or internal IDs. Refer to devices by a friendly description (for example "the Wi-Fi point in AP5" is fine, keep device names as given).
@@ -280,7 +358,8 @@ Engineer's AI analysis (technical, for your reference):
 ${JSON.stringify(analysis).slice(0, 12000)}
 
 Monitoring data:
-${reportMarkdown(r).slice(0, 20000)}`;
+${reportMarkdown(r).slice(0, 20000)}
+${fixes.length ? `\nFixes our technician has carried out (cleared = fixed and confirmed, kept = change kept but problem not fully gone, rolled_back = tried and undone, skipped/failed = not done). Report these in the findings and next steps; don't recommend again what is already fixed:\n${JSON.stringify(fixes).slice(0, 6000)}` : ''}`;
         const schema = {
           type: 'object',
           properties: {
@@ -319,6 +398,195 @@ ${reportMarkdown(r).slice(0, 20000)}`;
           content, recipients: client.email || '', created_by: user.full_name || user.email,
         });
         return Response.json({ document: doc });
+      }
+      // ---------------------------------------------------------- guided fixes
+      case 'fix_get': {
+        const plans = await db.NetworkFixPlan.filter({ session_id: body.session_id }, '-created_date', 20);
+        const active = await db.NetworkFixPlan.filter({ connection_id: body.connection_id || '__', status: 'active' });
+        return Response.json({ plan: plans[0] || null, older: plans.slice(1).map((p: any) => ({ id: p.id, status: p.status, created_date: p.created_date })), other_active: active.find((p: any) => p.session_id !== body.session_id)?.session_id || null, auto_undo_default: AUTO_UNDO_DEFAULT, change_doc: CHANGE_DOC });
+      }
+      case 'fix_create': {
+        const s = await needSession();
+        if (s.status !== 'active') throw new Error('Monitoring has finished for this session. Start a fix session so each change can be watched.');
+        const pr = body.presence || {};
+        if (pr.confirm !== true) throw new Error('Confirm a technician is present and will watch each change');
+        if (!['on_site', 'remote'].includes(pr.where)) throw new Error('Say whether the technician is on site or remote');
+        if (pr.where === 'remote' && !String(pr.contact || '').trim()) throw new Error('Name the person on site the technician is working with');
+        const running = await db.NetworkFixPlan.filter({ connection_id: s.connection_id, status: 'active' });
+        if (running.length) throw new Error('A fix plan is already open for this site. Finish it first.');
+        const c = await liveConn(s);
+        let cfg: any;
+        try { cfg = await readConfig(c); } catch (e) { throw new Error(`Couldn't read the site's settings, so nothing will be changed: ${err(e)}`); }
+        // Full backup first, before planning anything.
+        const backup = backupOf(cfg);
+        const conn = await one('UnifiConnection', s.connection_id);
+        const fname = `network-backup-${String(conn?.name || 'site').replace(/[^A-Za-z0-9]+/g, '-')}-${cfg.at.slice(0, 16).replace(/[:T]/g, '-')}.json`;
+        const up = await b.asServiceRole.integrations.Core.UploadPrivateFile({ file: new File([JSON.stringify(backup, null, 1)], fname, { type: 'application/json' }) });
+        if (!up?.file_uri) throw new Error('Could not store the configuration backup, so nothing will be changed');
+        if (body.refresh_analysis || !s.ai_analysis) s.ai_analysis = await analyse(s);
+        const presence = { where: pr.where, contact: String(pr.contact || '').slice(0, 120), confirmed_by: user.email, confirmed_at: new Date().toISOString() };
+        const { notes, raw } = await proposeSteps(s, cfg, [], presence);
+        const steps = raw.map((x: any, i: number) => buildStep(cfg, x, i + 1));
+        const counts = { devices: cfg.devices.length, wlans: cfg.wlans.length, networks: cfg.networks?.length ?? null, firewall_rules: cfg.firewallrules?.length ?? null, routes: cfg.routing?.length ?? null };
+        const now = new Date().toISOString();
+        const plan = await db.NetworkFixPlan.create({
+          session_id: s.id, connection_id: s.connection_id, client_id: s.client_id || null, title: `Fixes: ${s.title}`.slice(0, 160), status: 'active',
+          technician: user.email, technician_name: who, presence, auto_undo_minutes: clamp(body.auto_undo_minutes, 2, 60, AUTO_UNDO_DEFAULT),
+          backup_file_uri: up.file_uri, backup_at: cfg.at, backup_counts: counts, steps, plan_notes: notes, created_by: user.email,
+          log: [
+            { at: cfg.at, by: who, step: null, text: `Full configuration backup saved (${counts.devices} devices, ${counts.wlans} Wi-Fi networks; passwords left out).` },
+            { at: now, by: who, step: null, text: `Plan made with ${steps.length} steps. Technician ${presence.where === 'on_site' ? 'on site' : `remote with ${presence.contact} on site`}.` },
+          ],
+        });
+        await sessionLog(s.id, `Fix plan started (${steps.length} steps)`, `Technician ${who} ${presence.where === 'on_site' ? 'on site' : 'remote'}`);
+        return Response.json({ plan });
+      }
+      case 'fix_approve': {
+        const { plan, step } = await planFor(body.step_id);
+        if (plan.status !== 'active') throw new Error('This fix plan is closed');
+        const s = await one('NetworkMonitorSession', plan.session_id);
+        if (!s || s.status !== 'active') throw new Error('Monitoring has stopped, so the change could not be watched. Extend the session first.');
+        if (step.status !== 'proposed') throw new Error(`Step is ${step.status}`);
+        const earlier = plan.steps.filter((x: any) => x.n < step.n && !TERMINAL.includes(x.status));
+        if (earlier.length) throw new Error(`Finish step ${earlier[0].n} first: each problem is cleared before the next`);
+        const busy = plan.steps.find((x: any) => ['verifying', 'in_progress', 'applying'].includes(x.status));
+        if (busy) throw new Error(`Step ${busy.n} is still being checked`);
+        const now = new Date();
+        const approved = { approved_by: user.email, approved_by_name: who, approved_at: now.toISOString(), approve_note: String(body.note || '').slice(0, 500) };
+        if (step.kind === 'manual') {
+          const p = await saveStep(plan, step.id, { ...approved, status: 'in_progress', started_at: now.toISOString() }, `Approved; technician doing: ${step.title}`);
+          return Response.json({ plan: p });
+        }
+        const c = await liveConn(plan);
+        const cfg = await readConfig(c);
+        if (step.kind === 'action') {
+          let ok = true, error = '';
+          try { await runFixAction(c, step.action); } catch (e) { ok = false; error = err(e); }
+          await sessionLog(plan.session_id, `Fix step ${step.n}: ${step.action.label}`, step.title, ok, error);
+          const p = await saveStep(plan, step.id, ok ? { ...approved, status: 'verifying', applied_at: now.toISOString() } : { ...approved, status: 'failed', error }, ok ? `Approved and done: ${step.action.label}` : `Failed: ${step.action.label}: ${error}`);
+          return Response.json({ plan: p });
+        }
+        // Settings change: work it out against the live config, save what it replaces, then send it.
+        let pc: any;
+        try { pc = planChange(cfg, step.change); } catch (e) { throw new Error(`Can't apply this step any more: ${err(e)}. Edit or skip it.`); }
+        if (!pc.diff.length) {
+          const p = await saveStep(plan, step.id, { ...approved, status: 'skipped', note: 'Already set; nothing changed.' }, `Nothing to change for ${step.title}: already set`);
+          return Response.json({ plan: p });
+        }
+        const backup = { path: pc.path, undo: pc.undo, body: pc.body, diff: pc.diff, taken_at: cfg.at };
+        let p = await saveStep(plan, step.id, { ...approved, status: 'applying', backup, diff: pc.diff }, `Approved. Saved current values of ${pc.label}: ${pc.diff.map((d: any) => `${d.field} ${JSON.stringify(d.from)}`).join(', ')}`);
+        try {
+          await netPut(c, `/api/s/${encodeURIComponent(c.site_ref || 'default')}/${pc.path}`, pc.body);
+        } catch (e) {
+          const error = err(e);
+          // Make sure nothing half-applied is left behind.
+          await sendUndo(c, pc.path, pc.undo).catch(() => {});
+          p = await saveStep(p, step.id, { status: 'failed', error }, `Change refused by the console: ${error}. Old values re-sent to be safe.`);
+          await sessionLog(plan.session_id, `Fix step ${step.n} failed: ${pc.label}`, step.title, false, error);
+          return Response.json({ plan: p });
+        }
+        const conf = await confirmValues(c, pc.path, pc.body).catch((e) => ({ ok: false, mismatches: [err(e)] }));
+        const revert_at = new Date(Date.now() + (Number(plan.auto_undo_minutes) || AUTO_UNDO_DEFAULT) * 60e3).toISOString();
+        p = await saveStep(p, step.id, { status: 'verifying', applied_at: new Date().toISOString(), revert_at, applied_confirmed: conf.ok, applied_mismatches: conf.mismatches },
+          `Applied to ${pc.label}: ${pc.diff.map((d: any) => `${d.field} ${JSON.stringify(d.from)} -> ${JSON.stringify(d.to)}`).join(', ')}.${conf.ok ? ' Console confirms the new values.' : ` Console shows different values: ${conf.mismatches.join('; ')}`} Undoes itself at ${revert_at.slice(11, 16)} UTC unless confirmed.`);
+        await sessionLog(plan.session_id, `Fix step ${step.n}: changed ${pc.label}`, `${step.title} (approved by ${who})`);
+        return Response.json({ plan: p });
+      }
+      case 'fix_manual_done': {
+        const { plan, step } = await planFor(body.step_id);
+        if (step.status !== 'in_progress') throw new Error(`Step is ${step.status}`);
+        const p = await saveStep(plan, step.id, { status: 'verifying', applied_at: new Date().toISOString(), done_note: String(body.note || '').slice(0, 1000) }, `Technician finished: ${step.title}${body.note ? `. ${body.note}` : ''}`);
+        return Response.json({ plan: p });
+      }
+      case 'fix_confirm': {
+        const { plan, step } = await planFor(body.step_id);
+        if (step.status !== 'verifying') throw new Error(`Step is ${step.status}`);
+        const outcome = body.outcome === 'kept' ? 'kept' : 'cleared';
+        const note = String(body.note || '').trim().slice(0, 1000);
+        if (outcome === 'kept' && !note) throw new Error('Say why the change is being kept although the problem has not cleared');
+        const open = (await one('NetworkMonitorSession', plan.session_id))?.issues?.filter((i: any) => !i.resolved_at && (step.issue_keys || []).includes(i.key)).map((i: any) => i.title) || [];
+        const p = await saveStep(plan, step.id, { status: outcome, revert_at: null, confirmed_by: user.email, confirmed_by_name: who, confirmed_at: new Date().toISOString(), confirm_note: note, issues_open_at_confirm: open },
+          outcome === 'cleared' ? `Confirmed cleared: ${step.title}${note ? `. ${note}` : ''}${open.length ? ` (monitor still shows: ${open.join('; ')})` : ''}` : `Kept without clearing: ${step.title}. ${note}`);
+        await sessionLog(plan.session_id, `Fix step ${step.n} ${outcome}`, note || step.title);
+        return Response.json({ plan: p });
+      }
+      case 'fix_undo': {
+        const { plan, step } = await planFor(body.step_id);
+        const c = await liveConn(plan);
+        const p = await undoStep(db, c, plan, step.id, who, String(body.reason || 'Undone by technician').slice(0, 500));
+        await sessionLog(plan.session_id, `Fix step ${step.n} undone`, String(body.reason || ''));
+        return Response.json({ plan: p });
+      }
+      case 'fix_skip': {
+        const { plan, step } = await planFor(body.step_id);
+        if (!['proposed', 'in_progress'].includes(step.status)) throw new Error(`Step is ${step.status}`);
+        const p = await saveStep(plan, step.id, { status: 'skipped', note: String(body.reason || '').slice(0, 500), skipped_by: user.email }, `Skipped: ${step.title}${body.reason ? `. ${body.reason}` : ''}`);
+        return Response.json({ plan: p });
+      }
+      case 'fix_extend': {
+        const { plan, step } = await planFor(body.step_id);
+        if (step.status !== 'verifying' || !step.revert_at) throw new Error('No undo timer running on this step');
+        const revert_at = new Date(Math.max(Date.now(), new Date(step.revert_at).getTime()) + clamp(body.minutes, 1, 120, 10) * 60e3).toISOString();
+        const p = await saveStep(plan, step.id, { revert_at }, `Undo timer extended to ${revert_at.slice(11, 16)} UTC`);
+        return Response.json({ plan: p });
+      }
+      case 'fix_edit': {
+        const { plan, step } = await planFor(body.step_id);
+        if (step.status !== 'proposed') throw new Error('Only a step that has not started can be changed');
+        const cfg = await readConfig(await liveConn(plan));
+        const raw = { ...step, ...(body.step || {}), proposed_by: `${step.proposed_by}, edited by ${who}` };
+        const built = buildStep(cfg, raw, step.n);
+        const p = await saveStep(plan, step.id, { ...built, id: step.id }, `Step edited: ${built.title}${built.note ? ` (${built.note})` : ''}`);
+        return Response.json({ plan: p });
+      }
+      case 'fix_add': {
+        const plan = await needPlan();
+        if (plan.status !== 'active') throw new Error('This fix plan is closed');
+        const cfg = await readConfig(await liveConn(plan));
+        const built = buildStep(cfg, { ...(body.step || {}), proposed_by: who }, (plan.steps || []).length + 1);
+        const p = await db.NetworkFixPlan.update(plan.id, { steps: [...(plan.steps || []), built], log: planLog(plan, who, `Step added: ${built.title}`, built) });
+        return Response.json({ plan: p });
+      }
+      case 'fix_replan': {
+        const plan = await needPlan();
+        if (plan.status !== 'active') throw new Error('This fix plan is closed');
+        if (plan.steps.some((x: any) => ['verifying', 'in_progress', 'applying'].includes(x.status))) throw new Error('Finish the step being checked first');
+        const s = await one('NetworkMonitorSession', plan.session_id);
+        const cfg = await readConfig(await liveConn(plan));
+        if (body.refresh_analysis) s.ai_analysis = await analyse(s);
+        const kept = plan.steps.filter((x: any) => x.status !== 'proposed');
+        const { notes, raw } = await proposeSteps(s, cfg, kept, plan.presence);
+        const steps = [...kept, ...raw.map((x: any, i: number) => buildStep(cfg, x, kept.length + i + 1))];
+        const p = await db.NetworkFixPlan.update(plan.id, { steps, plan_notes: notes || plan.plan_notes, log: planLog(plan, who, `Remaining steps re-planned from the current state: ${steps.length - kept.length} steps`) });
+        return Response.json({ plan: p });
+      }
+      case 'fix_undo_all': {
+        let plan = await needPlan();
+        const c = await liveConn(plan);
+        const todo = plan.steps.filter((x: any) => x.kind === 'config' && x.backup && ['verifying', 'cleared', 'kept'].includes(x.status)).sort((a: any, z: any) => z.n - a.n);
+        const errors: string[] = [];
+        for (const x of todo) {
+          try { plan = await undoStep(db, c, plan, x.id, who, String(body.reason || 'Undo all changes').slice(0, 500)); }
+          catch (e) { errors.push(`Step ${x.n}: ${err(e)}`); plan = await needPlan(); }
+        }
+        await sessionLog(plan.session_id, `Undo all fix changes (${todo.length - errors.length} of ${todo.length})`, String(body.reason || ''), !errors.length, errors.join('; '));
+        return Response.json({ plan, undone: todo.length - errors.length, errors });
+      }
+      case 'fix_finish': {
+        const plan = await needPlan();
+        const busy = plan.steps.find((x: any) => ['verifying', 'in_progress', 'applying'].includes(x.status));
+        if (busy) throw new Error(`Step ${busy.n} is still being checked: confirm or undo it first`);
+        const status = body.status === 'abandoned' ? 'abandoned' : 'completed';
+        const tally = (k: string) => plan.steps.filter((x: any) => x.status === k).length;
+        const summary = String(body.summary || '').slice(0, 2000) || `${tally('cleared')} cleared, ${tally('kept')} kept, ${tally('rolled_back')} undone, ${tally('skipped')} skipped, ${tally('failed')} failed, ${tally('proposed')} not started.`;
+        const p = await db.NetworkFixPlan.update(plan.id, { status, completed_at: new Date().toISOString(), summary, log: planLog(plan, who, `Plan ${status}: ${summary}`) });
+        await sessionLog(plan.session_id, `Fix plan ${status}`, summary);
+        return Response.json({ plan: p });
+      }
+      case 'fix_backup': {
+        const plan = await needPlan();
+        const { signed_url } = await b.asServiceRole.integrations.Core.CreateFileSignedUrl({ file_uri: plan.backup_file_uri, expires_in: 300 });
+        return Response.json({ url: signed_url });
       }
       case 'act': {
         const s = body.session_id ? await needSession() : null;

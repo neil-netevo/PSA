@@ -114,6 +114,7 @@ const list = (j: any): any[] => Array.isArray(j) ? j : Array.isArray(j?.data) ? 
 export const cloudGet = (c: Pick<Conn, 'api_key'>, path: string) => request(c, 'GET', `${CLOUD}${path}`);
 export const netGet = (c: Conn, path: string) => request(c, 'GET', networkUrl(c, path));
 export const netPost = (c: Conn, path: string, body: unknown) => request(c, 'POST', networkUrl(c, path), body);
+export const netPut = (c: Conn, path: string, body: unknown) => request(c, 'PUT', networkUrl(c, path), body);
 
 async function cloudAll(c: Pick<Conn, 'api_key'>, path: string, max = 2000) {
   const out: any[] = [];

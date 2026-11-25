@@ -11,6 +11,7 @@ import {
   KeyRound, Trash2, Pencil, Wifi, Server, Router, Clock, ArrowLeft, Power, MapPin, ChevronDown, ChevronRight, FileText,
 } from "lucide-react";
 import ClientDocumentDialog from "@/components/clients/ClientDocumentDialog";
+import FixPlanPanel from "@/components/network/FixPlanPanel";
 
 const call = async (payload) => {
   const r = await base44.functions.invoke("networkTools", payload);
@@ -389,7 +390,7 @@ function ClientReportDialog({ session, clients, onClose, onMade }) {
   );
 }
 
-function SessionView({ id, onBack, onToken, clients }) {
+function SessionView({ id, onBack, onToken, clients, onOpenSession }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
@@ -476,6 +477,7 @@ function SessionView({ id, onBack, onToken, clients }) {
         <Stat label="Devices" value={s.latest?.devices?.length ?? "—"} />
         <Stat label="Clients now" value={s.latest?.clients?.total ?? "—"} />
       </div>
+      <FixPlanPanel session={s} onOpenSession={onOpenSession} onChanged={load} />
 
       {a && (
         <div className="bg-card border border-border rounded-xl p-4 space-y-2">
@@ -595,7 +597,7 @@ export default function NetworkTools() {
       {err && <p className="text-sm text-red-600">{err}</p>}
 
       {sessionId ? (
-        <SessionView id={sessionId} onBack={() => { openSession(null); load(); }} onToken={setToken} clients={clients} />
+        <SessionView key={sessionId} id={sessionId} onBack={() => { openSession(null); load(); }} onToken={setToken} clients={clients} onOpenSession={(id) => { load(); openSession(id); }} />
       ) : (
         <>
           <section>
