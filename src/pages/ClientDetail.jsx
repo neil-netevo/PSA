@@ -30,6 +30,7 @@ import ClientSecurityPanel from "@/components/security/ClientSecurityPanel";
 import ClientStatusEmailCard from "@/components/clients/ClientStatusEmailCard";
 import DetailCardGrid, { DetailCard } from "@/components/clients/DetailCardGrid";
 import ClientMarketingPanel from "@/components/marketing/ClientMarketingPanel";
+import ClientDocumentsPanel from "@/components/clients/ClientDocumentsPanel";
 
 export default function ClientDetail() {
   // Phones: section icons hidden, less-used actions behind "…".
@@ -125,7 +126,7 @@ export default function ClientDetail() {
   }[col]));
   const [clientServices, setClientServices] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
+    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
@@ -143,7 +144,7 @@ export default function ClientDetail() {
     return () => clearTimeout(t);
   }, []);
 
-  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
+  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -508,6 +509,7 @@ export default function ClientDetail() {
             sectionId === "client_quotes" ? `${quotes.length} quote${quotes.length !== 1 ? "s" : ""}` :
             sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
             sectionId === "client_comms" ? "Communications log" :
+            sectionId === "client_documents" ? "Reports and saved documents" :
             sectionId === "client_marketing" ? (client.marketing_email_opt_out ? "Unsubscribed" : (client.email_opt_in || client.newsletter_opt_in) ? "Opted in" : "") :
             sectionId === "client_security" ? (() => {
               const sc = securitySnaps.score?.metrics;
@@ -643,6 +645,9 @@ export default function ClientDetail() {
               )}
               {sectionId === "client_marketing" && (
                 <ClientMarketingPanel client={client} onChanged={() => base44.entities.Client.filter({ id: client.id }).then(r => r[0] && setClient(r[0])).catch(() => {})} />
+              )}
+              {sectionId === "client_documents" && (
+                <ClientDocumentsPanel clientId={client.id} />
               )}
               {sectionId === "client_comms" && (
                 <ClientCommsLogTab clientId={client.id} client={client} />

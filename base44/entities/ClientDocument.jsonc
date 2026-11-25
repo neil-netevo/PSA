@@ -1,0 +1,126 @@
+{
+  "name": "ClientDocument",
+  "type": "object",
+  "description": "Documents kept against a client (for example a network monitoring report). Final documents keep the exact PDF so they can be reviewed later. Reached through the clientDocuments function.",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Client name"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "doc_type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "network_report",
+        "report",
+        "letter",
+        "other"
+      ],
+      "default": "report"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "draft",
+        "final",
+        "sent"
+      ],
+      "default": "draft"
+    },
+    "source_entity_type": {
+      "type": "string",
+      "title": "Made from (entity)"
+    },
+    "source_entity_id": {
+      "type": "string",
+      "title": "Made from (id)"
+    },
+    "content": {
+      "type": "object",
+      "title": "Content (title, summary, stats, sections)"
+    },
+    "pdf_file_uri": {
+      "type": "string",
+      "title": "Stored PDF"
+    },
+    "recipients": {
+      "type": "string",
+      "title": "Recipients (comma-separated)"
+    },
+    "created_by": {
+      "type": "string",
+      "title": "Created by"
+    },
+    "finalised_by": {
+      "type": "string",
+      "title": "Finalised by"
+    },
+    "finalised_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Finalised at"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last sent at"
+    },
+    "sent_to": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Last sent to"
+    },
+    "sent_by": {
+      "type": "string",
+      "title": "Last sent by"
+    },
+    "send_log": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Email history"
+    },
+    "send_error": {
+      "type": "string",
+      "title": "Last email error"
+    }
+  },
+  "required": [
+    "client_id",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

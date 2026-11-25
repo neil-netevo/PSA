@@ -8,8 +8,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import {
   Network, Plus, Loader2, Play, Square, RefreshCw, Activity, AlertTriangle, CheckCircle2, Copy, Download, Brain,
-  KeyRound, Trash2, Pencil, Wifi, Server, Router, Clock, ArrowLeft, Power, MapPin, ChevronDown, ChevronRight,
+  KeyRound, Trash2, Pencil, Wifi, Server, Router, Clock, ArrowLeft, Power, MapPin, ChevronDown, ChevronRight, FileText,
 } from "lucide-react";
+import ClientDocumentDialog from "@/components/clients/ClientDocumentDialog";
 
 const call = async (payload) => {
   const r = await base44.functions.invoke("networkTools", payload);
@@ -349,12 +350,53 @@ function Chart({ data, k, label, unit = "" }) {
   );
 }
 
-function SessionView({ id, onBack, onToken }) {
+function ClientReportDialog({ session, clients, onClose, onMade }) {
+  const [clientId, setClientId] = useState("");
+  const [refresh, setRefresh] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { setClientId(session?.client_id || ""); setRefresh(false); setErr(""); }, [session]);
+  if (!session) return null;
+  const make = async () => {
+    setBusy(true); setErr("");
+    try { const r = await call({ action: "client_report", session_id: session.id, client_id: clientId, refresh_analysis: refresh }); onMade(r.document); }
+    catch (e) { setErr(msg(e)); }
+    setBusy(false);
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>Client report</DialogTitle></DialogHeader>
+        <div className="space-y-3 text-sm">
+          <p className="text-muted-foreground">Writes a plain-English network health report for the client from this session's data{session.ai_analysis ? " and the AI analysis" : " (running the AI analysis first)"}. It's saved as a draft in the client's <span className="font-medium text-foreground">Documents</span>, where you can check and edit it, then print, download or email it.</p>
+          {session.client_id ? <p>Client: <span className="font-medium">{session.client_name}</span></p> : (
+            <label className="block space-y-1"><span className="text-xs text-muted-foreground">This site isn't linked to a client yet. Which client is it for? (The site is linked to them too.)</span>
+              <select className={selectCls} value={clientId} onChange={(e) => setClientId(e.target.value)}>
+                <option value="">Choose a client…</option>
+                {clients.map((x) => <option key={x.id} value={x.id}>{x.company_name || `${x.first_name || ""} ${x.last_name || ""}`.trim()}</option>)}
+              </select>
+            </label>
+          )}
+          {session.ai_analysis && <label className="flex gap-2 items-center"><input type="checkbox" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} /> Re-run the AI analysis first (last run {fmt(session.ai_analysis.at)}, after {session.ai_analysis.checks} checks)</label>}
+          {err && <p className="text-red-600">{err}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
+            <Button disabled={busy || !clientId} onClick={make}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Writing report… (up to a minute)</> : <><FileText className="h-4 w-4 mr-1" /> Make report</>}</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SessionView({ id, onBack, onToken, clients }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [showResolved, setShowResolved] = useState(false);
   const [notes, setNotes] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [docId, setDocId] = useState(null);
 
   const load = useCallback(() => call({ action: "session", session_id: id }).then((r) => { setD(r); setNotes(r.session.notes || ""); }).catch((e) => setErr(msg(e))), [id]);
   useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
@@ -415,12 +457,15 @@ function SessionView({ id, onBack, onToken }) {
           {active && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run("poll", { action: "poll_now" })}>{busy === "poll" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-1" />} Check now</Button>}
           {active && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => { const h = prompt("Extend by how many hours?", "24"); if (h) run("extend", { action: "extend", hours: Number(h) }); }}><Clock className="h-4 w-4 mr-1" /> Extend</Button>}
           <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run("analyse", { action: "analyse" })}>{busy === "analyse" ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Analysing…</> : <><Brain className="h-4 w-4 mr-1" /> AI analysis</>}</Button>
+          <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setReporting(true)}><FileText className="h-4 w-4 mr-1" /> Client report</Button>
           <Button size="sm" variant="outline" disabled={!!busy && busy !== "copied"} onClick={copyReport}><Copy className="h-4 w-4 mr-1" /> {busy === "copied" ? "Copied" : "Copy report"}</Button>
           <Button size="sm" variant="outline" disabled={!!busy} onClick={downloadReport}><Download className="h-4 w-4 mr-1" /> .md</Button>
           <Button size="sm" variant="outline" disabled={!!busy} onClick={() => { if (confirm("Make a new AI access token? The old one stops working.")) run("token", { action: "new_token" }, onToken); }}><KeyRound className="h-4 w-4 mr-1" /> AI access</Button>
           {active && <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => { if (confirm("Stop monitoring?")) run("stop", { action: "stop" }); }}><Square className="h-4 w-4 mr-1" /> Stop</Button>}
         </div>
       </div>
+      <ClientReportDialog session={reporting ? s : null} clients={clients || []} onClose={() => setReporting(false)} onMade={(doc) => { setReporting(false); setDocId(doc.id); load(); }} />
+      <ClientDocumentDialog id={docId} onClose={() => setDocId(null)} />
       {err && <p className="text-sm text-red-600">{err}</p>}
       {s.last_error && <p className="text-sm text-amber-700 flex gap-1"><AlertTriangle className="h-4 w-4" /> Last check failed: {s.last_error}</p>}
 
@@ -550,7 +595,7 @@ export default function NetworkTools() {
       {err && <p className="text-sm text-red-600">{err}</p>}
 
       {sessionId ? (
-        <SessionView id={sessionId} onBack={() => { openSession(null); load(); }} onToken={setToken} />
+        <SessionView id={sessionId} onBack={() => { openSession(null); load(); }} onToken={setToken} clients={clients} />
       ) : (
         <>
           <section>

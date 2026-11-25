@@ -3,11 +3,12 @@
 //
 // actions: connections | save_connection | delete_connection | discover | sites | check
 //          | sessions | session | start | stop | extend | new_token | poll_now | analyse
-//          | report | act | ack_issue | note
+//          | report | client_report | act | ack_issue | note
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { ACTIONS, collect, connFromRecord, deviceAction, detect, discover, encryptSecret, networkSites, type Conn } from '../../shared/unifiApi.ts';
 import { aiInstructions, AI_GRACE_HOURS, buildReport, counts, MAX_HOURS, newToken, reportMarkdown, runCheck, sha256 } from '../../shared/networkMonitor.ts';
 import { clientName, publicBase } from '../../shared/campaign.ts';
+import { companyFor } from '../../shared/company.ts';
 
 const STAFF = ['admin', 'manager', 'technician'];
 const MANAGERS = ['admin', 'manager'];
@@ -50,6 +51,41 @@ Deno.serve(async (req) => {
     }
     if (!body.api_key) throw new Error('Enter an API key');
     return { conn: { mode: body.mode === 'local' ? 'local' : 'site_manager', api_key: String(body.api_key).trim(), base_url: body.base_url, console_id: body.console_id, site_id: body.site_id, site_ref: body.site_ref, ca_pem: body.ca_pem }, rec: null };
+  };
+
+  // Engineer-facing AI analysis of a session; saved on the session.
+  const analyse = async (s: any) => {
+    const conn = await one('UnifiConnection', s.connection_id);
+    const samples = (await db.NetworkMonitorSample.filter({ session_id: s.id }, '-at', 2000)).reverse();
+    const names = await clientsById([s.client_id]);
+    const r = buildReport(s, conn, samples, names[s.client_id] || '');
+    const ports = (r.latest_snapshot.devices || []).flatMap((d: any) => (d.ports || []).filter((p: any) => (p.rx_errors || p.tx_errors) || (p.up && p.speed && p.speed <= 100)).map((p: any) => ({ device: d.name, ...p })));
+    const prompt = `You are a senior network engineer reviewing monitoring data from a client's Ubiquiti UniFi network for an IT support company (UK).
+Work out the most likely root causes of the problems seen, with evidence from the data, and the practical steps to fix them, in priority order.
+Say plainly when the data is not enough and what to check next (on site or in the UniFi console). Be concise and specific: name devices, ports, channels.
+
+${reportMarkdown(r)}
+
+Ports with errors or slow links:
+${JSON.stringify(ports).slice(0, 8000)}
+
+Open issues (JSON):
+${JSON.stringify(r.open_issues).slice(0, 12000)}`;
+    const schema = {
+      type: 'object',
+      properties: {
+        summary: { type: 'string', description: 'Two or three sentences: overall health and the main problem' },
+        health: { type: 'string', enum: ['good', 'fair', 'poor', 'critical'] },
+        root_causes: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, explanation: { type: 'string' }, evidence: { type: 'string' }, confidence: { type: 'string', enum: ['high', 'medium', 'low'] } }, required: ['title', 'explanation'] } },
+        actions: { type: 'array', items: { type: 'object', properties: { step: { type: 'string' }, priority: { type: 'string', enum: ['now', 'soon', 'later'] }, impact: { type: 'string', description: 'Disruption to users while doing it' }, where: { type: 'string', description: 'Remote or on site' } }, required: ['step', 'priority'] } },
+        further_checks: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['summary', 'health', 'root_causes', 'actions'],
+    };
+    const out: any = await b.asServiceRole.integrations.Core.InvokeLLM({ prompt, response_json_schema: schema });
+    const analysis = { ...out, at: new Date().toISOString(), by: user.email, checks: r.session.checks };
+    await db.NetworkMonitorSession.update(s.id, { ai_analysis: analysis });
+    return analysis;
   };
 
   try {
@@ -196,37 +232,93 @@ Deno.serve(async (req) => {
       }
       case 'analyse': {
         const s = await needSession();
+        return Response.json({ analysis: await analyse(s) });
+      }
+      case 'client_report': {
+        // A plain-English report for the client, from the monitoring data and the AI analysis,
+        // saved as a draft in the client's Documents to check, print or email.
+        let s = await needSession();
         const conn = await one('UnifiConnection', s.connection_id);
+        const clientId = s.client_id || body.client_id || null;
+        const client = clientId ? await one('Client', clientId) : null;
+        if (!client) throw new Error('Choose which client this site belongs to');
+        if (!s.client_id) {
+          s = await db.NetworkMonitorSession.update(s.id, { client_id: client.id });
+          if (conn && !conn.client_id && body.link_connection !== false) await db.UnifiConnection.update(conn.id, { client_id: client.id });
+        }
+        const analysis = !s.ai_analysis || body.refresh_analysis ? await analyse(s) : s.ai_analysis;
         const samples = (await db.NetworkMonitorSample.filter({ session_id: s.id }, '-at', 2000)).reverse();
-        const names = await clientsById([s.client_id]);
-        const r = buildReport(s, conn, samples, names[s.client_id] || '');
-        const ports = (r.latest_snapshot.devices || []).flatMap((d: any) => (d.ports || []).filter((p: any) => (p.rx_errors || p.tx_errors) || (p.up && p.speed && p.speed <= 100)).map((p: any) => ({ device: d.name, ...p })));
-        const prompt = `You are a senior network engineer reviewing monitoring data from a client's Ubiquiti UniFi network for an IT support company (UK).
-Work out the most likely root causes of the problems seen, with evidence from the data, and the practical steps to fix them, in priority order.
-Say plainly when the data is not enough and what to check next (on site or in the UniFi console). Be concise and specific: name devices, ports, channels.
+        const name = clientName(client);
+        const r = buildReport(s, conn, samples, name);
+        const co = await companyFor(b, null);
+        const london = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Europe/London', ...o });
+        const end = s.ended_at || s.last_poll_at || s.ends_at;
+        const period = `${london(s.started_at, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} to ${london(end, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+        const hours = Math.max(0, Math.round((new Date(end).getTime() - new Date(s.started_at).getTime()) / 3600e3));
+        const okChecks = samples.filter((x: any) => x.ok).length;
+        const reach = samples.length ? Math.round((okChecks / samples.length) * 1000) / 10 : null;
+        const sm = r.summary;
+        const stats = [
+          { label: 'Time monitored', value: hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours` },
+          { label: 'Health checks', value: String(r.session.checks) },
+          { label: 'Network devices', value: String(sm.devices) },
+          sm.clients ? { label: 'Devices connected (peak)', value: String(sm.clients.max) } : null,
+          sm.wan_latency_ms ? { label: 'Internet response (avg)', value: `${Math.round(sm.wan_latency_ms.avg)} ms` } : null,
+          sm.packet_loss_pct ? { label: 'Internet packet loss (avg)', value: `${sm.packet_loss_pct.avg}%` } : null,
+          reach !== null ? { label: 'Network reachable', value: `${reach}% of checks` } : null,
+          { label: 'Items needing attention', value: String(sm.open_issues) },
+        ].filter(Boolean);
+        const prompt = `You are writing a short network health report for a client of ${co.company_name || 'an IT support company'} (UK). The reader runs or manages the business and is NOT technical.
+Use plain UK English. Avoid jargon; where a technical term is unavoidable (Wi-Fi channel, double NAT), explain it in a few words. Explain what each problem means for staff day to day (slow Wi-Fi, dropped video calls, etc.).
+Be honest and calm: do not exaggerate, do not invent problems or figures that are not in the data, and say what is working well. Do not mention MAC addresses, IP addresses, port numbers or internal IDs. Refer to devices by a friendly description (for example "the Wi-Fi point in AP5" is fine, keep device names as given).
+Recommendations should say what ${co.company_name || 'we'} will do or recommend, whether it needs a visit or can be done remotely, and whether it causes any disruption. Keep priorities consistent: use "urgent" only for something that is hurting the business now or is a security risk, and make the rating, priorities and next steps agree with each other. Write as "we" for ${co.company_name || 'the IT company'} and "you" for the client.
 
-${reportMarkdown(r)}
+Client: ${name}
+Monitoring period: ${period}
 
-Ports with errors or slow links:
-${JSON.stringify(ports).slice(0, 8000)}
+Engineer's AI analysis (technical, for your reference):
+${JSON.stringify(analysis).slice(0, 12000)}
 
-Open issues (JSON):
-${JSON.stringify(r.open_issues).slice(0, 12000)}`;
+Monitoring data:
+${reportMarkdown(r).slice(0, 20000)}`;
         const schema = {
           type: 'object',
           properties: {
-            summary: { type: 'string', description: 'Two or three sentences: overall health and the main problem' },
             health: { type: 'string', enum: ['good', 'fair', 'poor', 'critical'] },
-            root_causes: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, explanation: { type: 'string' }, evidence: { type: 'string' }, confidence: { type: 'string', enum: ['high', 'medium', 'low'] } }, required: ['title', 'explanation'] } },
-            actions: { type: 'array', items: { type: 'object', properties: { step: { type: 'string' }, priority: { type: 'string', enum: ['now', 'soon', 'later'] }, impact: { type: 'string', description: 'Disruption to users while doing it' }, where: { type: 'string', description: 'Remote or on site' } }, required: ['step', 'priority'] } },
-            further_checks: { type: 'array', items: { type: 'string' } },
+            health_label: { type: 'string', description: 'One or two words, e.g. "Good", "Needs attention", "Poor"' },
+            health_note: { type: 'string', description: 'One sentence explaining the rating' },
+            summary: { type: 'string', description: 'Two short paragraphs: why we monitored, what we found overall' },
+            working_well: { type: 'array', items: { type: 'string' }, description: 'Short points about what is working well' },
+            findings: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, detail: { type: 'string', description: 'What we saw and what it means for staff' }, severity: { type: 'string', enum: ['high', 'medium', 'low'] } }, required: ['title', 'detail', 'severity'] } },
+            recommendations: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, detail: { type: 'string', description: 'What will be done, remote or on site, any disruption' }, priority: { type: 'string', enum: ['urgent', 'recommended', 'optional'] } }, required: ['title', 'detail', 'priority'] } },
+            next_steps: { type: 'string', description: 'One short paragraph on what happens next' },
           },
-          required: ['summary', 'health', 'root_causes', 'actions'],
+          required: ['health', 'health_label', 'health_note', 'summary', 'findings', 'recommendations', 'next_steps'],
         };
         const out: any = await b.asServiceRole.integrations.Core.InvokeLLM({ prompt, response_json_schema: schema });
-        const analysis = { ...out, at: new Date().toISOString(), by: user.email, checks: r.session.checks };
-        await db.NetworkMonitorSession.update(s.id, { ai_analysis: analysis });
-        return Response.json({ analysis });
+        const sevTag: Record<string, string> = { high: 'High', medium: 'Medium', low: 'Low' };
+        const priTag: Record<string, string> = { urgent: 'Urgent', recommended: 'Recommended', optional: 'Optional' };
+        const content = {
+          title: 'Network Health Report',
+          subtitle: `${name}${conn?.site_name && !/default/i.test(conn.site_name) ? ` - ${conn.site_name}` : ''}`,
+          period_label: period,
+          rating: { level: out.health, label: out.health_label, note: out.health_note },
+          summary: out.summary,
+          stats,
+          sections: [
+            (out.working_well || []).length ? { heading: 'What is working well', text: '', items: out.working_well.map((w: string) => ({ title: w, detail: '', tag: '' })) } : null,
+            { heading: 'What we found', text: (out.findings || []).length ? '' : 'We did not find any problems that need attention.', items: (out.findings || []).map((f: any) => ({ title: f.title, detail: f.detail, tag: sevTag[f.severity] || '' })) },
+            { heading: 'Our recommendations', text: '', items: (out.recommendations || []).map((x: any) => ({ title: x.title, detail: x.detail, tag: priTag[x.priority] || '' })) },
+            { heading: 'Next steps', text: out.next_steps, items: [] },
+          ].filter(Boolean),
+          closing: `If you have any questions about this report, please get in touch.\n${co.company_name || ''}`.trim(),
+        };
+        const doc = await db.ClientDocument.create({
+          client_id: client.id, client_name: name, title: `Network Health Report - ${london(s.started_at, { day: 'numeric', month: 'short', year: 'numeric' })}`,
+          doc_type: 'network_report', status: 'draft', source_entity_type: 'NetworkMonitorSession', source_entity_id: s.id,
+          content, recipients: client.email || '', created_by: user.full_name || user.email,
+        });
+        return Response.json({ document: doc });
       }
       case 'act': {
         const s = body.session_id ? await needSession() : null;
