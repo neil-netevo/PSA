@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 import { companyFor, companyFrom } from '../../shared/company.ts';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -15,6 +16,14 @@ Deno.serve(async (req) => {
   }
 
   const { to: providedTo, subject, body, ticket_id, client_id, invoice_id, attachment_urls, _skip_quiet_hours } = await req.json();
+
+  // Quiet hours (Settings → Quiet Hours): ticket emails written then wait until the quiet time ends.
+  // When it's sent later it comes back without a user, so the addresses are checked against the
+  // ticket's client again below (the queue can't be used to relay mail).
+  if (user || ticket_id || client_id) {
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendTicketEmail', { to: providedTo, subject, body, ticket_id, client_id, invoice_id, attachment_urls }, user?.email || 'system', _skip_quiet_hours);
+    if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
+  }
   // Normalise to an array of recipient addresses (string or string[] accepted)
   let to = Array.isArray(providedTo) ? providedTo.filter(Boolean) : providedTo;
 
@@ -73,7 +82,9 @@ Deno.serve(async (req) => {
         ticket_priority: ticket.priority || '',
         ticket_description: ticket.description || '',
         due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
-        assigned_to: ticket.assigned_to || '',
+        // Legacy tickets can hold a numeric id here; don't send that to a customer
+        assigned_to: /^\d+$/.test(String(ticket.assigned_to || '').trim()) ? '' : (ticket.assigned_to || ''),
+        assignee: /^\d+$/.test(String(ticket.assigned_to || '').trim()) ? '' : (ticket.assigned_to || ''),
         ticket_url: `${Deno.env.get('APP_URL') || ''}/tickets/${ticket.id}`,
         items_left: (ticket.parts && ticket.parts.length > 0)
           ? ticket.parts.map(p => `• ${p.product_name || p.description || p.name || ''}`).join('\n')
@@ -90,7 +101,17 @@ Deno.serve(async (req) => {
           vars.client_last_name = client.last_name || '';
           vars.client_phone = client.phone || client.mobile || '';
           vars.client_email = client.email || '';
+          vars.company_name = clientName;
+          vars.contact_name = client.first_name || clientName;
         }
+      }
+
+      if (ticket.contact_id) {
+        try {
+          const contact = await base44.asServiceRole.entities.ClientContact.get(ticket.contact_id);
+          const n = `${contact?.first_name || ''} ${contact?.last_name || ''}`.trim();
+          if (n) vars.contact_name = n;
+        } catch (_) {}
       }
 
       if (ticket.asset_id) {
@@ -228,7 +249,8 @@ Deno.serve(async (req) => {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify(emailPayload)
+    // Ticket emails are never held back by the same-person spacing (server/lib/emailguard.ts).
+    body: JSON.stringify({ ...(emailPayload), headers: { ...((emailPayload).headers || {}), 'X-PSA-Urgent': '1' } })
   });
 
   if (!res.ok) {

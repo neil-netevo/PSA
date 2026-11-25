@@ -778,10 +778,25 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   }, [noteType, client, approvalChannel]);
 
   // Helper function to replace variables in template
-  const replaceTemplateVariables = async (template) => {
+  // overrides: values that are not on the ticket yet (e.g. the stage just picked)
+  const replaceTemplateVariables = async (template, overrides = {}) => {
     if (!template || !ticket) return template;
 
     const clientName = client?.company_name || (client ? `${client.first_name || ''} ${client.last_name || ''}`.trim() : '') || '';
+    const titleCase = (str) => String(str || '').trim().split(/\s+/).map(w => w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '').join(' ');
+    const myName = titleCase(user?.full_name || (user?.email || '').split('@')[0]);
+
+    // Assignee: new tickets store the display name; older ones may hold an email or a
+    // legacy numeric id. Fall back to the person sending the message.
+    let assigneeName = String(ticket.assigned_to || '').trim();
+    if (assigneeName.includes('@')) {
+      try {
+        const res = await base44.functions.invoke('getUsers', {});
+        const u = (res.data?.users || []).find(x => (x.email || '').toLowerCase() === assigneeName.toLowerCase());
+        assigneeName = u?.full_name ? titleCase(u.full_name) : titleCase(assigneeName.split('@')[0]);
+      } catch (e) { assigneeName = titleCase(assigneeName.split('@')[0]); }
+    }
+    if (!assigneeName || /^\d+$/.test(assigneeName)) assigneeName = myName;
 
     const vars = {
       // Client variables
@@ -791,23 +806,27 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       client_phone: client?.phone || client?.mobile || '',
       client_email: client?.email || '',
       company_name: clientName,
-      contact_name: '',
+      contact_name: client?.first_name || clientName,
 
       // Ticket variables
       ticket_number: ticket.ticket_number || ticket.id?.slice(0, 6) || '',
       ticket_ref: ticket.ticket_number ? `#${ticket.ticket_number} - ${ticket.title || ''}` : ticket.title || '',
       ticket_title: ticket.title || '',
-      ticket_status: ticket.status || '',
+      ticket_status: overrides.ticket_status || ticket.status || '',
       ticket_priority: ticket.priority || '',
       ticket_description: ticket.description || '',
       due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
-      assigned_to: ticket.assigned_to || 'Unassigned',
+      assigned_to: assigneeName,
+      assignee: assigneeName,
       ticket_url: `${window.location.origin}/tickets/${ticket.id}`,
+      items_left: (ticket.parts || []).map(p => `• ${p.product_name || p.description || p.name || ''}`).join('\n'),
 
       // Asset variables (populated below if linked)
       asset_name: '',
       asset_type: '',
+      asset_make: '',
       asset_model: '',
+      asset_model_no: '',
       asset_serial: '',
 
       // Invoice variables (populated below if linked)
@@ -822,7 +841,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       try {
         const contact = await base44.entities.ClientContact.get(ticket.contact_id);
         if (contact) {
-          vars.contact_name = `${contact.first_name || ''} ${contact.last_name || ''}`.trim();
+          vars.contact_name = `${contact.first_name || ''} ${contact.last_name || ''}`.trim() || vars.contact_name;
         }
       } catch (e) {}
     }
@@ -834,7 +853,9 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
         if (asset) {
           vars.asset_name = asset.name || '';
           vars.asset_type = asset.asset_type || '';
+          vars.asset_make = asset.manufacturer || asset.make || '';
           vars.asset_model = asset.model || '';
+          vars.asset_model_no = asset.model || '';
           vars.asset_serial = asset.serial_number || '';
         }
       } catch (e) {}
@@ -857,12 +878,10 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     }
 
     // Replace all variables — leave unpopulated ones blank (don't show raw placeholder)
-    let result = template;
-    Object.entries(vars).forEach(([key, value]) => {
-      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || '');
-    });
-
-    return result;
+    // Known variables are filled (blank when empty); unknown ones are left as typed so
+    // a typo in a template shows up instead of silently disappearing.
+    return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, key) =>
+      Object.prototype.hasOwnProperty.call(vars, key) ? (vars[key] || '') : m);
   };
 
   // When a workflow step is selected, pre-fill the message with template
@@ -891,7 +910,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       if (matchingEmailTemplate) {
         templateMessage = matchingEmailTemplate.body;
         // Also set subject if email template found
-        setEmailSubject(matchingEmailTemplate.subject);
+        setEmailSubject(await replaceTemplateVariables(matchingEmailTemplate.subject || '', { ticket_status: stepName }));
       }
     }
     
@@ -899,7 +918,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     // Use template_message if available, otherwise build from description/actions
     if (templateMessage) {
       // Replace variables in template
-      const populatedMessage = await replaceTemplateVariables(templateMessage);
+      const populatedMessage = await replaceTemplateVariables(templateMessage, { ticket_status: stepName });
       setContent(shouldPrefix ? ensureTicketRefPrefix(populatedMessage) : populatedMessage);
     } else {
       let msg = `📋 Workflow Update: ${step.name}`;
@@ -1127,11 +1146,11 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                     const matchingEmailTemplate = emailTemplates.find(t => t.trigger_status === selectedWorkflowStep);
                     if (matchingEmailTemplate) {
                       templateMessage = matchingEmailTemplate.body;
-                      setEmailSubject(matchingEmailTemplate.subject);
+                      setEmailSubject(await replaceTemplateVariables(matchingEmailTemplate.subject || '', { ticket_status: selectedWorkflowStep }));
                     }
                   }
                   if (templateMessage) {
-                    const refreshed = await replaceTemplateVariables(templateMessage);
+                    const refreshed = await replaceTemplateVariables(templateMessage, { ticket_status: selectedWorkflowStep });
                     // Only update unpopulated variables (still showing **{{var}}**), preserve user edits
                     setContent(refreshed);
                   }

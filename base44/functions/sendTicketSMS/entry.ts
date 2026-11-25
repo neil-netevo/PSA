@@ -70,11 +70,14 @@ Deno.serve(async (req) => {
         ticket_number: ticket.ticket_number || ticket.id?.slice(0, 6) || '',
         ticket_ref: ticket.title || '',
         ticket_title: ticket.title || '',
+        ticket_url: `${Deno.env.get('APP_URL') || ''}/tickets/${ticket.id}`,
         ticket_status: ticket.status || '',
         ticket_priority: ticket.priority || '',
         ticket_description: ticket.description || '',
         due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
-        assigned_to: ticket.assigned_to || '',
+        // Legacy tickets can hold a numeric id here; don't send that to a customer
+        assigned_to: /^\d+$/.test(String(ticket.assigned_to || '').trim()) ? '' : (ticket.assigned_to || ''),
+        assignee: /^\d+$/.test(String(ticket.assigned_to || '').trim()) ? '' : (ticket.assigned_to || ''),
         items_left: (ticket.parts && ticket.parts.length > 0)
           ? ticket.parts.map(p => `• ${p.product_name || p.description || p.name || ''}`).join('\n')
           : '',
@@ -90,7 +93,17 @@ Deno.serve(async (req) => {
           vars.client_last_name = client.last_name || '';
           vars.client_phone = client.phone || client.mobile || '';
           vars.client_email = client.email || '';
+          vars.company_name = clientName;
+          vars.contact_name = client.first_name || clientName;
         }
+      }
+
+      if (ticket.contact_id) {
+        try {
+          const contact = await base44.asServiceRole.entities.ClientContact.get(ticket.contact_id);
+          const n = `${contact?.first_name || ''} ${contact?.last_name || ''}`.trim();
+          if (n) vars.contact_name = n;
+        } catch (_) {}
       }
 
       if (ticket.asset_id) {
