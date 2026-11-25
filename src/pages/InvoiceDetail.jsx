@@ -25,6 +25,7 @@ import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceEmailModal from "@/components/invoices/InvoiceEmailModal";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
+import { itemPrice, itemQty } from "@/utils/invoiceItem";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const STATUS_COLORS = {
@@ -728,10 +729,10 @@ export default function InvoiceDetail() {
                           {item.short_description && <div className="text-xs text-muted-foreground mt-0.5 italic">{item.short_description}</div>}
                           {item.notes && <div className="text-xs text-muted-foreground mt-0.5 prose prose-xs max-w-none pointer-events-none" dangerouslySetInnerHTML={{ __html: item.notes }} />}
                         </div>
-                        <div className="col-span-1 text-right text-muted-foreground">{item.qty || 1}</div>
-                        <div className="col-span-2 text-right text-foreground">£{(item.price || item.unit_price || 0).toFixed(2)}</div>
+                        <div className="col-span-1 text-right text-muted-foreground">{itemQty(item)}</div>
+                        <div className="col-span-2 text-right text-foreground">£{itemPrice(item).toFixed(2)}</div>
                         {invVat && <div className="col-span-1 text-right text-muted-foreground">{item.vat_rate ?? 20}%</div>}
-                        <div className="col-span-2 text-right font-medium text-foreground">£{((item.price || item.unit_price || 0) * (item.qty || 1)).toFixed(2)}</div>
+                        <div className="col-span-2 text-right font-medium text-foreground">£{(itemPrice(item) * itemQty(item)).toFixed(2)}</div>
                       </div>
                     ))}
                     

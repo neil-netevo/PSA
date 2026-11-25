@@ -128,8 +128,10 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
 
   doc.setFont(undefined, 'normal').setFontSize(9);
   for (const item of (inv.items || [])) {
-    const qty = item.qty ?? item.quantity ?? 1;
-    const price = item.price ?? item.unit_price ?? 0;
+    // Items are stored as {price, qty} or {unit_price, quantity}; read both.
+    const qty = Number(item.qty ?? item.quantity) || 1;
+    const p = Number(item.price);
+    const price = (Number.isFinite(p) && p !== 0) ? p : (Number(item.unit_price) || (Number.isFinite(p) ? p : 0));
     const lineTotal = price * qty;
 
     const desc = String(item.description || item.name || '');

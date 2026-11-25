@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
+import { itemPrice, itemQty } from "@/utils/invoiceItem";
 import TagInput from "@/components/shared/TagInput";
 import ReactQuill from "react-quill";
 
@@ -34,7 +35,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const today = new Date().toISOString().split("T")[0];
   const normaliseItems = (items) => (items || []).map(it => ({
     ...it,
-    price: Number(it.price ?? it.unit_price ?? 0) || 0
+    price: itemPrice(it),
+    qty: itemQty(it)
   }));
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: "",

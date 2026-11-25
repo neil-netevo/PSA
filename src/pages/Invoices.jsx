@@ -23,6 +23,7 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import PCPartPickerImportModal from "@/components/invoices/PCPartPickerImportModal";
+import { itemPrice, itemQty } from "@/utils/invoiceItem";
 
 export default function Invoices() {
   const fold = useMobileFold("invoices");
@@ -511,7 +512,7 @@ export default function Invoices() {
         ${(inv.items || []).map(item => {
           const shortDesc = item.product_id ? getProductShortDesc(item.product_id) : null;
           const fullDesc = item.name || item.description || "";
-          return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td>${showsVat(inv) ? `<td>${item.vat_rate ?? 20}%</td>` : ""}<td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`;
+          return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td><td>${itemQty(item)}</td><td>£${itemPrice(item).toFixed(2)}</td>${showsVat(inv) ? `<td>${item.vat_rate ?? 20}%</td>` : ""}<td>£${(itemPrice(item) * itemQty(item)).toFixed(2)}</td></tr>`;
         }).join("")}
       </table>
       <div style="text-align:right;margin-top:20px">
