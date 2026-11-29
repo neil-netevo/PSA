@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Copy, Check, Mail, Monitor, ShieldCheck, ShieldOff, Link2 } from "lucide-react";
+import { Loader2, Copy, Check, Mail, Monitor, ShieldCheck, ShieldOff, Link2, Zap, RefreshCw } from "lucide-react";
+import QuietHoursNotice, { useQuietHours, sentText } from "@/components/shared/QuietHoursNotice";
 
 // Asset → Remote access: the customer's authorisation for remote access to this device,
 // pay-as-you-go billing, the NetLock agent and its remote-control setting. functions/assetRemoteAccess.
@@ -40,6 +41,8 @@ export default function AssetRemoteAccess({ asset }) {
   const [link, setLink] = useState(null);
   const [copied, setCopied] = useState(false);
   const [to, setTo] = useState("");
+  const qh = useQuietHours();
+  const [sendNow, setSendNow] = useState(false);
 
   const apply = (d) => {
     setSt(d);
@@ -72,12 +75,23 @@ export default function AssetRemoteAccess({ asset }) {
     load();
   });
   const email = () => run("email", async () => {
-    const r = await base44.functions.invoke("agentDeploy", { action: "email", deployment_id: link.id, to, message: `This sets up remote support on ${asset.name}.` });
+    const r = await base44.functions.invoke("agentDeploy", { action: "email", deployment_id: link.id, to, message: `This sets up remote support on ${asset.name}.`, ...(qh?.quiet && sendNow ? { _skip_quiet_hours: true } : {}) });
     if (!r.data?.success) throw new Error(r.data?.error || "Could not send");
-    setMsg({ ok: true, text: `Sent to ${r.data.sent.join(", ")}` });
+    setMsg({ ok: true, text: sentText(r.data) });
+  });
+
+  const powerRun = (action) => run(action, async () => {
+    const d = await call(action, { asset_id: asset.id });
+    apply(d);
+    if (action === "power_run") setMsg({ ok: true, text: d.asset.remote_power?.status === "sent" ? "Power-settings job added to the PC in NetLock." : d.asset.remote_power?.detail || "Queued." });
   });
 
   const dev = st.device;
+  const pw = st.asset.remote_power;
+  const PW = {
+    done: ["text-emerald-600", "Power saving off"], sent: ["text-blue-600", "Sending power settings…"],
+    pending: ["text-amber-600", "Power settings waiting"], failed: ["text-red-600", "Power settings failed"], unsupported: ["text-muted-foreground", "Power settings not applied"],
+  };
   return (
     <div className="p-4 space-y-5">
       {/* Authorisation */}
@@ -172,11 +186,30 @@ export default function AssetRemoteAccess({ asset }) {
                 <Button size="sm" variant="outline" disabled={!to || !!busy} onClick={email}><Mail className="h-3.5 w-3.5 mr-1" />Email</Button>
               </>}
             </div>
+            {link && <QuietHoursNotice qh={qh} sendNow={sendNow} onSendNow={setSendNow} />}
             {st.links.filter((l) => !l.revoked).map((l) => (
               <div key={l.id} className="text-xs text-muted-foreground">
                 Link made {fmt(l.created_date)}{l.sent_to ? `, sent to ${l.sent_to}` : ""}: {l.devices.length ? l.devices.map((d) => `${d.hostname} ${d.stage === "finished" ? d.netlock : "installing…"}`).join(", ") : "not used yet"}
               </div>
             ))}
+          </div>
+        )}
+        {st.asset.mode !== "off" && dev && !dev.missing && (
+          <div className="rounded-lg border border-border px-3 py-2 text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Zap className="h-4 w-4 text-muted-foreground" />
+            <span className={`font-medium ${PW[pw?.status]?.[0] || "text-muted-foreground"}`}>{PW[pw?.status]?.[1] || "Power settings not run yet"}</span>
+            <span className="text-xs text-muted-foreground flex-1 min-w-[12rem]">
+              {pw?.detail || "Turns off sleep, hibernate and hard-disk turn-off on mains power so the PC stays reachable."}
+              {pw?.done_at ? ` (${fmt(pw.done_at)})` : pw?.sent_at ? ` (sent ${fmt(pw.sent_at)})` : ""}
+            </span>
+            {pw?.status === "sent" && (
+              <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => powerRun("power_check")}>
+                {busy === "power_check" ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />}Check
+              </Button>
+            )}
+            <Button size="sm" variant="outline" disabled={!!busy} title="Adds the NetLock power-settings job again; an offline PC runs it when it is next online." onClick={() => powerRun("power_run")}>
+              {busy === "power_run" ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Zap className="h-3.5 w-3.5 mr-1" />}{pw ? "Run again" : "Run now"}
+            </Button>
           </div>
         )}
         {st.netlock_error && <p className="text-xs text-amber-600">NetLock: {st.netlock_error}</p>}

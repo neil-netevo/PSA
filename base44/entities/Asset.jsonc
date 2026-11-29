@@ -126,6 +126,7 @@
     "remote_policy": { "type": "string", "title": "NetLock remote policy applied" },
     "remote_policy_rule_id": { "type": "string", "title": "NetLock device rule id" },
     "remote_access_log": { "type": "array", "title": "Remote access history", "items": { "type": "object" } },
+    "remote_power": { "type": "object", "title": "Power settings run (sleep / hard-disk turn-off disabled for remote access)" },
     "is_monitored": {
       "type": "boolean",
       "title": "Monitored",

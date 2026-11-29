@@ -1,0 +1,41 @@
+{
+  "name": "Remote Access - Power Settings",
+  "description": "Turns off sleep, hibernate and hard-disk turn-off (on mains) on PCs whose owner has authorised remote access, once they are online, and collects the results. Does nothing when no PC is waiting.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 15,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-11-20T00:00:00",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "remote_access_power_settings",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "assetRemoteAccess",
+            "args": { "action": "power_sweep" }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

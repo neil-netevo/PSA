@@ -2,13 +2,17 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGet, apiGetAll, NetLockApiError } from '../../shared/netlockApi.ts';
 import { planOf } from '../../shared/servicePlans.ts';
 import { deviceIdOf, deviceRule, MODE_LABEL, modeOf, POLICY_FOR, setDeviceRemoteMode } from '../../shared/remoteAccess.ts';
+import { advancePower, POWER_SCRIPT_VERSION, powerNeeded, queuedPower, removePower, type PowerState } from '../../shared/remotePower.ts';
 
 // Asset → Remote access. Records the customer's authorisation for remote access to one device
 // (with permission each time / without asking / not authorised), puts the device on pay-as-you-go
 // remote support, installs the NetLock agent if it hasn't got one, and sets the device's remote
 // control in NetLock to match. See shared/remoteAccess.ts.
 //
-// actions: get | save | install_link
+// Once access is authorised it also turns off sleep / hibernate / hard-disk turn-off on the PC
+// (shared/remotePower.ts), now if it's online, else from the power_sweep workflow.
+//
+// actions: get | save | install_link | power_run | power_sweep (workflow)
 
 const WRITERS = ['admin', 'manager', 'technician'];
 const METHODS = ['Verbal', 'Email', 'Signed form', 'Booking-in form', 'Customer portal', 'Other'];
@@ -65,6 +69,7 @@ Deno.serve(async (req) => {
         remote_authorised_at: asset.remote_authorised_at || null, remote_recorded_by: asset.remote_recorded_by || '',
         remote_notes: asset.remote_notes || '', remote_billing: asset.remote_billing || '', remote_policy: asset.remote_policy || '',
         remote_access_log: (asset.remote_access_log || []).slice(-20).reverse(),
+        remote_power: asset.remote_power || null,
       },
       client: client ? { id: client.id, name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim(), email: client.email || '', netlock: !!tenantId } : null,
       managed: managed ? { id: managed.s.id, name: managed.s.plan_name, policy: managed.plan.netlock_policy || '' } : null,
@@ -77,7 +82,33 @@ Deno.serve(async (req) => {
     };
   }
 
+  /** Collect / send the power script for one asset, save and return the new state (null = nothing to do). */
+  async function stepPower(asset: any, device: any): Promise<PowerState | null> {
+    const id = deviceIdOf(asset);
+    if (!id || !device || device.missing) return null;
+    const p = asset.remote_power;
+    const cur: PowerState = p?.version === POWER_SCRIPT_VERSION && ['pending', 'sent'].includes(p.status) ? p : queuedPower(user.email);
+    const next = await advancePower(id, cur, device);
+    await db.Asset.update(asset.id, { remote_power: next });
+    asset.remote_power = next;
+    return next;
+  }
+
   try {
+    // Workflow: every authorised asset whose PC hasn't had the power settings yet.
+    if (body.action === 'power_sweep') {
+      const list = (await db.Asset.list('-updated_date', 5000)).filter((a: any) => a.client_id && powerNeeded(a)).slice(0, 40);
+      const out: any[] = [];
+      for (const a of list) {
+        try {
+          const st = await state(a); // also links a NetLock device that has installed since
+          const p = await stepPower(a, st.device);
+          out.push({ asset: a.name, status: p?.status || 'no device' });
+        } catch (e) { out.push({ asset: a.name, error: (e as Error).message }); }
+      }
+      return Response.json({ success: true, checked: out.length, results: out });
+    }
+
     const asset = await one('Asset', body.asset_id);
     if (!asset) throw new Error('Asset not found');
     if (!asset.client_id) throw new Error('Give this asset a client first.');
@@ -125,6 +156,26 @@ Deno.serve(async (req) => {
         notes.push('No NetLock agent on this device yet: send an install link.');
       }
 
+      // Power settings: queue a fresh run when access is newly authorised, then send it if the PC is online.
+      let power: PowerState | null = asset.remote_power || null;
+      if (mode !== 'off') {
+        const fresh = modeOf(asset) === 'off' || !power || power.version !== POWER_SCRIPT_VERSION || ['failed', 'unsupported'].includes(power.status);
+        if (fresh) power = queuedPower(user.email);
+        if (power!.status !== 'done' && devId && st.device && !st.device.missing) {
+          try {
+            power = await advancePower(devId, power!, st.device);
+          } catch (e) { power = { ...power!, detail: `Could not send yet: ${(e as Error).message}` }; }
+        }
+        notes.push(power!.status === 'done' ? 'Power saving already off'
+          : power!.status === 'sent' ? 'Power-settings job added: sleep and hard-disk turn-off will be switched off on the PC'
+          : power!.status === 'unsupported' ? String(power!.detail)
+          : 'Sleep and hard-disk power saving will be turned off once the NetLock agent is linked');
+      } else if (devId && asset.remote_power) {
+        // Access withdrawn: stop the job (what it already set stays on the PC).
+        try { await removePower(devId); power = null; notes.push('Power-settings job removed'); }
+        catch (e) { notes.push(`Could not remove the power-settings job: ${(e as Error).message}`); }
+      }
+
       const now = new Date().toISOString();
       const entry = { at: now, by: user.email, mode, authorised_by: by, method, billing, note: String(body.remote_notes || '').slice(0, 300), result: notes.join(' · ') };
       await db.Asset.update(asset.id, {
@@ -133,8 +184,20 @@ Deno.serve(async (req) => {
         remote_recorded_by: user.email, remote_notes: String(body.remote_notes || '').slice(0, 1000),
         remote_billing: billing, remote_service_id: serviceId, remote_policy: policy, remote_policy_rule_id: ruleId,
         remote_access_log: [...(asset.remote_access_log || []), entry].slice(-100),
+        remote_power: power,
       });
       return Response.json({ success: true, message: `${MODE_LABEL[mode]}. ${notes.join('. ')}`.trim(), ...(await state(await one('Asset', asset.id))) });
+    }
+
+    // Run the power settings again now (or as soon as the PC is online).
+    if (body.action === 'power_run' || body.action === 'power_check') {
+      if (modeOf(asset) === 'off') throw new Error('Remote access is not authorised on this device.');
+      const st = await state(asset);
+      if (!st.device || st.device.missing) throw new Error('No NetLock agent is linked to this asset yet.');
+      if (body.action === 'power_run') asset.remote_power = queuedPower(user.email);
+      else if (!asset.remote_power || asset.remote_power.status !== 'sent') return Response.json({ success: true, ...st });
+      const p = await stepPower(asset, st.device);
+      return Response.json({ success: true, power: p, ...(await state(asset)) });
     }
 
     if (body.action === 'install_link') {
