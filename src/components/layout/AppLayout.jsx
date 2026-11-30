@@ -19,7 +19,7 @@ import InternalChat from "@/components/chat/InternalChat";
 import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { useModules } from "@/lib/modules";
-import { Activity, Bell, Layers, Network, Newspaper, PanelRight, Type } from "lucide-react";
+import { Activity, Bell, Layers, MessagesSquare, Network, Newspaper, PanelRight, Type } from "lucide-react";
 import { COMPACT_QUERY } from "@/hooks/useCompactScreen";
 import { FONT_SIZES, setDeviceFontSize } from "@/components/settings/UserProfileSettings";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
@@ -45,6 +45,7 @@ const defaultNavItems = [
     { path: "/security-posture", icon: ShieldCheck, label: "Security Posture", moduleKey: "security_posture" },
     { path: "/service-status", icon: Activity, label: "Service Status", moduleKey: "security_posture" },
     { path: "/network-tools", icon: Network, label: "Network Tools", moduleKey: "rmm" },
+    { path: "/client-chats", icon: MessagesSquare, label: "Client Chats", moduleKey: "rmm" },
     { path: "/briefing", icon: Newspaper, label: "Morning Briefing", moduleKey: null },
   ] },
   { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "parts_orders" },
@@ -332,6 +333,39 @@ export default function AppLayout() {
         description: n.message || "",
         duration: 12000,
         action: n.link ? <ToastAction altText="Open contracts" onClick={() => navigate(n.link)}>Open</ToastAction> : undefined,
+      });
+    });
+    return () => unsub();
+  }, [currentUser?.email]);
+
+  // Pop up when a client asks for a chat from the NetLock tray icon (function netlockChat).
+  // NetLock only offers it for 2 minutes, and it has to be accepted in the NetLock console.
+  useEffect(() => {
+    if (!currentUser?.email) return;
+    let consoleUrl = "https://nl-webconsole.netevo.co.uk";
+    base44.entities.AppSetting.filter({ key: "netlock_console_url" }).then((s) => { if (s[0]?.value) consoleUrl = s[0].value; }).catch(() => {});
+    const unsub = base44.entities.Notification.subscribe((event) => {
+      const n = event?.data;
+      if (event?.type !== "create" || !n || n.user_email !== currentUser.email || n.entity_type !== "NetlockChatRequest") return;
+      try { // short two-tone chime
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        [[880, 0], [1175, 0.18]].forEach(([f, t]) => {
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.frequency.value = f; g.gain.setValueAtTime(0.15, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + 0.3);
+          o.connect(g).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.32);
+        });
+        setTimeout(() => ac.close().catch(() => {}), 1500);
+      } catch {}
+      toast({
+        title: n.title || "Chat request",
+        description: n.message || "",
+        duration: 120000,
+        action: (
+          <ToastAction altText="Answer in NetLock" onClick={() => {
+            window.open(`${String(consoleUrl).replace(/\/$/, "")}/`, "netlock-console");
+            navigate(n.link || "/client-chats");
+          }}>Answer</ToastAction>
+        ),
       });
     });
     return () => unsub();

@@ -1,0 +1,50 @@
+{
+  "name": "NetlockChatRequest",
+  "type": "object",
+  "properties": {
+    "request_id": { "type": "string", "title": "NetLock request GUID" },
+    "netlock_id": { "type": "number", "title": "NetLock row id" },
+    "netlock_device_id": { "type": "number", "title": "NetLock device id" },
+    "netlock_tenant_id": { "type": "number", "title": "NetLock tenant id" },
+    "device_name": { "type": "string", "title": "Device" },
+    "tenant_name": { "type": "string", "title": "NetLock tenant" },
+    "location_name": { "type": "string", "title": "NetLock location" },
+    "asset_id": { "type": "string", "title": "Asset" },
+    "client_id": { "type": "string", "title": "Client" },
+    "client_name": { "type": "string", "title": "Client name" },
+    "client_first_name": { "type": "string", "title": "Client first name" },
+    "username": { "type": "string", "title": "Signed-in user on the device" },
+    "message": { "type": "string", "title": "Message typed by the user" },
+    "state": { "type": "string", "title": "State", "enum": ["pending", "offered", "accepted", "declined", "timeout", "cancelled", "no_admin_available"] },
+    "accepted_by": { "type": "string", "title": "Accepted by (NetLock account)" },
+    "operator_name": { "type": "string", "title": "Operator name shown to the user" },
+    "cancel_reason": { "type": "string", "title": "Cancel reason" },
+    "requested_at": { "type": "string", "format": "date-time", "title": "Requested at" },
+    "expires_at": { "type": "string", "format": "date-time", "title": "Offer expires at" },
+    "resolved_at": { "type": "string", "format": "date-time", "title": "Resolved at" },
+    "notified_at": { "type": "string", "format": "date-time", "title": "PSA staff notified at" }
+  },
+  "required": ["request_id"],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

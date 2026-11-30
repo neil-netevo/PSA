@@ -18,6 +18,7 @@ import PushSettings from "@/components/settings/PushSettings";
 import TravelSettings from "@/components/settings/TravelSettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
+import CannedReplyManager from "@/components/settings/CannedReplyManager";
 import RMMTemplateManager from "@/components/rmm/RMMTemplateManager";
 import TillModeSettings from "@/components/settings/TillModeSettings";
 import EPOSCategorySettings from "@/components/settings/EPOSCategorySettings";
@@ -152,6 +153,7 @@ export default function Settings() {
 
     { group: "Templates", key: "email_templates", label: "Email", icon: Mail },
     { group: "Templates", key: "sms_templates", label: "SMS", icon: MessageSquare },
+    { group: "Templates", key: "chat_replies", label: "Chat Replies", icon: MessageSquare },
     { group: "Templates", key: "rmm_templates", label: "RMM", icon: Server },
 
     { group: "Devices & RMM", key: "rmm_servers", label: "RMM Servers", icon: Server },
@@ -331,6 +333,10 @@ export default function Settings() {
 
         {tab === "sms_templates" && (
           <SMSTemplateManager statuses={statuses} />
+        )}
+
+        {tab === "chat_replies" && (
+          <CannedReplyManager />
         )}
 
         {tab === "rmm_templates" && (

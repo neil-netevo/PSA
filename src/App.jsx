@@ -30,6 +30,7 @@ import ServiceStatus from "@/pages/ServiceStatus";
 import Briefing from "@/pages/Briefing";
 import ManagedServices from "@/pages/ManagedServices";
 import NetworkTools from "@/pages/NetworkTools";
+import ClientChats from "@/pages/ClientChats";
 import SecurityReportReview from "@/pages/SecurityReportReview";
 import Settings from "@/pages/Settings";
 import ClientDetail from "@/pages/ClientDetail";
@@ -136,6 +137,7 @@ function AuthenticatedApp() {
         <Route path="/briefing" element={<Briefing />} />
         <Route path="/managed-services" element={<ManagedServices />} />
         <Route path="/network-tools" element={<NetworkTools />} />
+        <Route path="/client-chats" element={<ClientChats />} />
         <Route path="/security-reports/:id" element={<SecurityReportReview />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/users" element={<UserManagement />} />
