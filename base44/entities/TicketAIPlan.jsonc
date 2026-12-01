@@ -1,0 +1,19 @@
+{
+  // An AI resolution plan for a ticket (AI Recommendations section), written by function ticketAIPlan
+  // from the ticket, its Communications & Notes and their attachments. The newest one is shown.
+  "name": "TicketAIPlan",
+  "type": "object",
+  "properties": {
+    "ticket_id": { "type": "string", "title": "Ticket" },
+    "plan": { "type": "object", "title": "Plan (situation, diagnosis, causes, steps, questions, parts, escalation, customer update)" },
+    "sources": { "type": "object", "title": "What it was based on (notes, files read, files skipped, latest note date)" },
+    "model": { "type": "string", "title": "AI model" },
+    "requested_by": { "type": "string", "title": "Requested by" }
+  },
+  "required": ["ticket_id"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

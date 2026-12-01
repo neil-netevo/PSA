@@ -43,6 +43,7 @@ import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigMo
 import PhotoLightbox from "@/components/shared/PhotoLightbox";
 import EmailAttachments from "@/components/shared/EmailAttachments";
 import NoteAttachments from "@/components/tickets/NoteAttachments";
+import AIPlanSection from "@/components/tickets/AIPlanSection";
 import DiskRecoveryLogButton from "@/components/tickets/DiskRecoveryLogButton";
 import { moveToSent } from "@/lib/diskRecoveryLocal";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
@@ -550,81 +551,6 @@ function WorkflowSection({ ticketType, currentStep, onStepChange }) {
 }
 
 /* ── AI section ── */
-function AISection({ ticket }) {
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  const analyse = async () => {
-    setLoading(true);
-    const res = await base44.integrations.Core.InvokeLLM({
-      prompt: `You are an expert IT support technician. Analyse this support ticket and provide a concise diagnosis and resolution steps.
-Ticket Type: ${ticket.ticket_type}
-Priority: ${ticket.priority}
-Title: ${ticket.title}
-Description: ${ticket.description || "No description provided"}
-Current Status: ${ticket.status}`,
-      response_json_schema: {
-        type: "object",
-        properties: {
-          diagnosis: { type: "string" },
-          recommended_steps: { type: "array", items: { type: "string" } },
-          estimated_time: { type: "string" },
-          escalate: { type: "boolean" },
-          escalation_reason: { type: "string" }
-        }
-      }
-    });
-    setResult(res);
-    setLoading(false);
-  };
-
-  if (!result && !loading) {
-    return (
-      <Button size="sm" onClick={analyse} className="bg-purple-600 hover:bg-purple-700 gap-1.5 text-xs">
-        <Zap className="h-3.5 w-3.5" /> Analyse with AI
-      </Button>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground py-3">
-        <Loader2 className="h-4 w-4 animate-spin text-purple-500" /> Analysing ticket...
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-500/30 rounded-lg p-3">
-        <p className="text-xs font-semibold text-purple-600 dark:text-purple-300 mb-1 flex items-center gap-1.5"><Zap className="h-3.5 w-3.5" />Diagnosis</p>
-        <p className="text-sm text-foreground">{result.diagnosis}</p>
-      </div>
-      {result.recommended_steps?.length > 0 && (
-        <div className="border border-border rounded-lg p-3">
-          <p className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5"><ClipboardList className="h-3.5 w-3.5 text-blue-500" />Recommended Steps</p>
-          <ol className="space-y-1.5 ml-4">
-            {result.recommended_steps.map((s, i) => (
-              <li key={i} className="text-sm text-foreground list-decimal">{s}</li>
-            ))}
-          </ol>
-        </div>
-      )}
-      <div className="flex items-center gap-4 text-xs text-muted-foreground">
-        {result.estimated_time && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> Est. {result.estimated_time}</span>}
-        {result.escalate && (
-          <span className="flex items-center gap-1 text-red-500 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded px-2 py-1">
-            <AlertTriangle className="h-3.5 w-3.5" /> Escalation recommended: {result.escalation_reason}
-          </span>
-        )}
-      </div>
-      <Button size="sm" variant="outline" onClick={analyse} className="h-7 text-xs">Re-analyse</Button>
-    </div>
-  );
-}
-
-
-
 /* ── Note body renderer (supports inline images via ![](url) markdown) ── */
 function NoteBody({ content, isRichText }) {
   const [lightboxIdx, setLightboxIdx] = useState(null);
@@ -2174,7 +2100,7 @@ export default function TicketDetail() {
                 {sectionId === "ticket_comms" && (
                   <CommsSection ticketId={ticket.id} ticket={ticket} client={client} linkedInvoices={linkedInvoices} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} availableStatuses={statusOptions} />
                 )}
-                {sectionId === "ticket_ai" && <AISection ticket={ticket} />}
+                {sectionId === "ticket_ai" && <AIPlanSection ticket={ticket} />}
                 {sectionId === "ticket_attachments" && (
                   <TicketAttachments ticket={ticket} onChange={files => set("file_attachments", files)} />
                 )}

@@ -16,7 +16,7 @@ export const TICKET_SECTION_DEFINITIONS = [
   { id: "ticket_accessories", title: "Items Left with Asset", description: "Record accessories/items left with the device", icon: Monitor, color: "text-blue-500", defaultOpen: false },
   { id: "ticket_intake", title: "Customer Intake Form", description: "Digital intake form with customer signature", icon: ClipboardList, color: "text-green-600", defaultOpen: false },
   { id: "ticket_comms", title: "Communications & Notes", description: "SMS, email, public and private notes", icon: MessageSquare, color: "text-green-500", defaultOpen: false },
-  { id: "ticket_ai", title: "AI Recommendations", description: "AI-powered diagnosis and resolution steps", icon: Zap, color: "text-purple-500", defaultOpen: false },
+  { id: "ticket_ai", title: "AI Recommendations", description: "Resolution plan from the ticket, its notes and attached logs", icon: Zap, color: "text-purple-500", defaultOpen: false },
   { id: "ticket_attachments", title: "Attachments", description: "File attachments and photos", icon: Paperclip, color: "text-purple-500", defaultOpen: false },
   { id: "ticket_vault", title: "Vault", description: "Secure credential storage for this client/ticket", icon: Lock, color: "text-amber-600", defaultOpen: false },
   { id: "ticket_nis2", title: "NIS2 Reporting", description: "NIS2 Article 23 incident reporting deadlines and tracking", icon: ShieldAlert, color: "text-red-500", defaultOpen: false },
