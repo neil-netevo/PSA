@@ -19,7 +19,7 @@ import InternalChat from "@/components/chat/InternalChat";
 import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { useModules } from "@/lib/modules";
-import { Activity, Bell, Layers, MessagesSquare, Network, Newspaper, PanelRight, Type } from "lucide-react";
+import { Activity, Bell, HardDriveDownload, Layers, MessagesSquare, Network, Newspaper, PanelRight, Type } from "lucide-react";
 import { COMPACT_QUERY } from "@/hooks/useCompactScreen";
 import { FONT_SIZES, setDeviceFontSize } from "@/components/settings/UserProfileSettings";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
@@ -59,6 +59,7 @@ const defaultNavItems = [
   { path: "/stock-control", icon: PackageSearch, label: "Stock Control", moduleKey: "products" },
   { path: "/donor-parts", icon: Recycle, label: "Donor Parts", moduleKey: "assets" },
   { path: "/bookings", icon: BookOpen, label: "Bookings", moduleKey: "tickets" },
+  { path: "/disk-recovery", icon: HardDriveDownload, label: "Disk Recovery Logs", moduleKey: "tickets" },
 
   { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
   { path: "/security", icon: ShieldCheck, label: "Vault", moduleKey: "security" },

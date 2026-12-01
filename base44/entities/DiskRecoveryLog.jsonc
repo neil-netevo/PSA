@@ -1,0 +1,37 @@
+{
+  // One Disk Recovery USB session (a <base>.json summary and its <base>.md full log), sent in by
+  // the Send-DiskRecoveryLogs.ps1 script through function diskRecoveryLogs.
+  "name": "DiskRecoveryLog",
+  "type": "object",
+  "properties": {
+    "base_name": { "type": "string", "title": "Session base name (file name without extension)" },
+    "ref_from_name": { "type": "string", "title": "Ticket Ref from the file name" },
+    "ref_in_summary": { "type": "string", "title": "Ticket Ref inside the summary" },
+    "state": { "type": "string", "title": "State", "enum": ["posted", "needs_matching", "dismissed"] },
+    "reason": { "type": "string", "title": "Why it needs matching by hand" },
+    "session_status": { "type": "string", "title": "Session status (fixed, partly-fixed, escalated, aborted)" },
+    "technician": { "type": "string", "title": "Technician" },
+    "pc_name": { "type": "string", "title": "PC name" },
+    "serial": { "type": "string", "title": "Serial number" },
+    "windows": { "type": "string", "title": "Windows version" },
+    "started": { "type": "string", "title": "Session started" },
+    "finished": { "type": "string", "title": "Session finished" },
+    "summary": { "type": "object", "title": "Summary (.json contents)" },
+    "log_file_uri": { "type": "string", "title": "Full log (private file)" },
+    "log_file_name": { "type": "string", "title": "Full log file name" },
+    "log_size": { "type": "number", "title": "Full log size (bytes)" },
+    "summary_file_uri": { "type": "string", "title": "Summary (private file)" },
+    "source_computer": { "type": "string", "title": "PC the stick was plugged into" },
+    "ticket_id": { "type": "string", "title": "Ticket" },
+    "ticket_number": { "type": "string", "title": "Ticket #" },
+    "note_id": { "type": "string", "title": "Ticket note" },
+    "matched_by": { "type": "string", "title": "Matched by hand by" },
+    "posted_at": { "type": "string", "format": "date-time", "title": "Posted to ticket at" }
+  },
+  "required": ["base_name"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

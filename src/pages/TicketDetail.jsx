@@ -42,6 +42,9 @@ import { useTicketTypes } from "@/hooks/useTicketTypes";
 import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
 import PhotoLightbox from "@/components/shared/PhotoLightbox";
 import EmailAttachments from "@/components/shared/EmailAttachments";
+import NoteAttachments from "@/components/tickets/NoteAttachments";
+import DiskRecoveryLogButton from "@/components/tickets/DiskRecoveryLogButton";
+import { moveToSent } from "@/lib/diskRecoveryLocal";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
 import NIS2ReportingSection from "@/components/tickets/NIS2ReportingSection";
 import LinkedTicketsSection from "@/components/tickets/LinkedTicketsSection";
@@ -683,6 +686,8 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [workflowCommMethod, setWorkflowCommMethod] = useState(""); // "sms" or "email"
   const [noteFilter, setNoteFilter] = useState("all");
   const [approvalChannel, setApprovalChannel] = useState("sms");
+  // Disk Recovery USB session logs to attach (stage DiskRecovery on a Public or Private note)
+  const [drSessions, setDrSessions] = useState([]);
 
   const handleImageUpload = async (file) => {
     if (!file) return;
@@ -949,7 +954,10 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     .join(", ");
   const recipientList = recipients.join(", ");
 
-  const hasContent = content.trim().length > 0 || attachedImages.length > 0;
+  const isDiskRecoveryStage = /^disk\s*recovery$/i.test(String(selectedWorkflowStep || "").trim());
+  const showDiskRecovery = isDiskRecoveryStage && (noteType === "public" || noteType === "private");
+  const drToAttach = showDiskRecovery ? drSessions : [];
+  const hasContent = content.trim().length > 0 || attachedImages.length > 0 || drToAttach.length > 0;
 
   const send = async () => {
      if (!hasContent) return;
@@ -984,7 +992,22 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
        send_status: "pending",
        workflow_status: selectedWorkflowStep || undefined,
      };
+     if (drToAttach.length) {
+       noteData.attachments = drToAttach.map(s => ({ name: s.log_file_name, file_uri: s.log_file_uri, size: s.log_size, kind: "disk_recovery_log" }));
+       if (!noteData.content) noteData.content = `Disk Recovery log attached: ${drToAttach.map(s => s.log_file_name).join(", ")}`;
+     }
      const note = await base44.entities.TicketNote.create(noteData);
+     if (drToAttach.length) {
+       // Record the sessions (Disk Recovery Logs page, and so the USB script won't send them again),
+       // then move the files on the stick to its Sent folder.
+       try {
+         await base44.functions.invoke("diskRecoveryLogs", { action: "register", ticket_id: ticketId, note_id: note.id,
+           sessions: drToAttach.map(({ entries, warnings, picked, ...rest }) => rest) });
+       } catch (e) { console.error("Disk Recovery register failed:", e); }
+       const failed = await moveToSent(drToAttach.flatMap(s => s.entries || [])).catch(e => [String(e?.message || e)]);
+       if (failed.length) alert(`The log is on the ticket, but these files couldn't be moved to Sent on the USB stick:\n${failed.join("\n")}`);
+       note.attachments = noteData.attachments;
+     }
      
      if ((noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) && recipients.length) {
        const r = await base44.functions.invoke("sendTicketSMS", { to: recipients, message: savedContent, ticket_id: ticketId, note_id: note.id })
@@ -1012,6 +1035,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
      setContent("");
      setAttachedImages([]);
      setAttachments([]);
+     setDrSessions([]);
      if (noteType === "workflow") {
      setSelectedWorkflowStep("");
      }
@@ -1117,6 +1141,11 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                 </div>
               ))}
             </div>
+          )}
+          {showDiskRecovery && (
+            <DiskRecoveryLogButton ticket={ticket} isPublic={noteType === "public"}
+              sessions={drSessions} onSessionsChange={setDrSessions}
+              content={content} onContentChange={setContent} />
           )}
           {(noteType === "public" || noteType === "private" || noteType === "workflow") && (
             <div className="flex items-center gap-2">
@@ -1244,6 +1273,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                         </button>
                       </div>
                       <NoteBody content={note.content} isRichText={note.is_rich_text} />
+                      <NoteAttachments attachments={note.attachments} />
                       {note.note_type === "voicemail" && !note.comms_log_id && (
                         <VoicemailListenButton text={note.content} noteId={note.id} clearedAt={note.voicemail_cleared_at} clearedBy={note.voicemail_cleared_by}
                           onChange={(patch) => setNotes(prev => prev.map(n => n.id === note.id ? { ...n, ...patch } : n))} />

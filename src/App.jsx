@@ -31,6 +31,8 @@ import Briefing from "@/pages/Briefing";
 import ManagedServices from "@/pages/ManagedServices";
 import NetworkTools from "@/pages/NetworkTools";
 import ClientChats from "@/pages/ClientChats";
+import DiskRecoveryLogs from "@/pages/DiskRecoveryLogs";
+import LogViewer from "@/pages/LogViewer";
 import SecurityReportReview from "@/pages/SecurityReportReview";
 import Settings from "@/pages/Settings";
 import ClientDetail from "@/pages/ClientDetail";
@@ -109,6 +111,8 @@ function AuthenticatedApp() {
 
   return (
     <Routes>
+      {/* Full-page reader for a stored log (opened in its own tab, so no menu) */}
+      <Route path="/log-viewer" element={<LogViewer />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/clients" element={<Clients />} />
@@ -138,6 +142,7 @@ function AuthenticatedApp() {
         <Route path="/managed-services" element={<ManagedServices />} />
         <Route path="/network-tools" element={<NetworkTools />} />
         <Route path="/client-chats" element={<ClientChats />} />
+        <Route path="/disk-recovery" element={<DiskRecoveryLogs />} />
         <Route path="/security-reports/:id" element={<SecurityReportReview />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/users" element={<UserManagement />} />

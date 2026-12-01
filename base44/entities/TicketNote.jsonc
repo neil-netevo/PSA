@@ -88,6 +88,18 @@
     "syncro_comment_id": {
       "type": "string",
       "title": "Syncro Comment ID"
+    },
+    "attachments": {
+      "type": "array",
+      "title": "Attachments",
+      "description": "Files kept with the note: { name, file_uri (private) or url (public), size }",
+      "items": {
+        "type": "object"
+      }
+    },
+    "disk_recovery_log_id": {
+      "type": "string",
+      "title": "Disk Recovery log"
     }
   },
   "required": [
