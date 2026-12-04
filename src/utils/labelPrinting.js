@@ -485,10 +485,15 @@ export async function generateBarcodeUrl(text) {
   return null;
 }
 
-export async function printLabel(labelHtml) {
+export async function printLabel(labelHtml, copies) {
   // Use saved print settings for labels (paper size, printer hint, copies)
-  const { printWithSettings } = await import("./printWithSettings.js");
-  await printWithSettings(labelHtml, "labels");
+  const { printWithSettings, getPrintSettings } = await import("./printWithSettings.js");
+  if (copies) {
+    const cfg = await getPrintSettings("labels");
+    await printWithSettings(labelHtml, "labels", { ...cfg, copies });
+  } else {
+    await printWithSettings(labelHtml, "labels");
+  }
 }
 /**
  * Print a ticket label. When Settings → Printing → Labels has a "Print directly to"
@@ -497,12 +502,12 @@ export async function printLabel(labelHtml) {
  * back to the browser print window.
  * Returns true when the label was sent directly.
  */
-export async function printTicketLabel(ticket, client, { quiet = false } = {}) {
+export async function printTicketLabel(ticket, client, { quiet = false, copies } = {}) {
   const { getPrintSettings } = await import("./printWithSettings.js");
   const cfg = await getPrintSettings("labels");
   if (cfg.direct_printer_uri && ticket?.id) {
     try {
-      const res = await base44.functions.invoke("labelPrint", { action: "ticket", ticket_id: ticket.id, copies: cfg.copies || 1 });
+      const res = await base44.functions.invoke("labelPrint", { action: "ticket", ticket_id: ticket.id, copies: copies || cfg.copies || 1 });
       if (res.data?.success) return true;
       throw new Error(res.data?.error || "No reply from the label printer");
     } catch (e) {
@@ -515,6 +520,6 @@ export async function printTicketLabel(ticket, client, { quiet = false } = {}) {
   }
   const barcodeUrl = await generateBarcodeUrl(ticket.ticket_number || "N/A");
   const html = await generateTicketLabel(ticket, client, barcodeUrl);
-  await printLabel(html);
+  await printLabel(html, copies);
   return false;
 }

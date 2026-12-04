@@ -5,6 +5,10 @@ import { ArrowLeft, CheckCircle2, Printer, Mail, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import BookingApprovalSection from '@/components/booking/BookingApprovalSection';
 import { useToast } from '@/components/ui/use-toast';
+import { printTicketLabel } from '@/utils/labelPrinting';
+
+// Labels printed for a new booking: one for the device, one for the bag/paperwork
+const BOOKING_LABEL_COPIES = 2;
 
 const SECTIONS = [
   { id: 'problem', label: 'Problem Description', emoji: '🔧' },
@@ -75,10 +79,27 @@ export default function BookingApproval() {
     if (res.data?.success) {
       toast({ title: `Booking processed! Ticket ${res.data.ticket_number} created.` });
       setBooking(prev => ({ ...prev, status: 'processed', ticket_id: res.data.ticket_id }));
+      await printBookingLabels(res.data.ticket_id);
     } else {
       toast({ title: 'Error: ' + (res.data?.error || 'Unknown'), variant: 'destructive' });
     }
     setProcessing(false);
+  };
+
+  const [printingLabels, setPrintingLabels] = useState(false);
+  const printBookingLabels = async (ticketId) => {
+    if (!ticketId) return;
+    setPrintingLabels(true);
+    try {
+      const ticket = await base44.entities.Ticket.get(ticketId);
+      const client = ticket.client_id ? await base44.entities.Client.get(ticket.client_id).catch(() => null) : null;
+      const direct = await printTicketLabel(ticket, client, { copies: BOOKING_LABEL_COPIES });
+      if (direct) toast({ title: `${BOOKING_LABEL_COPIES} labels sent to the label printer` });
+    } catch (e) {
+      toast({ title: 'Labels not printed: ' + (e?.response?.data?.error || e.message), variant: 'destructive' });
+    } finally {
+      setPrintingLabels(false);
+    }
   };
 
   const handlePrintReceipt = async () => {
@@ -175,6 +196,12 @@ export default function BookingApproval() {
             </Button>
           )}
           <Button variant="outline" onClick={handlePrintReceipt}><Printer className="h-4 w-4 mr-1" /> Print Receipt</Button>
+          {booking.ticket_id && (
+            <Button variant="outline" className="ml-2" onClick={() => printBookingLabels(booking.ticket_id)} disabled={printingLabels}>
+              {printingLabels ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Printer className="h-4 w-4 mr-1" />}
+              Print {BOOKING_LABEL_COPIES} Labels
+            </Button>
+          )}
           {booking.customer_email && (
             <Button variant="outline" className="ml-2" onClick={handleEmailReceipt} disabled={emailSending}>
               {emailSending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Mail className="h-4 w-4 mr-1" />}

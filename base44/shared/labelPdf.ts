@@ -21,8 +21,18 @@ function fit(doc: jsPDF, text: string, maxW: number): string {
   return t.trimEnd() + '…';
 }
 
-export function buildTicketLabelPdf(l: TicketLabel): Uint8Array {
+// One page per label: copies are separate pages, so every printer driver prints them all
+export function buildTicketLabelPdf(l: TicketLabel, copies = 1): Uint8Array {
   const doc = new jsPDF({ unit: 'pt', format: [LABEL_W, LABEL_H], orientation: 'landscape' });
+  const n = Math.max(1, Math.min(20, Math.floor(copies) || 1));
+  for (let i = 0; i < n; i++) {
+    if (i > 0) doc.addPage([LABEL_W, LABEL_H], 'landscape');
+    drawTicketLabel(doc, l);
+  }
+  return new Uint8Array(doc.output('arraybuffer'));
+}
+
+function drawTicketLabel(doc: jsPDF, l: TicketLabel) {
   const M = 5;                       // side margin
   const W = LABEL_W - M * 2;
   doc.setTextColor(0, 0, 0);
@@ -73,6 +83,4 @@ export function buildTicketLabelPdf(l: TicketLabel): Uint8Array {
     if (lines.length > room) shown[room - 1] = fit(doc, shown[room - 1] + ' ' + lines.slice(room).join(' '), W);
     shown.forEach((line, i) => doc.text(line, M, y + i * 8));
   }
-
-  return new Uint8Array(doc.output('arraybuffer'));
 }

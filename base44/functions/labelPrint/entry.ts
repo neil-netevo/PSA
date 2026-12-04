@@ -49,7 +49,8 @@ Deno.serve(async (req) => {
     };
   }
 
-  const pdf = buildTicketLabelPdf(label);
+  const copies = Math.max(1, Math.min(20, Number(body.copies) || 1));
+  const pdf = buildTicketLabelPdf(label, copies);
   if (action === 'preview') return Response.json({ pdf_base64: encodeBase64(pdf) });
 
   if (!printerUri) {
@@ -60,7 +61,6 @@ Deno.serve(async (req) => {
       jobName: `Label ${label.ticketNumber}`,
       user: (user.email || 'psa').split('@')[0],
       media: cfg.direct_media || DEFAULT_MEDIA,
-      copies: Number(body.copies) || 1,
     });
     return Response.json({ success: true, job_id: r.jobId });
   } catch (e) {
