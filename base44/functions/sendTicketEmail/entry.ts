@@ -3,6 +3,7 @@ import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 import { companyFor, companyFrom } from '../../shared/company.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { inboundAddress } from '../../shared/inboundEmail.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -243,6 +244,8 @@ Deno.serve(async (req) => {
     to: toList,
     subject: finalSubject || (vars.ticket_number ? `[Ticket #${vars.ticket_number}] Update` : "Ticket Update"),
     text: finalBody,
+    // Replies come back to the PSA inbox, where the ticket number in the subject files them on the ticket
+    ...(ticket_id ? { reply_to: inboundAddress() } : {}),
   };
   if (attachments.length > 0) emailPayload.attachments = attachments;
 

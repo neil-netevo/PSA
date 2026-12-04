@@ -1,5 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { Webhook } from 'npm:svix@1';
+import { companyFor, companyFrom } from '../../shared/company.ts';
+import { inboundAddress, isAutomatedEmail } from '../../shared/inboundEmail.ts';
+import { nextTicketNumber } from '../../shared/ticketNumber.ts';
 
 /**
  * Inbound Email Webhook Handler (Resend)
@@ -13,9 +16,13 @@ import { Webhook } from 'npm:svix@1';
  * Routing:
  * 1. Subject/body has a ticket reference (TKT-xxxxx, #12345) → note on that ticket
  * 2. Sender's address matches a client's email (main or quote contact address, as a
- *    plain address or "Name <address>", ignoring case and any "+tag") or one of its contacts → logged against that client (and added
- *    to its ticket when it has exactly one open)
- * 3. No match → logged against the client "Unknown" (created if missing)
+ *    plain address or "Name <address>", ignoring case and any "+tag") or one of its
+ *    contacts → a reply ("Re: …") goes on the client's ticket when it has exactly one
+ *    open; anything else opens a NEW ticket for that client, and the sender gets an
+ *    acknowledgement quoting the ticket number (so their replies land on it).
+ * 3. No match → a new ticket under the client "Unknown" (created if missing). No
+ *    acknowledgement, so spam doesn't get answered.
+ * Out-of-office replies, bounces and other automated mail never open tickets.
  * Every email raises a notification for all staff, matched or not.
  */
 
@@ -129,6 +136,7 @@ Deno.serve(async (req) => {
     let text = emailData.text || '';
     let html = emailData.html || '';
     let messageId = emailData.message_id || emailId || null;
+    let headers = emailData.headers || {};
 
     // Fetch full email body from Resend API using email_id
     if (emailId) {
@@ -144,6 +152,7 @@ Deno.serve(async (req) => {
           text = fullEmail.text || '';
           html = fullEmail.html || '';
           messageId = fullEmail.message_id || messageId;
+          headers = fullEmail.headers || headers;
         }
       }
     }
@@ -172,6 +181,78 @@ Deno.serve(async (req) => {
     const emailBody = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
     const receivedAt = new Date().toISOString();
     const noteContent = `📧 Inbound Email from ${from}\nSubject: ${subject}\n\n${emailBody}`;
+    const automated = isAutomatedEmail(from, subject, headers);
+
+    // New ticket from this email, with the email as its first note
+    const createTicketFromEmail = async (client, contact, how) => {
+      const ticket_number = await nextTicketNumber(base44);
+      const title = subject.replace(/^\s*((fw|fwd)\s*:\s*)+/i, '').trim().slice(0, 150) || `Email from ${senderEmail}`;
+      const ticket = await base44.entities.Ticket.create({
+        ticket_number,
+        client_id: client.id,
+        ...(contact ? { contact_id: contact.id } : {}),
+        title,
+        description: emailBody.slice(0, 20000),
+        ticket_type: 'Managed Services',
+        status: 'New',
+        priority: 'Normal',
+        source: 'Email',
+        tags: ['email'],
+      });
+      await base44.entities.TicketNote.create({
+        ticket_id: ticket.id,
+        content: noteContent,
+        note_type: 'inbound_email',
+        created_at: receivedAt,
+        author: senderEmail,
+        is_internal: false,
+      });
+      await base44.entities.ClientCommsLog.create({
+        client_id: client.id,
+        channel: 'Email',
+        direction: 'Inbound',
+        subject,
+        body: emailBody,
+        sent_at: receivedAt,
+        contact_name: from,
+        related_entity_type: 'Ticket',
+        related_entity_id: ticket.id,
+        source: `Auto - Email (${how}, new ticket)`,
+        call_ref: messageId || null,
+      });
+      await notifyAdmins(base44, 'general',
+        `New ticket #${ticket_number} from email`,
+        `${isUnknownName(client.company_name) ? senderEmail : `${client.company_name} (${senderEmail})`}: "${subject}"`,
+        `/tickets/${ticket.id}`, 'Ticket', ticket.id
+      );
+      return ticket;
+    };
+
+    // Tell a known client their ticket number; replies to it come back to this inbox
+    const acknowledge = async (ticket, client) => {
+      const apiKey = Deno.env.get('RESEND_API_KEY');
+      if (!apiKey || !senderEmail) return false;
+      try {
+        const co = await companyFor(base44);
+        const name = matchedContact?.first_name || client.first_name || '';
+        const ackSubject = `Ticket Ref #${ticket.ticket_number}: ${ticket.title}`;
+        const ackBody = `Hi${name ? ' ' + name : ''},\n\nThanks for your email. We've logged it as ticket #${ticket.ticket_number} and a member of the team will be in touch.\n\nIf you need to add anything, just reply to this email and keep "Ticket Ref #${ticket.ticket_number}" in the subject.\n\nKind regards,\n${co.company_trading_name || co.company_name || 'Support'}${co.company_phone ? '\n' + co.company_phone : ''}`;
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: companyFrom(co), to: [senderEmail], reply_to: inboundAddress(), subject: ackSubject, text: ackBody,
+            headers: { 'Auto-Submitted': 'auto-replied', 'X-PSA-Urgent': '1', ...(messageId && /@/.test(messageId) ? { 'In-Reply-To': `<${String(messageId).replace(/^<|>$/g, '')}>`, 'References': `<${String(messageId).replace(/^<|>$/g, '')}>` } : {}) },
+          }),
+        });
+        if (!res.ok) { console.warn('ticket acknowledgement failed:', await res.text()); return false; }
+        await base44.entities.ClientCommsLog.create({
+          client_id: client.id, channel: 'Email', direction: 'Outbound', subject: ackSubject, body: ackBody,
+          sent_at: new Date().toISOString(), related_entity_type: 'Ticket', related_entity_id: ticket.id, source: 'Auto - Ticket acknowledgement',
+        });
+        return true;
+      } catch (e) { console.warn('ticket acknowledgement failed:', e); return false; }
+    };
 
     // ─── ROUTE 1: Ticket ref in subject or body ──────────────────────────────
     const ticketNum = extractTicketNumber(subject) || extractTicketNumber(emailBody);
@@ -227,6 +308,7 @@ Deno.serve(async (req) => {
     ]);
 
     let matchedClient = null;
+    let matchedContact = null;
     let matchMethod = '';
 
     // ─── ROUTE 2: Match by sender email (client addresses, then contacts) ───
@@ -240,7 +322,7 @@ Deno.serve(async (req) => {
       matchedClient = real.find(c => has(c.quote_contact_email, exact));
       if (matchedClient) { matchMethod = 'quote contact email'; break; }
       const contact = allContacts.find(c => has(c.email, exact) && real.some(x => x.id === c.client_id));
-      if (contact) { matchedClient = real.find(c => c.id === contact.client_id); matchMethod = 'contact email'; break; }
+      if (contact) { matchedClient = real.find(c => c.id === contact.client_id); matchedContact = contact; matchMethod = 'contact email'; break; }
     }
 
     // ─── Route matched client ─────────────────────────────────────────────────
@@ -250,7 +332,8 @@ Deno.serve(async (req) => {
         !['Closed', 'Resolved', 'Cancelled', 'Complete', 'Completed'].includes(t.status)
       );
 
-      if (openTickets.length === 1) {
+      const isReply = /^\s*(re|aw|sv)\s*:/i.test(subject);
+      if (openTickets.length === 1 && isReply) {
         const ticket = openTickets[0];
 
         await base44.entities.TicketNote.create({
@@ -284,6 +367,10 @@ Deno.serve(async (req) => {
 
         return Response.json({ routed: 'ticket_by_client_single_open', ticket_id: ticket.id, client_id: matchedClient.id, match_method: matchMethod });
 
+      } else if (!automated) {
+        const ticket = await createTicketFromEmail(matchedClient, matchedContact, matchMethod);
+        const acked = await acknowledge(ticket, matchedClient);
+        return Response.json({ routed: 'new_ticket', ticket_id: ticket.id, ticket_number: ticket.ticket_number, client_id: matchedClient.id, match_method: matchMethod, acknowledged: acked });
       } else {
         await base44.entities.ClientCommsLog.create({
           client_id: matchedClient.id,
@@ -315,6 +402,10 @@ Deno.serve(async (req) => {
 
     // ─── ROUTE 5: No match → Unknown Client ──────────────────────────────────
     const unknownClient = await getOrCreateUnknownClient(base44);
+    if (!automated) {
+      const ticket = await createTicketFromEmail(unknownClient, null, 'unmatched');
+      return Response.json({ routed: 'new_ticket_unknown', ticket_id: ticket.id, ticket_number: ticket.ticket_number, client_id: unknownClient.id, from: senderEmail });
+    }
 
     await base44.entities.ClientCommsLog.create({
       client_id: unknownClient.id,
