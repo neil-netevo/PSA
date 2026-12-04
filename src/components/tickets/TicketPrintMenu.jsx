@@ -27,9 +27,8 @@ export async function printTicketDocument(type, ticket, client, asset) {
     await printWithSettings(html, "receipts");
 
   } else if (type === "label") {
-    const { generateTicketLabel, printLabel } = await import("@/utils/labelPrinting.js");
-    const html = await generateTicketLabel(ticket, client, barcodeUrl);
-    await printLabel(html);
+    const { printTicketLabel } = await import("@/utils/labelPrinting.js");
+    await printTicketLabel(ticket, client);
 
   } else if (type === "intake") {
     // Fetch the saved intake form record for this ticket

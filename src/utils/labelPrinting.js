@@ -1,6 +1,7 @@
 import { companyForSync } from "@/lib/company";
 import { vatFor, lineRate } from "@/lib/vat";
 import { escapeHtml } from "@/lib/escapeHtml";
+import { base44 } from "@/api/base44Client";
 /**
  * Label printing utility for Dymo Labelwriter 450 (4x6 labels - 30252)
  * Generates HTML content optimized for thermal printing
@@ -488,4 +489,32 @@ export async function printLabel(labelHtml) {
   // Use saved print settings for labels (paper size, printer hint, copies)
   const { printWithSettings } = await import("./printWithSettings.js");
   await printWithSettings(labelHtml, "labels");
+}
+/**
+ * Print a ticket label. When Settings → Printing → Labels has a "Print directly to"
+ * printer, the server builds the label PDF and sends it straight to that printer —
+ * no browser print window. Otherwise (or if that fails and the user agrees) it falls
+ * back to the browser print window.
+ * Returns true when the label was sent directly.
+ */
+export async function printTicketLabel(ticket, client, { quiet = false } = {}) {
+  const { getPrintSettings } = await import("./printWithSettings.js");
+  const cfg = await getPrintSettings("labels");
+  if (cfg.direct_printer_uri && ticket?.id) {
+    try {
+      const res = await base44.functions.invoke("labelPrint", { action: "ticket", ticket_id: ticket.id, copies: cfg.copies || 1 });
+      if (res.data?.success) return true;
+      throw new Error(res.data?.error || "No reply from the label printer");
+    } catch (e) {
+      const msg = e?.response?.data?.error || e.message;
+      if (quiet || !window.confirm(`Couldn't print the label directly:\n${msg}\n\nPrint it through the browser instead?`)) {
+        if (quiet) throw new Error(msg);
+        return false;
+      }
+    }
+  }
+  const barcodeUrl = await generateBarcodeUrl(ticket.ticket_number || "N/A");
+  const html = await generateTicketLabel(ticket, client, barcodeUrl);
+  await printLabel(html);
+  return false;
 }

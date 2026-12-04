@@ -5,7 +5,8 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { Plus, Search, Ticket, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink, Bookmark, MessageSquare, SlidersHorizontal, X } from "lucide-react";
 import { useCompactScreen } from "@/hooks/useCompactScreen";
 import BulkSMSModal from "@/components/tickets/BulkSMSModal";
-import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
+import { generateTicketLabel, generateBarcodeUrl, printTicketLabel } from "@/utils/labelPrinting";
+import { getPrintSettings } from "@/utils/printWithSettings";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ import { useAuth } from "@/lib/AuthContext";
 import TicketViewManager, { GROUP_OPTIONS, SORT_FIELDS } from "@/components/tickets/TicketViewManager";
 import GroupedTicketList from "@/components/tickets/GroupedTicketList";
 import { useTicketViews } from "@/hooks/useTicketViews";
-import { useTicketTypes } from "@/hooks/useTicketTypes";
+import { useTicketTypes, currentTicketType, loadTicketTypeAliases } from "@/hooks/useTicketTypes";
 import StatusMultiSelect from "@/components/tickets/StatusMultiSelect";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 
@@ -110,7 +111,15 @@ export default function Tickets() {
   const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns, applyColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
-  const { ticketTypes } = useTicketTypes();
+  const { ticketTypes, loading: ticketTypesLoading } = useTicketTypes();
+  // A filter saved (or linked) under a type's old name follows the rename.
+  useEffect(() => {
+    if (ticketTypesLoading) return;
+    loadTicketTypeAliases().then(() => {
+      const cur = currentTicketType(typeFilter);
+      if (typeFilter !== "All" && cur !== typeFilter) _setTypeFilter(cur);
+    });
+  }, [ticketTypesLoading, typeFilter]);
 
   // Fetch own full profile via auth.me() to get custom fields like username
   useEffect(() => {
@@ -313,9 +322,7 @@ export default function Tickets() {
     try {
       setPrinting(true);
       const client = clients.find(c => c.id === ticket.client_id);
-      const barcodeUrl = await generateBarcodeUrl(ticket.ticket_number);
-      const html = await generateTicketLabel(ticket, client, barcodeUrl);
-      printLabel(html);
+      await printTicketLabel(ticket, client);
     } catch (err) {
       console.error("Label printing failed:", err);
       alert("Failed to generate label. Check console for details.");
@@ -331,6 +338,20 @@ export default function Tickets() {
     }
     try {
       setPrinting(true);
+      // Direct printing: send each label straight to the label printer
+      const cfg = await getPrintSettings("labels");
+      if (cfg.direct_printer_uri) {
+        const failed = [];
+        for (const ticketId of selected) {
+          const ticket = filtered.find(t => t.id === ticketId);
+          if (!ticket?.ticket_number) continue;
+          try { await printTicketLabel(ticket, clients.find(c => c.id === ticket.client_id), { quiet: true }); }
+          catch (e) { failed.push(`#${ticket.ticket_number}: ${e.message}`); }
+        }
+        if (failed.length) alert(`Some labels didn't print:\n${failed.join("\n")}`);
+        setSelected([]);
+        return;
+      }
       for (const ticketId of selected) {
         const ticket = filtered.find(t => t.id === ticketId);
         if (!ticket.client_id || !ticket.ticket_number) continue;
@@ -432,7 +453,7 @@ export default function Tickets() {
     return entries.map(([key, tickets]) => ({ key, tickets }));
   }, [filtered, groupBy]);
 
-  const boardStatusesKey = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? "workshop" : "all";
+  const boardStatusesKey = typeFilter !== "All" && typeFilter === currentTicketType("Workshop Repair") ? "workshop" : "all";
   // Include any statuses on real tickets that aren't in the predefined list
   const extraStatuses = [...new Set(tickets.map(t => t.status).filter(s => s && !ALL_STATUSES.includes(s)))];
   const defaultBoardStatuses = boardStatusesKey === "workshop" ? WORKSHOP_STATUSES : [...ALL_STATUSES, ...extraStatuses];

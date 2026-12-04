@@ -17,7 +17,7 @@ const PRINT_JOBS = [
   { key: "delivery_notes", label: "Delivery Notes", description: "Delivery / packing slips" },
 ];
 
-const PAPER_SIZES = ["A4", "A5", "Letter", "4x6 Label", "62mm Label", "80mm Receipt", "Custom"];
+const PAPER_SIZES = ["A4", "A5", "Letter", "DYMO 30334 (57 x 32mm)", "4x6 Label", "62mm Label", "80mm Receipt", "Custom"];
 const ORIENTATIONS = ["Portrait", "Landscape"];
 
 export default function PrintSettings() {
@@ -145,7 +145,7 @@ export default function PrintSettings() {
       <div className="space-y-3">
         {PRINT_JOBS.map(job => {
           // Hide receipts and labels if Till Mode is disabled
-          if (!isTill && (job.key === "receipts" || job.key === "labels")) return null;
+          if (!isTill && job.key === "receipts") return null;
           
           let cfg = settings[job.key] || {};
           
@@ -155,7 +155,7 @@ export default function PrintSettings() {
               cfg = { ...cfg, printer_name: "Epson TM-88V Receipt", paper_size: "80mm Receipt", orientation: "Portrait", copies: 1 };
             }
             if (job.key === "labels" && !cfg.printer_name) {
-              cfg = { ...cfg, printer_name: "DYMO LabelWriter 450", paper_size: "62mm Label", orientation: "Portrait", copies: 1 };
+              cfg = { ...cfg, printer_name: "DYMO LabelWriter 450", paper_size: "DYMO 30334 (57 x 32mm)", orientation: "Portrait", copies: 1 };
             }
           }
           
@@ -213,6 +213,7 @@ export default function PrintSettings() {
                     className="text-sm w-24"
                   />
                 </div>
+                {job.key === "labels" && <DirectLabelPrinter cfg={cfg} onChange={v => update("labels", "direct_printer_uri", v)} />}
                 <div className="flex items-end">
                   <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
                     <input
@@ -229,6 +230,40 @@ export default function PrintSettings() {
           );
         })}
       </div>
+    </div>
+  );
+}
+// Labels can go straight to a shared label printer (CUPS/IPP) from the server,
+// skipping the browser print window.
+function DirectLabelPrinter({ cfg, onChange }) {
+  const [testing, setTesting] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const uri = cfg.direct_printer_uri || "";
+  const test = async () => {
+    setTesting(true); setMsg(null);
+    try {
+      const r = await base44.functions.invoke("labelPrint", { action: "test", printer_uri: uri });
+      setMsg(r.data?.success ? { ok: true, text: `Test label sent${r.data.job_id ? ` (job ${r.data.job_id})` : ""}.` } : { ok: false, text: r.data?.error || "No reply" });
+    } catch (e) {
+      setMsg({ ok: false, text: e?.response?.data?.error || e.message });
+    } finally { setTesting(false); }
+  };
+  return (
+    <div className="sm:col-span-3 border-t border-border pt-3">
+      <label className="text-xs text-muted-foreground mb-1 block">Print directly to (skips the browser print window)</label>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <Input
+          value={uri}
+          onChange={e => onChange(e.target.value.trim())}
+          placeholder="ipp://100.68.14.93:631/printers/DYMO-LabelWriter-450"
+          className="text-sm flex-1 font-mono"
+        />
+        <Button variant="outline" size="sm" onClick={test} disabled={!uri || testing}>
+          {testing ? "Sending…" : "Send test label"}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground mt-1">Ticket labels are built as a 2¼ × 1¼ in (DYMO 30334) label and sent straight to this printer. Leave blank to use the browser print window. Remember to Save All.</p>
+      {msg && <p className={`text-xs mt-1 ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</p>}
     </div>
   );
 }

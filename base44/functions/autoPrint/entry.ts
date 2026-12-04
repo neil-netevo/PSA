@@ -40,5 +40,6 @@ Deno.serve(async (req) => {
     orientation: cfg.orientation || 'Portrait',
     copies: cfg.copies || 1,
     auto_print: cfg.auto_print || false,
+    direct_printer_uri: cfg.direct_printer_uri || '',
   });
 });

@@ -29,19 +29,22 @@ export async function getPrintSettings(jobKey) {
   }
 }
 
+// Named sizes take an orientation keyword. Sizes written as two lengths can't
+// (the browser drops the whole rule), so for those swap width and height instead.
+export const LABEL_SIZES = ["DYMO 30334 (57 x 32mm)", "4x6 Label", "62mm Label", "80mm Receipt"];
+
 function pageSizeCss(cfg) {
-  const sizeMap = {
-    "A4": "A4",
-    "A5": "A5",
-    "Letter": "letter",
-    "4x6 Label": "4in 6in",
-    "62mm Label": "62mm 102mm",
-    "80mm Receipt": "80mm 297mm",
-    "Custom": "A4",
+  const named = { "A4": "A4", "A5": "A5", "Letter": "letter", "Custom": "A4" };
+  const dims = {
+    "DYMO 30334 (57 x 32mm)": ["2.25in", "1.25in"],
+    "4x6 Label": ["4in", "6in"],
+    "62mm Label": ["62mm", "102mm"],
+    "80mm Receipt": ["80mm", "297mm"],
   };
-  const resolved = sizeMap[cfg.paper_size] || "A4";
-  const orient = (cfg.orientation || "Portrait") === "Landscape" ? "landscape" : "portrait";
-  return `${resolved} ${orient}`;
+  const landscape = (cfg.orientation || "Portrait") === "Landscape";
+  const d = dims[cfg.paper_size];
+  if (d) return (landscape ? [d[1], d[0]] : d).join(" ");
+  return `${named[cfg.paper_size] || "A4"} ${landscape ? "landscape" : "portrait"}`;
 }
 
 /**
@@ -54,9 +57,14 @@ export async function printWithSettings(html, jobKey, overrideConfig) {
 
   // Inject @page CSS for paper size + orientation
   // Use 15mm margins for A4/A5/Letter, zero for labels/receipts
-  const isLabelSize = ["4x6 Label", "62mm Label", "80mm Receipt"].includes(cfg.paper_size);
+  const isLabelSize = LABEL_SIZES.includes(cfg.paper_size);
   const pageMargin = isLabelSize ? "0" : "15mm";
-  const pageRule = `<style>@page { size: ${pageCss}; margin: ${pageMargin}; }</style>`;
+  let pageRule = `<style>@page { size: ${pageCss}; margin: ${pageMargin}; }</style>`;
+  if (isLabelSize && cfg.paper_size !== "80mm Receipt") {
+    // A label is one page: clip anything that would spill onto a second (blank) label
+    const [w, h] = pageCss.split(" ");
+    pageRule += `<style>@media print { html, body { margin: 0 !important; width: ${w} !important; height: ${h} !important; max-height: ${h} !important; overflow: hidden !important; } }</style>`;
+  }
   const finalHtml = html.includes("</head>")
     ? html.replace("</head>", `${pageRule}</head>`)
     : pageRule + html;
@@ -74,31 +82,46 @@ export async function printWithSettings(html, jobKey, overrideConfig) {
       printWindow.document.write(finalHtml);
       printWindow.document.close();
       
-      // Auto-trigger print as soon as content is ready (Syncro-style)
-      // Don't wait for user interaction — just fire and close
-      const printAndClose = () => {
+      // Print once, after the page and its images (e.g. barcode) have loaded.
+      // Don't close the window straight after print(): with "Print using system
+      // dialog" Brave/Chrome return from print() while the system dialog is still
+      // open, and closing the window then sends a blank page. Close it once the
+      // print has finished and the window gets focus back.
+      let printed = false;
+      const closeLater = () => {
+        let closed = false;
+        const close = () => { if (closed) return; closed = true; setTimeout(() => { try { printWindow.close(); } catch (_) {} }, 500); };
+        printWindow.addEventListener('focus', close);
+        // No dialog still open (e.g. kiosk/silent printing) — the window keeps focus
+        setTimeout(() => { try { if (printWindow.document.hasFocus()) close(); } catch (_) { close(); } }, 1500);
+        setTimeout(close, 120000); // fallback: never leave it open for good
+      };
+      const printOnce = () => {
+        if (printed) return;
+        printed = true;
         try {
+          printWindow.addEventListener('afterprint', closeLater, { once: true });
           printWindow.focus();
           printWindow.print();
-          // Close immediately after print() is called (job is queued in browser)
-          setTimeout(() => {
-            try { printWindow.close(); } catch (_) {}
-          }, 100);
         } catch (err) {
           console.error('[printWithSettings] Print error:', err);
-          try { printWindow.close(); } catch (_) {}
         }
       };
+      const whenReady = () => {
+        const imgs = Array.from(printWindow.document.images || []).filter(img => !img.complete);
+        if (imgs.length === 0) return setTimeout(printOnce, 100);
+        let left = imgs.length;
+        const done = () => { if (--left <= 0) setTimeout(printOnce, 100); };
+        imgs.forEach(img => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); });
+      };
 
-      // Wait for DOM to be ready
       if (printWindow.document.readyState === 'loading') {
-        printWindow.addEventListener('DOMContentLoaded', printAndClose);
+        printWindow.addEventListener('DOMContentLoaded', whenReady);
       } else {
-        setTimeout(printAndClose, 100);
+        whenReady();
       }
-
-      // Failsafe: if DOMContentLoaded doesn't fire within 1s, trigger anyway
-      setTimeout(printAndClose, 1000);
+      // Failsafe: if something never loads, print anyway (still only once)
+      setTimeout(printOnce, 3000);
 
       // Wait a bit between copies
       if (i < copies - 1) {
