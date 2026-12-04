@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { formatDate } from "@/lib/utils";
+import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -33,6 +34,7 @@ function calcNextRunDate(startDate, frequency, interval, dayOfMonth) {
 export default function RecurringScheduleFormModal({ schedule, onClose, onSave }) {
   const vatSetting = useVat();
   const { dragHandleProps, modalStyle } = useDraggable();
+  const { ticketTypes } = useTicketTypes();
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
   const [sourceInvoice, setSourceInvoice] = useState(null);
@@ -466,7 +468,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
                   <select value={form.ticket_template.ticket_type} onChange={e => setTicketField('ticket_type', e.target.value)} className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-                    {["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"].map(t => <option key={t}>{t}</option>)}
+                    {[...ticketTypes, ...(form.ticket_template.ticket_type && !ticketTypes.includes(form.ticket_template.ticket_type) ? [form.ticket_template.ticket_type] : [])].map(t => <option key={t}>{t}</option>)}
                   </select>
                 </div>
                 <div>

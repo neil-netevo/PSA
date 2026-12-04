@@ -38,8 +38,8 @@ function InvoiceCard({ invoice, pay }) {
     if (r.data?.url) window.location.href = r.data.url;
     else { setPayErr(r.data?.error || "Card payment isn't available right now."); setPaying(false); }
   };
-  const canPay = !!pay?.enabled && balance >= 1 && !["Paid", "Cancelled", "Write-off", "Draft"].includes(invoice.status);
   const balance = Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0));
+  const canPay = !!pay?.enabled && balance >= 1 && !["Paid", "Cancelled", "Write-off", "Draft"].includes(invoice.status);
   const isOverdue = invoice.status === "Overdue" || (
     invoice.status !== "Paid" && invoice.status !== "Cancelled" &&
     invoice.due_date && new Date(invoice.due_date) < new Date()

@@ -1,0 +1,43 @@
+{
+  "name": "MsUpdate",
+  "type": "object",
+  "properties": {
+    "key": { "type": "string", "title": "Key (win:KB… or m365:channel:build)" },
+    "kind": { "type": "string", "title": "Kind", "enum": ["windows", "m365", "m365svc"] },
+    "title": { "type": "string", "title": "Title" },
+    "product": { "type": "string", "title": "Product" },
+    "versions": { "type": "array", "title": "Versions", "items": { "type": "string" } },
+    "builds": { "type": "array", "title": "Builds", "items": { "type": "string" } },
+    "update_type": { "type": "string", "title": "Update type (B, D, OOB, hotpatch, feature, fixes)" },
+    "month": { "type": "string", "title": "Month" },
+    "release_date": { "type": "string", "title": "Released" },
+    "kb": { "type": "string", "title": "KB" },
+    "url": { "type": "string", "title": "Microsoft page" },
+    "channel": { "type": "string", "title": "Office channel" },
+    "release_version": { "type": "string", "title": "Office version" },
+    "previous_build": { "type": "string", "title": "Previous Office build" },
+    "relevant": { "type": "boolean", "title": "Runs on our devices" },
+    "status": { "type": "string", "title": "Status", "enum": ["new", "writing", "ready", "skipped", "error"] },
+    "error": { "type": "string", "title": "Error" },
+    "headline": { "type": "string", "title": "Headline" },
+    "brief": { "type": "object", "title": "Brief" },
+    "security": { "type": "object", "title": "Patch Tuesday security summary" },
+    "undo": { "type": "object", "title": "Undo the whole update" },
+    "devices": { "type": "object", "title": "Managed devices with it" },
+    "post_id": { "type": "string", "title": "Client post" },
+    "briefed_at": { "type": "string", "title": "Brief written" },
+    "messages": { "type": "array", "title": "Message Center posts (service digests)", "items": { "type": "object" } },
+    "week_start": { "type": "string", "title": "Digest week starts" },
+    "week_end": { "type": "string", "title": "Digest week ends" },
+    "complete": { "type": "boolean", "title": "Digest week finished" },
+    "post_tried": { "type": "boolean", "title": "Automatic post attempted" },
+    "seen_by": { "type": "array", "title": "Read by", "items": { "type": "string" } }
+  },
+  "required": ["key", "title"],
+  "rls": {
+    "create": { "user_condition": { "role": ["admin", "manager"] } },
+    "read": { "user_condition": { "role": ["admin", "manager", "technician", "sales"] } },
+    "update": { "user_condition": { "role": ["admin", "manager"] } },
+    "delete": { "user_condition": { "role": ["admin", "manager"] } }
+  }
+}

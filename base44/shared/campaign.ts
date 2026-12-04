@@ -8,6 +8,12 @@ export function publicBase(): string {
   return env('PUBLIC_APP_URL') || (host ? `https://${host}` : env('APP_URL'));
 }
 
+// Email security scanners (e.g. Microsoft Safe Links) follow every link within a minute or two of
+// delivery; people don't. Clicks that soon are recorded as `scanner` and not counted.
+export const SCANNER_CLICK_MS = 2 * 60_000;
+export const isScannerClick = (e: any, sentAt?: string | number | null): boolean =>
+  !!e && e.type === 'click' && (e.scanner === true || (sentAt != null && Date.parse(e.at) - (typeof sentAt === 'number' ? sentAt : Date.parse(sentAt)) < SCANNER_CLICK_MS));
+
 export function clientName(c: any): string {
   return c?.company_name || `${c?.first_name || ''} ${c?.last_name || ''}`.trim() || c?.email || '';
 }
@@ -27,7 +33,8 @@ export type Block = 'no_email' | 'unsubscribed' | 'bounced' | 'no_consent';
 export function emailConsent(c: any, opts: { softOptIn?: boolean; isCustomer?: boolean } = {}): { ok: boolean; basis?: Basis; reason?: Block } {
   const email = String(c?.email || '').trim();
   if (!EMAIL_RE.test(email)) return { ok: false, reason: 'no_email' };
-  if (c.email_bounced) return { ok: false, reason: 'bounced' };
+  // A bounce flag only counts for the address that bounced: a new address can be tried.
+  if (c.email_bounced && (!c.email_bounced_address || String(c.email_bounced_address).toLowerCase() === String(c.email || '').trim().toLowerCase())) return { ok: false, reason: 'bounced' };
   if (c.marketing_email_opt_out) return { ok: false, reason: 'unsubscribed' };
   if (c.email_opt_in || c.newsletter_opt_in) return { ok: true, basis: 'opt_in' };
   if (c.client_category === 'Business' || c.client_category === 'Both') return { ok: true, basis: 'business' };

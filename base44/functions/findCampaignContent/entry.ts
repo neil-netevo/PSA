@@ -3,6 +3,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor } from '../../shared/company.ts';
 import { describeRules } from '../../shared/campaign.ts';
+import { learnContent, learnedBrief, scoreAndSave } from '../../shared/contentScore.ts';
 
 const SCHEMA = {
   type: 'object',
@@ -45,6 +46,10 @@ Deno.serve(async (req) => {
   const already = recent.map((i: any) => `- ${i.headline}`).join('\n');
   const today = new Date().toISOString().slice(0, 10);
 
+  // What our clients actually open and click steers the search.
+  const learned = await learnContent(sr).catch(() => null);
+  const steer = learned ? learnedBrief(learned) : '';
+  const newIds: string[] = [];
   let created = 0;
   const errors: string[] = [];
   for (const a of targets) {
@@ -58,22 +63,25 @@ Good ideas are timely and useful to this audience: current scams and security wa
 Search the web and base every idea on real, current, checkable facts. Give 1-3 source links per idea, preferring these trusted sources:
 ${sourceList || '- NCSC (ncsc.gov.uk), Action Fraud (actionfraud.police.uk), Microsoft (microsoft.com), Which? (which.co.uk)'}
 
-Don't repeat these recent ideas:
+${steer ? `${steer}\n\n` : ''}Don't repeat these recent ideas:
 ${already || '(none yet)'}`;
     try {
       const res: any = await sr.integrations.Core.InvokeLLM({ prompt, response_json_schema: SCHEMA, add_context_from_internet: true });
       for (const i of (res?.ideas || []).slice(0, per)) {
         if (!i?.headline) continue;
-        await sr.entities.ContentIdea.create({
+        const made = await sr.entities.ContentIdea.create({
           headline: i.headline, summary: i.summary || '', why: i.why || '', topics: i.topics || [],
           sources: (i.sources || []).filter((s: any) => /^https?:\/\//.test(s?.url || '')).slice(0, 4),
           audience_id: a.id, audience_name: a.name, status: 'new', origin: 'finder', found_at: new Date().toISOString(),
         });
+        if (made?.id) newIds.push(made.id);
         created++;
       }
     } catch (e) {
       errors.push(`${a.name}: ${(e as Error).message}`);
     }
   }
+  // Score the new ideas for read and click potential (best effort).
+  if (newIds.length) await scoreAndSave(sr, { idea_ids: newIds }).catch((e) => errors.push(`Scoring: ${(e as Error).message}`));
   return Response.json({ success: errors.length === 0, created, errors });
 });

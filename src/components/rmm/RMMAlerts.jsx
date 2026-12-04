@@ -1,3 +1,4 @@
+import { myAssigneeName } from "@/lib/assignee";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -112,6 +113,7 @@ export default function RMMAlerts({ tenants, clients, devices }) {
       try { asset = (await base44.entities.Asset.filter({ rmm_node_id: `nl_${e.deviceId}` }))[0]; } catch { /* optional */ }
       const num = await base44.functions.invoke("getNextTicketNumber", {}).catch(() => null);
       const ticket = await base44.entities.Ticket.create({
+        assigned_to: await myAssigneeName(),
         ticket_number: num?.data?.ticket_number || String(Date.now()),
         title: `${e.deviceName}: ${e.title}`.slice(0, 200),
         description: `${e.description || e.title}\n\nRaised by NetLock RMM (${EVENT_TYPES[e.type] || e.reportedBy}) on ${fmtDate(e.date)}.\nDevice: ${e.deviceName} · ${e.tenantName} / ${e.locationName}`,

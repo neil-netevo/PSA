@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { buildInvoicePdfBase64, fetchImageAsBase64 } from '../../shared/invoicePdf.ts';
 import { companyFor } from '../../shared/company.ts';
 import { vatFor, lineRate } from '../../shared/vat.ts';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
@@ -28,6 +29,7 @@ async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) 
     method: 'POST',
     headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      headers: { 'X-PSA-Urgent': '1' }, // invoices are never held back by the same-person spacing
       from: `${companyName} <${fromEmail}>`,
       to: schedule.notify_email,
       subject,
@@ -58,9 +60,75 @@ function calcNextRunDate(fromDate, schedule) {
   return d.toISOString().split('T')[0];
 }
 
+
+/** Email a recurring invoice (now, or later from the quiet-hours queue) and mark it emailed. */
+async function emailRecurringInvoice(base44, createdInvoice, schedule, company) {
+  let client = null;
+  if (schedule.client_id) {
+    const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
+    client = clients[0] || null;
+  }
+  // Resolve recipient: schedule notify_email (explicit) → accounts contact → primary contact → client email
+  // Explicit notify_email takes precedence so it's never silently overridden by a stale contact
+  let emailTarget = '';
+  let resolvedFromContact = '';
+  if (client) {
+    const contacts = await base44.asServiceRole.entities.ClientContact.filter({ client_id: client.id }).catch(() => []);
+    if (client.accounts_contact_id) {
+      const ac = contacts.find(c => c.id === client.accounts_contact_id);
+      if (ac?.email) resolvedFromContact = ac.email;
+    }
+    if (!resolvedFromContact) {
+      const primary = contacts.find(c => c.is_primary) || contacts[0];
+      if (primary?.email) resolvedFromContact = primary.email;
+    }
+  }
+  emailTarget = schedule.notify_email || resolvedFromContact || client?.email || '';
+  if (emailTarget) {
+    const scheduleWithEmail = { ...schedule, notify_email: emailTarget };
+    await sendInvoiceEmailWithPdf(createdInvoice, client, scheduleWithEmail, company);
+    // Mark as Sent only if credit didn't already mark it Paid/Partial
+    const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
+    if (createdInvoice.status === 'Draft' || createdInvoice.status === 'Sent') emailUpdate.status = 'Sent';
+    await base44.asServiceRole.entities.Invoice.update(createdInvoice.id, emailUpdate);
+    createdInvoice.emailed = true;
+    createdInvoice.emailed_at = emailUpdate.emailed_at;
+    if (emailUpdate.status) createdInvoice.status = emailUpdate.status;
+    // Log to comms log for audit trail (consistent with manual sendInvoiceEmail)
+    base44.asServiceRole.entities.ClientCommsLog.create({
+      client_id: schedule.client_id,
+      channel: 'Email',
+      direction: 'Outbound',
+      subject: `Invoice ${createdInvoice.invoice_number || ''} – ${schedule.name}`,
+      body: `Recurring invoice email sent to ${emailTarget}`,
+      sent_at: new Date().toISOString(),
+      related_entity_type: 'Invoice',
+      related_entity_id: createdInvoice.id,
+      source: 'Auto - Recurring Schedule',
+    }).catch(() => {});
+  } else {
+    console.warn(`No email recipient resolved for recurring schedule ${schedule.id} (client ${schedule.client_id})`);
+  }
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const today = new Date().toISOString().split('T')[0];
+  const reqBody = await req.json().catch(() => ({}));
+
+  // From the quiet-hours queue: email one recurring invoice that was made during quiet hours.
+  // Only an invoice that hasn't been emailed yet, and only to its own client's address.
+  if (reqBody.action === 'send_queued_invoice') {
+    if (!reqBody._skip_quiet_hours) return Response.json({ error: 'Only from the quiet-hours queue' }, { status: 400 });
+    const [inv] = await base44.asServiceRole.entities.Invoice.filter({ id: String(reqBody.invoice_id || '') });
+    if (!inv || !inv.recurring_schedule_id || inv.emailed) return Response.json({ success: true, skipped: true });
+    const [sched] = await base44.asServiceRole.entities.RecurringSchedule.filter({ id: inv.recurring_schedule_id });
+    if (!sched) return Response.json({ success: true, skipped: true });
+    const co = { ...(await companyFor(base44)) };
+    if (co.invoice_disclaimer_image) co._disclaimer_img = await fetchImageAsBase64(co.invoice_disclaimer_image);
+    await emailRecurringInvoice(base44, inv, sched, co);
+    return Response.json({ success: true, sent: true });
+  }
 
   // Load company settings once for use in PDFs and emails
   // New invoices are always issued by the current company.
@@ -241,52 +309,10 @@ Deno.serve(async (req) => {
       // Send email notification (skip for blank invoices created from new)
       if (schedule.send_notification && total > 0) {
         try {
-          let client = null;
-          if (schedule.client_id) {
-            const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
-            client = clients[0] || null;
-          }
-          // Resolve recipient: schedule notify_email (explicit) → accounts contact → primary contact → client email
-          // Explicit notify_email takes precedence so it's never silently overridden by a stale contact
-          let emailTarget = '';
-          let resolvedFromContact = '';
-          if (client) {
-            const contacts = await base44.asServiceRole.entities.ClientContact.filter({ client_id: client.id }).catch(() => []);
-            if (client.accounts_contact_id) {
-              const ac = contacts.find(c => c.id === client.accounts_contact_id);
-              if (ac?.email) resolvedFromContact = ac.email;
-            }
-            if (!resolvedFromContact) {
-              const primary = contacts.find(c => c.is_primary) || contacts[0];
-              if (primary?.email) resolvedFromContact = primary.email;
-            }
-          }
-          emailTarget = schedule.notify_email || resolvedFromContact || client?.email || '';
-          if (emailTarget) {
-            const scheduleWithEmail = { ...schedule, notify_email: emailTarget };
-            await sendInvoiceEmailWithPdf(createdInvoice, client, scheduleWithEmail, company);
-            // Mark as Sent only if credit didn't already mark it Paid/Partial
-            const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
-            if (createdInvoice.status === 'Draft' || createdInvoice.status === 'Sent') emailUpdate.status = 'Sent';
-            await base44.asServiceRole.entities.Invoice.update(createdInvoice.id, emailUpdate);
-            createdInvoice.emailed = true;
-            createdInvoice.emailed_at = emailUpdate.emailed_at;
-            if (emailUpdate.status) createdInvoice.status = emailUpdate.status;
-            // Log to comms log for audit trail (consistent with manual sendInvoiceEmail)
-            base44.asServiceRole.entities.ClientCommsLog.create({
-              client_id: schedule.client_id,
-              channel: 'Email',
-              direction: 'Outbound',
-              subject: `Invoice ${createdInvoice.invoice_number || ''} – ${schedule.name}`,
-              body: `Recurring invoice email sent to ${emailTarget}`,
-              sent_at: new Date().toISOString(),
-              related_entity_type: 'Invoice',
-              related_entity_id: createdInvoice.id,
-              source: 'Auto - Recurring Schedule',
-            }).catch(() => {});
-          } else {
-            console.warn(`No email recipient resolved for recurring schedule ${schedule.id} (client ${schedule.client_id})`);
-          }
+          // Quiet hours (Settings → Quiet Hours): the email waits until they end; the invoice is made now.
+          const qh = await checkQuietHours(base44.asServiceRole, 'email', 'processRecurringSchedules', { action: 'send_queued_invoice', invoice_id: createdInvoice.id }, 'system');
+          if (qh.queued) console.log(`Recurring invoice ${createdInvoice.invoice_number} email queued until ${qh.send_after} (quiet hours)`);
+          else await emailRecurringInvoice(base44, createdInvoice, schedule, company);
         } catch (emailErr) {
           console.error('Failed to send invoice email:', emailErr.message);
         }

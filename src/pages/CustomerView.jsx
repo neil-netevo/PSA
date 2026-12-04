@@ -14,10 +14,19 @@ import SignaturePad from "@/components/quotes/SignaturePad";
 import { toast } from "sonner";
 import { useCompany } from "@/lib/company";
 
+/** The company logo (Settings → Company Details), so the customer can see the quote is genuinely from us. */
+function BrandLogo({ className = "" }) {
+  const co = useCompany();
+  const name = co.company_trading_name || co.company_name || "";
+  if (!co.company_logo_url) return name ? <p className={`text-xl font-bold text-slate-900 ${className}`}>{name}</p> : null;
+  return <img src={co.company_logo_url} alt={name} className={`h-12 max-w-[220px] object-contain ${className}`} />;
+}
+
 function PinEntry({ pin, setPin, error, onSubmit }) {
   return (
     <div className="w-full max-w-sm">
       <div className="text-center mb-8">
+        <div className="flex justify-center mb-6"><BrandLogo /></div>
         <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <Lock className="w-8 h-8 text-white" />
         </div>
@@ -128,6 +137,7 @@ export default function CustomerView() {
     return (
       <div className="keep-light min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ colorScheme: 'light' }}>
         <div className="max-w-md w-full text-center space-y-6">
+          <div className="flex justify-center"><BrandLogo /></div>
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-10 h-10 text-green-600" />
           </div>
@@ -158,6 +168,7 @@ export default function CustomerView() {
 
   return (
     <div className="keep-light min-h-screen bg-slate-50" style={{ colorScheme: 'light' }}>
+      <div className="bg-white border-b border-slate-200 px-4 py-3 flex justify-center"><BrandLogo /></div>
       <div className="bg-slate-800 px-4 py-8 md:px-10 text-center">
         <h1 className="text-2xl md:text-3xl font-bold text-white">Your IT Quotation</h1>
         <p className="text-slate-400 mt-2">Prepared for <strong className="text-white">{getClientDisplayName(client)}</strong></p>

@@ -18,7 +18,10 @@ import { sendEmail, sendInvite, sendReset } from "./lib/email.ts";
 import * as A from "./lib/agents.ts";
 import { errorResponse, HttpError, json, readBody } from "./lib/util.ts";
 import "./lib/selffetch.ts";
+import "./lib/emailguard.ts";
 import { pushApi, startPush } from "./lib/push.ts";
+import { renameTicketType } from "./lib/tickettypes.ts";
+import { carddav, isCardDav } from "./lib/carddav.ts";
 
 await migrate();
 await E.loadEntities();
@@ -198,6 +201,7 @@ const PUBLIC_PAGES = /^\/(portal|ticket-status|view-quote|it-health-check)(\/|$)
 
 function publicHostAllows(path: string): boolean {
   if (PUBLIC_PAGES.test(path) || path.startsWith("/assets/") || path.startsWith("/files/public/")) return true;
+  if (isCardDav(path)) return true;   // phone address book (its own login)
   if (/^\/[^/]+\.(png|svg|ico|json|webmanifest|txt)$/.test(path)) return true;
   if (path.startsWith("/api/apps/public/prod/public-settings/")) return true;
   const fm = path.match(/^\/(?:api\/apps\/[^/]+\/)?functions\/([A-Za-z0-9_-]+)\/?$/);
@@ -214,6 +218,7 @@ async function handle(req: Request, info: Deno.ServeHandlerInfo): Promise<Respon
   }
   try {
     if (path.startsWith("/ws-user-apps/socket.io")) return await handleSocket(req);
+    if (isCardDav(path)) return await carddav(req, url, req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || (info.remoteAddr as Deno.NetAddr).hostname);
     if (path === "/api/health") { await sql`select 1`; return json({ ok: true }); }
     if (path === "/api/admin/status") return await adminStatus(req);
     if (path.startsWith("/api/apps/public/prod/public-settings/by-id/")) {
@@ -229,6 +234,7 @@ async function handle(req: Request, info: Deno.ServeHandlerInfo): Promise<Respon
       return await appApi(req, url, m[2].split("/").map(decodeURIComponent), info);
     }
     if (path.startsWith("/api/push/")) return await pushApi(req, path, await getCaller(req));
+    if (path === "/api/ticket-types/rename" && req.method === "POST") return json(await renameTicketType(await getCaller(req), await readBody(req)));
     if (path.startsWith("/api/")) throw new HttpError(404, "Not found");
     // Webhooks from Twilio, Resend etc.: Base44's public function URLs.
     const fm = path.match(/^\/functions\/([A-Za-z0-9_-]+)\/?$/);

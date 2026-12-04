@@ -3,6 +3,7 @@ import { X, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCompany } from "@/lib/company";
+import { invoiceOutstanding } from "@/lib/invoiceStatus";
 
 // columns: [{ key, label }]
 // rows: all data rows
@@ -84,9 +85,8 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
     if (dateField && dateTo && r[dateField] > dateTo) return false;
     if (clientFilter !== "All" && clientField && r[clientField] !== clientFilter) return false;
     if (statusFilter === "Outstanding") {
-      if (["Paid", "Cancelled", "Write-off"].includes(r.status)) return false;
-      const outstanding = Math.round(((r.total || 0) - (r.amount_paid || 0)) * 100) / 100;
-      if (outstanding <= 0) return false;
+      // Paid, cancelled and written-off invoices (any spelling) owe nothing
+      if (invoiceOutstanding(r) <= 0) return false;
     } else if (statusFilter !== "All" && statusField && r[statusField] !== statusFilter) return false;
     return true;
   });

@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Lightbulb, Sparkles, Loader2, X, Plus, Wand2, ExternalLink, Trash2, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ContentInsights, ScoreBadge, byScore, rescore } from "@/components/campaigns/ContentScore";
 
 const DEFAULT_SOURCES = [
   { name: "NCSC", url: "https://www.ncsc.gov.uk", notes: "UK cyber security advice and alerts" },
@@ -27,6 +28,9 @@ export default function IdeasTab({ audiences }) {
   const [sources, setSources] = useState([]);
   const [showSources, setShowSources] = useState(false);
   const [newSource, setNewSource] = useState({ name: "", url: "" });
+  const [sort, setSort] = useState("score");
+  const [scoring, setScoring] = useState(null);
+  const scoreOne = async (i) => { setScoring(i.id); try { const s = await rescore("idea", i.id); if (s) setIdeas(list => list.map(x => x.id === i.id ? { ...x, score: s } : x)); } catch (e) { setMsg(e?.response?.data?.error || e.message); } setScoring(null); };
 
   const load = async () => {
     const [i, s] = await Promise.all([
@@ -70,7 +74,7 @@ export default function IdeasTab({ audiences }) {
   const toggleSource = async (s) => { await base44.entities.ContentSource.update(s.id, { is_active: !s.is_active }); load(); };
   const removeSource = async (s) => { await base44.entities.ContentSource.delete(s.id); load(); };
 
-  const shown = (ideas || []).filter(i => filter === "all" || i.status === filter);
+  const shown = (ideas || []).filter(i => filter === "all" || i.status === filter).sort(sort === "score" ? byScore : () => 0);
   const counts = (ideas || []).reduce((m, i) => ({ ...m, [i.status]: (m[i.status] || 0) + 1 }), {});
 
   return (
@@ -90,6 +94,8 @@ export default function IdeasTab({ audiences }) {
         <Button variant="ghost" className="gap-1.5" onClick={() => setShowSources(s => !s)}><Globe className="h-4 w-4" /> Trusted sources ({sources.filter(s => s.is_active).length})</Button>
         <p className="text-xs text-muted-foreground basis-full">Claude also looks for new ideas for every audience each Monday at 6am. A search takes about a minute per audience.</p>
       </div>
+
+      <ContentInsights onScoredAll={load} scoreAllLabel="Score new ideas and posts" />
 
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
 
@@ -132,12 +138,18 @@ export default function IdeasTab({ audiences }) {
         </div>
       )}
 
+      <div className="flex gap-2 flex-wrap items-center">
       <div className="flex gap-1 bg-muted rounded-md p-0.5 w-fit">
         {[["new", "New"], ["used", "Used"], ["dismissed", "Dismissed"], ["all", "All"]].map(([k, l]) => (
           <button key={k} onClick={() => setFilter(k)} className={`px-3 py-1.5 text-xs rounded ${filter === k ? "bg-background shadow-sm font-medium" : "text-muted-foreground"}`}>
             {l}{k !== "all" && counts[k] ? ` (${counts[k]})` : ""}
           </button>
         ))}
+      </div>
+      <select value={sort} onChange={e => setSort(e.target.value)} className="rounded-md bg-background border border-input text-xs px-2 py-1.5">
+        <option value="score">Best potential first</option>
+        <option value="new">Newest first</option>
+      </select>
       </div>
 
       {ideas === null ? <p className="text-muted-foreground text-sm">Loading…</p> : shown.length === 0 ? (
@@ -153,6 +165,7 @@ export default function IdeasTab({ audiences }) {
                 <h3 className="font-semibold text-foreground leading-snug">{i.headline}</h3>
                 <button onClick={() => dismiss(i)} title={i.status === "dismissed" ? "Restore" : "Dismiss"} className="text-muted-foreground hover:text-foreground flex-shrink-0"><X className="h-4 w-4" /></button>
               </div>
+              <ScoreBadge score={i.score} onRescore={() => scoreOne(i)} busy={scoring === i.id} />
               <p className="text-sm text-muted-foreground">{i.summary}</p>
               {i.why && <p className="text-xs text-foreground/80"><span className="font-medium">Why this audience:</span> {i.why}</p>}
               <div className="flex flex-wrap gap-1.5 items-center text-xs">

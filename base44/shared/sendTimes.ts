@@ -5,6 +5,7 @@
 // big send-outs over several days so the email provider's quota isn't hit.
 // Facebook: the next default slot, nudged towards the hours our own posts have done best at.
 // Settings: AppSetting category 'send_times', key 'config' (JSON). All times are UK (Europe/London).
+import { isScannerClick } from './campaign.ts';
 
 export type Slot = { days: number[]; time: string }; // days: 0 = Sunday … 6 = Saturday; time 'HH:MM'
 export type SendTimesConfig = {
@@ -120,6 +121,7 @@ const KIND_DAYS = { business: [1, 2, 3, 4, 5], home: [0, 1, 2, 3, 4, 5, 6] };
 // Opens in the first few minutes after sending are often a mail app fetching the email (Apple Mail
 // does this for privacy), not a person reading it, so they don't count towards a reading time.
 const PREFETCH_MS = 3 * 60_000;
+// …and link clicks in the first two minutes are security scanners (isScannerClick).
 
 /** Each client's usual reading time (UK, 'HH:MM'), from 2+ real opens or clicks on 2+ emails. */
 export async function personalTimes(sr: any, clientIds: string[], cfg: SendTimesConfig): Promise<Map<string, string>> {
@@ -146,6 +148,7 @@ export async function personalTimes(sr: any, clientIds: string[], cfg: SendTimes
     const s = sentAt.get(e.send_id);
     if (!Number.isFinite(at)) continue;
     if (e.type === 'open' && s && at - s < PREFETCH_MS) continue;
+    if (isScannerClick(e, s)) continue;
     const p = ukParts(new Date(at));
     const x = by.get(e.client_id) || { mins: [], sends: new Set<string>() };
     x.mins.push(p.h * 60 + p.min); x.sends.add(e.send_id || String(at));
@@ -174,7 +177,7 @@ export async function emailInsights(sr: any) {
     if (s === undefined) continue;
     const at = Date.parse(e.at);
     if (at - s > 3 * DAY_MS) continue;
-    if (e.type === 'click') { clicked.add(e.send_id); opened.add(e.send_id); }
+    if (e.type === 'click') { if (isScannerClick(e, s)) continue; clicked.add(e.send_id); opened.add(e.send_id); }
     else if (at - s >= PREFETCH_MS) opened.add(e.send_id);
   }
   const buckets = new Map<string, { dow: number; hour: number; sent: number; opened: number; clicked: number }>();
@@ -196,6 +199,7 @@ async function personalCount(_sr: any, events: any[], sentAt: Map<string, number
   for (const e of events) {
     const s = sentAt.get(e.send_id);
     if (e.type === 'open' && s !== undefined && Date.parse(e.at) - s < PREFETCH_MS) continue;
+    if (isScannerClick(e, s)) continue;
     const x = by.get(e.client_id) || new Set<string>();
     x.add(e.send_id || e.at); by.set(e.client_id, x);
   }
@@ -276,7 +280,7 @@ export async function planEmail(sr: any, clients: any[], mode: 'now' | 'at' | 'b
 }
 
 // ── Facebook ───────────────────────────────────────────────────────────────
-const engagement = (s: any) => {
+export const engagement = (s: any) => {
   const acts = (s?.reactions || 0) + (s?.comments || 0) * 2 + (s?.shares || 0) * 3 + (s?.clicks || 0);
   const reach = s?.reach || s?.views || 0;
   return reach ? acts / reach : null;

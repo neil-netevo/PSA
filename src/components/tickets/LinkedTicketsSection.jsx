@@ -1,3 +1,4 @@
+import { myAssigneeName } from "@/lib/assignee";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -77,6 +78,7 @@ export default function LinkedTicketsSection({ ticket, onTicketUpdate, ticketPoo
         .map(t => `#${t.ticket_number || t.id.slice(0, 6)} — ${t.title || "Untitled"}`)
         .join("\n");
       const incident = await base44.entities.Ticket.create({
+        assigned_to: await myAssigneeName(),
         title: `Incident: ${ticket.title || "Multiple related issues"}`,
         description: `Raised from ticket #${ticket.ticket_number || ticket.id.slice(0, 6)}.\n\nRelated tickets grouped under this incident:\n${linkedSummary}`,
         ticket_type: "Incident",

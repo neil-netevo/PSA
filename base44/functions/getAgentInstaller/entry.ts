@@ -20,6 +20,14 @@ const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp
 const text = (body: string, type: string, extra: Record<string, string> = {}) =>
   new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...extra } });
 
+// Every page carries the company logo (Settings → Company Details) so the customer can see it's genuinely from us.
+let brand = '';
+function setBrand(co: any) {
+  const name = co.company_trading_name || co.company_name || 'Netevo';
+  brand = co.company_logo_url
+    ? `<div class="brand"><img src="${esc(co.company_logo_url)}" alt="${esc(name)}"></div>`
+    : `<div class="brand"><span class="brandname">${esc(name)}</span></div>`;
+}
 function page(title: string, inner: string, status = 200) {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${esc(title)}</title><style>
@@ -31,7 +39,10 @@ h1{font-size:22px;margin:0 0 4px}p{margin:8px 0;color:var(--mut)}.who{color:var(
 a.btn{display:block;text-align:center;background:var(--acc);color:var(--accfg);text-decoration:none;font-weight:600;padding:14px;border-radius:10px;margin:20px 0 8px;font-size:17px}
 ol{padding-left:20px;color:var(--mut)}li{margin:6px 0}details{margin-top:18px;color:var(--mut);font-size:14px}
 code{display:block;background:var(--code);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:12px;word-break:break-all;color:var(--fg);margin-top:8px}
-.foot{font-size:13px;margin-top:22px}</style></head><body><main>${inner}</main></body></html>`,
+.foot{font-size:13px;margin-top:22px}
+.brand{display:flex;justify-content:center;margin:-8px -8px 22px;padding:14px;background:#fff;border-radius:12px;border:1px solid var(--bd)}
+.brand img{max-height:56px;max-width:240px;object-fit:contain}.brandname{font-size:22px;font-weight:700;color:#14171f}
+.verify{font-size:13px;color:var(--mut);border-top:1px solid var(--bd);margin-top:20px;padding-top:12px}</style></head><body><main>${brand}${inner}</main></body></html>`,
     { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
 
@@ -64,6 +75,7 @@ Deno.serve(async (req) => {
 
   const co = await companyFor(b).catch(() => ({ company_trading_name: 'Netevo', company_name: 'Netevo', company_phone: '', company_email: '' } as any));
   const companyName = co.company_trading_name || co.company_name || 'Netevo';
+  setBrand(co);
 
   const [dep] = token.length >= 20 ? await db.AgentDeployment.filter({ token }).catch(() => []) : [];
   // The use limit is checked when an install starts; a running install may still fetch NetLock and report back.
@@ -101,7 +113,8 @@ Deno.serve(async (req) => {
         </ol>
         <details><summary>For IT staff: PowerShell, Intune, GPO or RMM</summary>
           Run in an administrator PowerShell, or as a SYSTEM script:<code>${esc(urls.oneLiner)}</code></details>
-        <p class="foot">Windows 10 and 11 only. Questions? ${esc(companyName)}${co.company_phone ? ` · ${esc(co.company_phone)}` : ''}${co.company_email ? ` · ${esc(co.company_email)}` : ''}</p>`);
+        <p class="foot">Windows 10 and 11 only.</p>
+        <p class="verify">Not sure this is genuine? Call ${esc(companyName)}${co.company_phone ? ` on <b>${esc(co.company_phone)}</b>` : ''} before running anything${co.website_url || co.company_website ? `, or check ${esc(String(co.company_website || co.website_url).replace(/^https?:\/\//, ''))}` : ''}.${co.company_email ? ` ${esc(co.company_email)}` : ''}</p>`);
     }
 
     if (f === 'cmd') {

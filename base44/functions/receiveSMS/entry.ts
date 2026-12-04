@@ -2,10 +2,18 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { findByPhone } from '../../shared/phoneMatch.ts';
 import { verifyGatewaySignature } from "../../shared/sms.ts";
 
-// Delivery reports from the phone: mark the ticket note as delivered / failed.
+// Delivery reports from the phone: mark the ticket note and the comms log as sent / delivered / failed.
 async function recordDeliveryStatus(base44, event, p) {
   const id = p.messageId;
   if (!id) return;
+  // The comms log entry (Communication section and ticket texts alike).
+  const st = event === 'sms:failed' ? 'failed' : event === 'sms:delivered' ? 'delivered' : event === 'sms:sent' ? 'sent' : null;
+  if (st) {
+    for (const l of await base44.asServiceRole.entities.ClientCommsLog.filter({ sms_message_id: id }).catch(() => [])) {
+      if (st === 'sent' && l.delivery_status === 'delivered') continue;
+      await base44.asServiceRole.entities.ClientCommsLog.update(l.id, { delivery_status: st, ...(st === 'failed' ? { delivery_error: p.reason || 'The phone could not send it' } : {}), ...(st !== 'failed' ? { delivered_at: new Date().toISOString() } : {}) }).catch(() => {});
+    }
+  }
   const [note] = await base44.asServiceRole.entities.TicketNote.filter({ sms_message_id: id }).catch(() => []);
   if (!note) return;
   if (event === 'sms:failed') {

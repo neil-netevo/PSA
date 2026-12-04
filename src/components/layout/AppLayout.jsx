@@ -4,8 +4,7 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, ArrowRight, Plus,
-  Loader2, Truck, GripVertical, CalendarDays, Mail, Brain, BookOpen, PackageSearch, Recycle
-} from "lucide-react";
+  Loader2, Truck, GripVertical, CalendarDays, Mail, Brain, BookOpen, PackageSearch, Recycle, MonitorDown } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
 import { fetchAllClients } from "@/lib/fetchAllClients";
@@ -15,6 +14,7 @@ import NotificationBell from "@/components/layout/NotificationBell";
 import TicketWindowManager from "@/components/tickets/TicketWindowManager";
 import RecordWindowManager from "@/components/records/RecordWindowManager";
 import CLIPopup from "@/components/layout/CLIPopup";
+import PhoneOfflineBanner from "@/components/layout/PhoneOfflineBanner";
 import InternalChat from "@/components/chat/InternalChat";
 import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
@@ -47,6 +47,7 @@ const defaultNavItems = [
     { path: "/network-tools", icon: Network, label: "Network Tools", moduleKey: "rmm" },
     { path: "/client-chats", icon: MessagesSquare, label: "Client Chats", moduleKey: "rmm" },
     { path: "/briefing", icon: Newspaper, label: "Morning Briefing", moduleKey: null },
+    { path: "/ms-updates", icon: MonitorDown, label: "Microsoft Updates", moduleKey: null },
   ] },
   { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "parts_orders" },
   { path: "/crm", icon: PhoneCall, label: "CRM", moduleKey: "crm" },
@@ -772,6 +773,7 @@ export default function AppLayout() {
             )}
           </div>
         </header>
+        <div className="print:hidden"><PhoneOfflineBanner user={currentUser} /></div>
         <main className={`flex-1 overflow-y-auto bg-background relative print:overflow-visible print:h-auto ${hasWindows ? "pb-[38px]" : ""}`}>
           {pageLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-50">

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { loadTicketTypeAliases, ticketTypeNames } from "@/hooks/useTicketTypes";
 
 const TICKET_TYPE_TO_STATUS_CATEGORY = {
   "Workshop Repair": "Workshop",
@@ -46,9 +47,14 @@ export function useWorkflowStatuses(ticketType, currentStatus) {
         return workflowSteps;
       }
 
+      // Built-in types are keyed by their original names, so look up any name this type has had.
+      await loadTicketTypeAliases();
+      const names = ticketTypeNames(ticketType);
+      const isWorkshop = names.includes("Workshop Repair");
+
       // 2. Fall back to StatusConfig
       try {
-        const category = TICKET_TYPE_TO_STATUS_CATEGORY[ticketType];
+        const category = names.map(n => TICKET_TYPE_TO_STATUS_CATEGORY[n]).find(Boolean);
         if (category) {
           const configs = await base44.entities.StatusConfig.filter({ category });
           if (configs.length > 0) {
@@ -59,14 +65,14 @@ export function useWorkflowStatuses(ticketType, currentStatus) {
       } catch (_) {}
 
       // 3. Hardcoded fallback
-      return ticketType === "Workshop Repair" ? WORKSHOP_STATUSES_FALLBACK : RMM_STATUSES_FALLBACK;
+      return isWorkshop ? WORKSHOP_STATUSES_FALLBACK : RMM_STATUSES_FALLBACK;
     };
 
     load().then(list => {
       setStatuses(list);
       setLoading(false);
     }).catch(() => {
-      const fallback = ticketType === "Workshop Repair" ? WORKSHOP_STATUSES_FALLBACK : RMM_STATUSES_FALLBACK;
+      const fallback = ticketTypeNames(ticketType).includes("Workshop Repair") ? WORKSHOP_STATUSES_FALLBACK : RMM_STATUSES_FALLBACK;
       setStatuses(fallback);
       setLoading(false);
     });

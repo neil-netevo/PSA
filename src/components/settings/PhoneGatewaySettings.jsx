@@ -165,6 +165,69 @@ export default function PhoneGatewaySettings() {
           <p className="text-xs text-muted-foreground">These contain your webhook secret. Don't share them.</p>
         </div>
       )}
+
+      <ContactsOnPhone />
+    </div>
+  );
+}
+
+/** Managed Services clients as a read-only address book the phone keeps in sync (CardDAV, via DAVx⁵). */
+function ContactsOnPhone() {
+  const [d, setD] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const call = async (action) => {
+    setBusy(action); setErr("");
+    try {
+      const r = await base44.functions.invoke("contactsSync", { action });
+      if (r.data?.error) throw new Error(r.data.error);
+      setD(r.data);
+    } catch (e) { setErr(e?.response?.data?.error || e.message); }
+    setBusy("");
+  };
+  useEffect(() => { call("get"); }, []);
+  if (!d) return err ? <p className="text-sm text-red-600">{err}</p> : null;
+  const when = (t) => t ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  return (
+    <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+      <div className="flex items-center gap-2">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex-1">Contacts on your phone</p>
+        <span className={`text-xs px-2 py-0.5 rounded-full border ${d.enabled ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-muted text-muted-foreground border-border"}`}>{d.enabled ? "On" : "Off"}</span>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Puts your {d.clients} Managed Services clients and their {d.contacts} other contacts on the phone, in their own
+        "Netevo clients" address book. The phone checks for new and changed contacts by itself, and removes ones that
+        stop being Managed Services. It's read-only: change contacts here in the PSA.
+      </p>
+      {d.enabled && (
+        <div className="space-y-3">
+          <CopyLine label="Base URL" value={d.server} />
+          <CopyLine label="User name" value={d.username} />
+          {d.password
+            ? <CopyLine label="Password (shown once: put it in DAVx⁵ now)" value={d.password} hint="Copy it into DAVx⁵ now. It isn't shown again; make a new one if you lose it." />
+            : <p className="text-xs text-muted-foreground">Password: set {when(d.set_up_at)}{d.set_up_by ? ` by ${d.set_up_by}` : ""}. Make a new one if you've lost it; the phone then needs the new one.</p>}
+          <p className="text-xs text-muted-foreground">{d.last_sync_at ? `Phone last synced ${when(d.last_sync_at)}.` : "No phone has synced yet."}</p>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={!!busy} onClick={() => { if (!d.enabled || window.confirm("Make a new password? The phone will stop syncing until you enter the new one in DAVx⁵.")) call("setup"); }}>
+          {busy === "setup" ? <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}{d.enabled ? "Make a new password" : "Turn on"}
+        </Button>
+        {d.enabled && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => { if (window.confirm("Turn off? The phone can no longer sync, and DAVx⁵ will say the login failed.")) call("disable"); }}>Turn off</Button>}
+      </div>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <details className="text-sm text-muted-foreground">
+        <summary className="cursor-pointer font-medium text-foreground">Set up on the phone (about 3 minutes)</summary>
+        <ol className="list-decimal ml-5 mt-2 space-y-1">
+          <li>Install <strong>DAVx⁵</strong> from the Play Store (free from F-Droid; small one-off fee on Play).</li>
+          <li>Open it, tap <strong>+</strong>, choose <strong>Login with URL and user name</strong>.</li>
+          <li>Paste the Base URL, user name and password above, then tap <strong>Login</strong>.</li>
+          <li>Leave <em>Contact group method</em> as it is and tap <strong>Create account</strong>.</li>
+          <li>On the <strong>CardDAV</strong> tab, tick <strong>Netevo clients</strong>, then tap the sync button.</li>
+          <li>In DAVx⁵ settings, set the sync interval (e.g. every hour). Allow it to run in the background when asked.</li>
+        </ol>
+        <p className="mt-2">The contacts appear in the phone's Contacts app under the DAVx⁵ account, so caller ID shows the client's name.</p>
+      </details>
     </div>
   );
 }

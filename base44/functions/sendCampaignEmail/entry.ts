@@ -3,6 +3,7 @@ import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { planEmail, scheduledCampaignMessages } from '../../shared/sendTimes.ts';
 import { companyFor } from '../../shared/company.ts';
+import { campaignBudget, limitNote } from '../../shared/emailLimits.ts';
 import { clientName, emailButtons, emailConsent, newToken, preferenceLink, publicBase, publicFileUrls } from '../../shared/campaign.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
@@ -106,10 +107,12 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpt
     const r: any = await resend.emails.send({
       from: `${OUR.company_trading_name || 'Netevo'} <${FROM_EMAIL}>`,
       to: email, subject, html: bodyHtml,
-      headers: { 'List-Unsubscribe': `<${unsubLink}&one=1>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+      headers: { 'List-Unsubscribe': `<${unsubLink}&one=1>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click', ...(o.ticket_id ? { 'X-PSA-Urgent': '1' } : {}) },  // ticket updates: never held back
     });
     if (r?.error) throw Object.assign(new Error(r.error.message || String(r.error)), { name: r.error.name || 'Error' });
-    await sr.entities.CampaignSend.update(sendLog.id, { status: 'sent', sent_at: new Date().toISOString(), resend_id: r?.data?.id || null });
+    // Spaced out from another email to the same person: it's delivered later (server/lib/emailguard.ts).
+    const deliverAt = (globalThis as any).__psaEmailScheduled?.get(r?.data?.id) || new Date().toISOString();
+    await sr.entities.CampaignSend.update(sendLog.id, { status: 'sent', sent_at: deliverAt, resend_id: r?.data?.id || null });
     sr.entities.ClientCommsLog.create({
       client_id: client.id, channel: 'Email', direction: 'Outbound', subject,
       body: bodyHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').substring(0, 500),
@@ -123,11 +126,11 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpt
 }
 
 /** Record a client the send never reached (quota used up), so it can be retried later. */
-async function logUnsent(sr: any, template: any, client: any, o: SendOpts) {
+async function logUnsent(sr: any, template: any, client: any, o: SendOpts, note = QUOTA_NOTE) {
   const name = clientName(client);
   await sr.entities.CampaignSend.create({
     template_id: template.id, template_name: template.name, client_id: client.id, client_name: name,
-    recipient_email: String(client.email || '').trim() || '(none)', recipient_name: name, status: 'failed', error: QUOTA_NOTE,
+    recipient_email: String(client.email || '').trim() || '(none)', recipient_name: name, status: 'failed', error: note,
     trigger_type: o.trigger_type || 'manual', audience_id: o.audience_id || null, audience_name: o.audience_name || null,
     batch_id: o.batch_id || null, post_id: template.post_id || null, soft_opt_in: !!o.soft_opt_in, open_count: 0, click_count: 0,
   });
@@ -138,6 +141,9 @@ async function clearOldFailures(sr: any, templateId: string, clientId: string, k
   const old = await sr.entities.CampaignSend.filter({ template_id: templateId, client_id: clientId, status: 'failed' }).catch(() => []);
   for (const f of old) if (f.id !== keepId) await sr.entities.CampaignSend.delete(f.id).catch(() => {});
 }
+
+/** Admins and managers hear when the month's email usage passes the warning level. */
+let notifyAdmins: (msg: string) => Promise<void> = async () => {};
 
 /** A post's template may only go out once the post is approved. */
 async function postBlock(sr: any, template: any): Promise<string | null> {
@@ -164,6 +170,10 @@ Deno.serve(async (req) => {
   }
   if (user && !['admin', 'manager', 'sales'].includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const OUR = await companyFor(base44);
+  notifyAdmins = async (msg: string) => {
+    const staff = (await sr.entities.User.list('-created_date', 200).catch(() => [])).filter((u: any) => !u.disabled && ['admin', 'manager'].includes(u.role));
+    for (const u of staff) await sr.entities.Notification.create({ user_email: u.email, type: 'system_alert', is_read: false, title: 'Email allowance', message: `${msg} Campaign sending stops when only the reserve for ticket and invoice emails is left.`, link: '/settings?tab=email_limits' }).catch(() => {});
+  };
 
   // ── One client (auto-trigger, quiet-hours queue, older callers) ──────────
   if (action === 'send') {
@@ -175,6 +185,8 @@ Deno.serve(async (req) => {
     if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
     const blockOne = await postBlock(sr, template);
     if (blockOne) return Response.json({ success: false, error: blockOne });
+    const b1 = await campaignBudget(sr, notifyAdmins);
+    if (b1.campaign_left === 0) return Response.json({ success: false, error: limitNote(b1.reason), quota: true });
     const one = await sendOne(sr, OUR, template, client, { ticket_id, trigger_type });
     if (one.success) await markPostSent(sr, template);
     return Response.json(one);
@@ -212,11 +224,17 @@ Deno.serve(async (req) => {
     }
     const results: any[] = [];
     let quotaStopped = false;
+    // Our own limits (Settings → Email Limits): stop before Resend's allowance, keeping the reserve for ticket and invoice emails.
+    const budget = await campaignBudget(sr, notifyAdmins);
+    let left = budget.campaign_left ?? Infinity;
+    const gap = Math.ceil(1000 / budget.limits.rate_per_second);
+    let note = QUOTA_NOTE;
     for (const c of clients) {
       const o = { trigger_type, audience_id, audience_name, batch_id, soft_opt_in: !!soft_opt_in, is_customer: customers.has(c.id) };
+      if (!quotaStopped && left <= 0 && !reached.has(c.id)) { quotaStopped = true; note = limitNote(budget.reason); }
       if (quotaStopped) {
-        if (!retry) await logUnsent(sr, template, c, o); // a retry keeps the earlier failed row instead
-        results.push({ client_id: c.id, success: false, error: QUOTA_NOTE, quota: true });
+        if (!retry) await logUnsent(sr, template, c, o, note); // a retry keeps the earlier failed row instead
+        results.push({ client_id: c.id, success: false, error: note, quota: true });
         continue;
       }
       if (reached.has(c.id)) { if (retry) await clearOldFailures(sr, template_id, c.id); results.push({ client_id: c.id, success: true, already_sent: true }); continue; }
@@ -224,10 +242,11 @@ Deno.serve(async (req) => {
       if (retry) await clearOldFailures(sr, template_id, c.id, r.send_id);
       results.push(r);
       if (r.quota) { quotaStopped = true; continue; }
-      await sleep(550); // Resend allows 2 requests a second
+      if (r.success) left--;
+      await sleep(gap); // sending speed from Settings → Email Limits
     }
     if (results.some((r: any) => r.success && !r.already_sent)) await markPostSent(sr, template);
-    return Response.json({ success: true, results, quota_stopped: quotaStopped });
+    return Response.json({ success: true, results, quota_stopped: quotaStopped, stop_reason: quotaStopped ? note : undefined });
   }
 
   // ── When each client would get it: now, at a set time, or at the best time ──
@@ -244,7 +263,11 @@ Deno.serve(async (req) => {
     for (let i = 0; i < ids.length; i += 500) clients.push(...await sr.entities.Client.filter({ id: { $in: ids.slice(i, i + 500) } }, '-created_date', 500));
     const plan = await planEmail(sr, clients, mode, at);
     const summary = plan.slots.map((s) => ({ at: s.at, count: s.client_ids.length, personal: s.personal }));
-    if (action === 'plan') return Response.json({ success: true, mode, slots: summary, personal: plan.personal, pushed: plan.pushed, cap: plan.cap, total: clients.length });
+    if (action === 'plan') {
+      const b = await campaignBudget(sr).catch(() => null);
+      return Response.json({ success: true, mode, slots: summary, personal: plan.personal, pushed: plan.pushed, cap: plan.cap, total: clients.length,
+        budget: b ? { campaign_left: b.campaign_left, reason: b.reason, used: b.usage.count, allowance: b.limits.monthly_allowance } : null });
+    }
     if (!['admin', 'manager', 'sales'].includes(user?.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
     const block = await postBlock(sr, template);
     if (block) return Response.json({ success: false, error: block });

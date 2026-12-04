@@ -5,14 +5,19 @@ import { X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function SecureCredentialFormModal({ credential, clientId, ticketId, onClose, onSave }) {
+const ALL_CRED_TYPES = ["Login", "Email", "Portal", "Windows Login", "Microsoft 365", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"];
+
+// contacts / assets are optional: when passed, the form offers "Linked contact" / "Linked asset" pickers.
+export default function SecureCredentialFormModal({ credential, clientId, ticketId, contacts, assets, defaultType = "Login", onClose, onSave }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [form, setForm] = useState(
     credential || {
       client_id: clientId || "",
       ticket_id: ticketId || "",
       name: "",
-      credential_type: "Login",
+      credential_type: defaultType,
+      contact_id: "",
+      asset_id: "",
       username: "",
       encrypted_password: "",
       url: "",
@@ -80,15 +85,15 @@ export default function SecureCredentialFormModal({ credential, clientId, ticket
             <label className="text-xs font-medium text-muted-foreground block mb-1">Type *</label>
             <select value={form.credential_type} onChange={e => set("credential_type", e.target.value)}
               className="w-full bg-background border border-input rounded-md text-foreground text-sm px-3 py-2">
-              {["Login", "Windows Login", "Microsoft 365", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"].map(t => (
+              {(ALL_CRED_TYPES.includes(form.credential_type) ? ALL_CRED_TYPES : [form.credential_type, ...ALL_CRED_TYPES]).map(t => (
                 <option key={t}>{t}</option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground block mb-1">Username</label>
-            <Input value={form.username} onChange={e => set("username", e.target.value)} placeholder="Optional" />
+            <label className="text-xs font-medium text-muted-foreground block mb-1">Username / Email</label>
+            <Input value={form.username || ""} onChange={e => set("username", e.target.value)} placeholder="Optional" />
           </div>
 
           <div>
@@ -104,12 +109,36 @@ export default function SecureCredentialFormModal({ credential, clientId, ticket
 
           <div>
             <label className="text-xs font-medium text-muted-foreground block mb-1">URL / Host</label>
-            <Input value={form.url} onChange={e => set("url", e.target.value)} placeholder="Optional" />
+            <Input value={form.url || ""} onChange={e => set("url", e.target.value)} placeholder="Optional" />
           </div>
+
+          {contacts && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1">Linked contact</label>
+              <select value={form.contact_id || ""} onChange={e => set("contact_id", e.target.value)}
+                className="w-full bg-background border border-input rounded-md text-foreground text-sm px-3 py-2">
+                <option value="">None</option>
+                {contacts.map(c => (
+                  <option key={c.id} value={c.id}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || c.full_name || c.name || c.email || c.id}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {assets && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1">Linked asset</label>
+              <select value={form.asset_id || ""} onChange={e => set("asset_id", e.target.value)}
+                className="w-full bg-background border border-input rounded-md text-foreground text-sm px-3 py-2">
+                <option value="">None (client-wide)</option>
+                {assets.map(a => <option key={a.id} value={a.id}>{a.name || a.id}</option>)}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="text-xs font-medium text-muted-foreground block mb-1">Notes</label>
-            <textarea value={form.notes} onChange={e => set("notes", e.target.value)} placeholder="Optional"
+            <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} placeholder="Optional"
               className="w-full bg-background border border-input rounded-md text-foreground text-sm px-3 py-2 resize-none h-16" />
           </div>
         </div>

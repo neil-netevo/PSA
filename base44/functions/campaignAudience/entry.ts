@@ -1,6 +1,7 @@
 // Staff: audience counts and member lists, consent recording, and opt-in links.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { giveConsent, preferenceLink, resolveAudience, withdrawConsent } from '../../shared/campaign.ts';
+import { clearBounce } from '../../shared/emailSuppression.ts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -65,6 +66,9 @@ Deno.serve(async (req) => {
 
   // Clear the bounced flag after the address has been corrected
   if (action === 'clear_bounce') {
+    // Also takes the address off the bounce list, so invoices and tickets go to it again.
+    const [c] = await sr.entities.Client.filter({ id: body.client_id });
+    if (c) await clearBounce(sr, c.email_bounced_address || c.email || '', user?.email || 'staff');
     await sr.entities.Client.update(body.client_id, { email_bounced: false });
     return Response.json({ ok: true });
   }

@@ -1,3 +1,4 @@
+import { normaliseW3w, isW3w } from "@/lib/what3words";
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
@@ -13,7 +14,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
   const [tab, setTab] = useState("details");
   const [form, setForm] = useState(client || {
     company_name: "", first_name: "", last_name: "", email: "", phone: "", home_phone: "", mobile: "",
-    address_line1: "", address_line2: "", city: "", county: "", postcode: "", country: "UK", location: "",
+    address_line1: "", address_line2: "", city: "", county: "", postcode: "", what3words: "", country: "UK", location: "",
     client_type: "Break/Fix", status: "Active", payment_terms: "Immediate", parent_client_id: "",
     sms_opt_in: false, email_opt_in: false, newsletter_opt_in: false, gdpr_consent: false,
     archived: false, tax_rate: "", notes: "", custom_notes: ""
@@ -89,7 +90,13 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
       company_name,
       tax_rate: form.tax_rate === "" || form.tax_rate === null || form.tax_rate === undefined ? null : Number(form.tax_rate),
       credit_limit: form.credit_limit === "" || form.credit_limit === null || form.credit_limit === undefined ? null : Number(form.credit_limit),
+      what3words: normaliseW3w(form.what3words),
     };
+    if (form.what3words && !isW3w(form.what3words)) {
+      setSaveError("what3words should be three words separated by dots, like ///filled.count.soap");
+      setSaving(false);
+      return;
+    }
     if (client?.id) {
       await base44.entities.Client.update(client.id, sanitized);
       setSaving(false);
@@ -104,7 +111,8 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
         }, 0);
         ref = String(maxRef + 1);
       }
-      const created = await base44.entities.Client.create({ ...sanitized, client_ref: ref });
+      const today = new Date().toISOString().slice(0, 10);
+      const created = await base44.entities.Client.create({ ...sanitized, client_ref: ref, customer_since: sanitized.customer_since || today, customer_since_source: sanitized.customer_since ? (sanitized.customer_since_source || "entered") : "date added to the PSA" });
       setSaving(false);
       onSave(created, { openNewTicket });
     }
@@ -229,6 +237,14 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 {form.client_type === "Managed Services" && <p className="text-xs text-muted-foreground mt-1">Includes the daily IT service status email, sent to the email address above.</p>}
               </div>
               <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Customer Since</label>
+                <Input type="date" value={String(form.customer_since || "").slice(0, 10)} max={new Date().toISOString().slice(0, 10)}
+                  onChange={e => setForm(f => ({ ...f, customer_since: e.target.value, customer_since_source: "entered" }))} className="text-sm" />
+                {form.customer_since_source && form.customer_since_source !== "entered" && (
+                  <p className="text-xs text-muted-foreground mt-1">{form.customer_since_source === "date added to the PSA" ? "The date they were added to the PSA." : `Worked out from their ${form.customer_since_source}.`} Change it if you know the real date.</p>
+                )}
+              </div>
+              <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Client Category</label>
                 <select value={form.client_category || ""} onChange={e => set("client_category", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   <option value="">— Select —</option>
@@ -308,7 +324,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 <label className="text-xs text-muted-foreground mb-1 block">Address 2</label>
                 <Input value={form.address_line2 || ""} onChange={e => set("address_line2", e.target.value)} className="text-sm" />
               </div>
-              {[["city", "Town"], ["county", "County"], ["postcode", "Postcode"], ["country", "Country"], ["location", "Location / Site"]].map(([k, l]) => (
+              {[["city", "Town"], ["county", "County"], ["postcode", "Postcode"], ["what3words", "what3words (///word.word.word)"], ["country", "Country"], ["location", "Location / Site"]].map(([k, l]) => (
                 <div key={k}>
                   <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
                   <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />

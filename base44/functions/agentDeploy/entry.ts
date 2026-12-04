@@ -4,6 +4,7 @@ import { apiGetAll, apiPost, NetLockApiError } from '../../shared/netlockApi.ts'
 import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
 import { companyFor, companyLine } from '../../shared/company.ts';
 import { LEGACY_TOOLS } from '../../shared/legacyTools.ts';
+import { quietStatus } from '../../shared/quietHours.ts';
 import {
   approvePending, ensureClientTenant, findNetlockPackage, installerBase, linkProblem, linkUrls, newToken, THREATDOWN_DETECT, threatdownPushScript,
 } from '../../shared/agentDeploy.ts';
@@ -13,6 +14,11 @@ import {
 // console needs opening. The customer-facing side is getAgentInstaller.
 //
 // actions: status | create | email | revoke | approve | pushThreatdown
+//
+// Emails observe quiet hours (Settings → Quiet Hours): one sent then is held in ScheduledMessage and
+// sent when they end, unless the sender ticks "Send now" (_skip_quiet_hours). The held email comes
+// back from processQuietHoursQueue without a user, so it carries a one-off send_key that must match
+// the one saved on the link.
 
 const WRITERS = ['admin', 'manager', 'technician'];
 const HAS_TD = /malwarebytes|threatdown/i;
@@ -28,11 +34,17 @@ const publicLink = (d: any, base: string) => ({
 Deno.serve(async (req) => {
   const b = createClientFromRequest(req);
   const user = await b.auth.me().catch(() => null);
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!WRITERS.includes(user.role)) return Response.json({ success: false, error: 'Only technicians, managers and admins can deploy agents.' }, { status: 403 });
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
   const db = b.asServiceRole.entities;
+  // A held install email being sent after quiet hours (no user): only with the key saved on its link.
+  let queuedSend = false;
+  if (body.action === 'email' && body.send_key) {
+    const [d] = body.deployment_id ? await db.AgentDeployment.filter({ id: body.deployment_id }).catch(() => []) : [];
+    queuedSend = !!d?.queued_send_key && d.queued_send_key === body.send_key;
+  }
+  if (!user && !queuedSend) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!queuedSend && !WRITERS.includes(user.role)) return Response.json({ success: false, error: 'Only technicians, managers and admins can deploy agents.' }, { status: 403 });
   const base = installerBase(req);
 
   const loadClient = async (id: string) => {
@@ -148,13 +160,28 @@ Deno.serve(async (req) => {
       if (p) throw new Error(p);
       const to = String(body.to || '').split(/[,;\s]+/).map((s) => s.trim()).filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s));
       if (!to.length) throw new Error('Enter an email address.');
+      // Quiet hours: hold it until they end, unless the sender chose to send now.
+      if (!queuedSend && !body._skip_quiet_hours) {
+        const qh = await quietStatus(b.asServiceRole);
+        if (qh.quiet) {
+          // Several held emails for one link share its key.
+          const send_key = dep.queued_send_key || crypto.randomUUID();
+          if (!dep.queued_send_key) await db.AgentDeployment.update(dep.id, { queued_send_key: send_key });
+          await db.ScheduledMessage.create({
+            channel: 'email', send_after: qh.send_after, status: 'pending', queued_by: user?.email || 'system',
+            payload: { _target_function: 'agentDeploy', action: 'email', deployment_id: dep.id, to: to.join(', '), message: body.message || '', send_key, client_id: dep.client_id, subject: 'Install link' },
+          });
+          return Response.json({ success: true, queued: true, send_after: qh.send_after, sent: [], to });
+        }
+      }
       const co = await companyFor(b);
       const name = co.company_trading_name || co.company_name;
       const urls = linkUrls(base, dep.token);
       const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
       const note = body.message ? `<p>${esc(String(body.message)).replace(/\n/g, '<br>')}</p>` : '';
+      const logo = co.company_logo_url ? `<p style="margin:0 0 18px"><img src="${esc(co.company_logo_url)}" alt="${esc(name)}" style="max-height:56px;max-width:220px"></p>` : '';
       const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#222;max-width:560px">
-        <p>Hello,</p>${note}
+        ${logo}<p>Hello,</p>${note}
         <p>${dep.netlock_transfer
           ? `To move your computer's support over to ${esc(name)}, click the button below on each Windows PC and follow the three short steps on the page. It replaces the previous support agent; nothing else on the computer changes.`
           : `To set up ${esc(name)}'s protection and support on your computer, click the button below on each Windows PC and follow the three short steps on the page.`}</p>

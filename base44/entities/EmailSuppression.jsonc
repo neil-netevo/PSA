@@ -1,0 +1,28 @@
+{
+  "name": "EmailSuppression",
+  "type": "object",
+  "properties": {
+    "email": { "type": "string", "title": "Address (lower case)" },
+    "active": { "type": "boolean", "title": "Emails to it are skipped" },
+    "kind": { "type": "string", "title": "Last problem", "enum": ["hard", "soft", "invalid", "suppressed", "failed", "complaint"] },
+    "reason": { "type": "string", "title": "Reason" },
+    "hard_count": { "type": "number", "title": "Hard bounces" },
+    "soft_count": { "type": "number", "title": "Temporary bounces since last cleared" },
+    "first_at": { "type": "string", "title": "First problem" },
+    "last_at": { "type": "string", "title": "Last problem" },
+    "last_subject": { "type": "string", "title": "Last email that bounced" },
+    "client_ids": { "type": "array", "title": "Clients with this address", "items": { "type": "string" } },
+    "history": { "type": "array", "title": "Recent problems", "items": { "type": "object" } },
+    "skipped_count": { "type": "number", "title": "Emails skipped since" },
+    "last_skipped_at": { "type": "string", "title": "Last skipped" },
+    "cleared_at": { "type": "string", "title": "Cleared" },
+    "cleared_by": { "type": "string", "title": "Cleared by" }
+  },
+  "required": ["email"],
+  "rls": {
+    "create": { "user_condition": { "role": ["admin", "manager"] } },
+    "read": { "user_condition": { "role": ["admin", "manager", "technician", "sales"] } },
+    "update": { "user_condition": { "role": ["admin", "manager"] } },
+    "delete": { "user_condition": { "role": ["admin"] } }
+  }
+}

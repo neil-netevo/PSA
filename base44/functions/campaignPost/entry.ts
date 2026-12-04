@@ -3,6 +3,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor } from '../../shared/company.ts';
 import { articleUrl, describeRules, slugify } from '../../shared/campaign.ts';
+import { learnContent, learnedBrief, scoreAndSave } from '../../shared/contentScore.ts';
 
 const STAFF = ['admin', 'manager', 'sales'];
 // Reviewers: admins, plus anyone with "Campaign reviewer" ticked in Users.
@@ -63,6 +64,8 @@ Deno.serve(async (req) => {
   // Ask Claude for some or all channel versions.
   const generate = async (ctx: { headline: string; summary?: string; why?: string; sources?: any[]; audience?: any; brief?: string; instructions?: string; current?: any }, parts: string[]) => {
     const OUR = await companyFor(base44);
+    // Write the subject and opening the way our clients have responded to best.
+    const steer = learnedBrief(await learnContent(sr).catch(() => null)).replace('Favour ideas like the ones that did well.', 'Write the subject line, preview and opening in the style that got opened and clicked most.');
     const props: any = {}; for (const k of parts) props[k] = PART_SCHEMAS[k];
     const schema = { type: 'object', properties: { ...props, title: { type: 'string', description: 'Internal title for the post' } }, required: [...parts, 'title'] };
     const prompt = `Write marketing content for ${OUR.company_trading_name}, a UK IT support company. Phone ${OUR.company_phone || ''}, website ${OUR.website_url || ''}.
@@ -71,6 +74,7 @@ UK English, plain and warm, accurate, no hype or scare tactics. Use the placehol
 Topic: ${ctx.headline}
 ${ctx.summary ? `Summary: ${ctx.summary}\n` : ''}${ctx.why ? `Why it suits the audience: ${ctx.why}\n` : ''}${ctx.brief ? `Brief from staff: ${ctx.brief}\n` : ''}Audience: ${ctx.audience ? `${ctx.audience.name}: ${describeRules(ctx.audience.rules || {})}` : 'all clients'}
 ${ctx.sources?.length ? `Sources (check facts against these):\n${ctx.sources.map((s: any) => `- ${s.title}: ${s.url}`).join('\n')}\n` : ''}${ctx.current ? `Current draft, to improve rather than replace wholesale:\n${JSON.stringify(ctx.current).slice(0, 6000)}\n` : ''}${ctx.instructions ? `Changes asked for: ${ctx.instructions}\n` : ''}
+${steer ? `\n${steer}\n` : ''}
 Check any facts, dates and figures on the web before using them. Write these parts: ${parts.join(', ')}.`;
     return await sr.integrations.Core.InvokeLLM({ prompt, response_json_schema: schema, add_context_from_internet: true }) as any;
   };
@@ -173,6 +177,7 @@ Check any facts, dates and figures on the web before using them. Write these par
         sources: idea?.sources || [], topics: idea?.topics || [], evergreen: false, reuse_gap_months: 12, comments: [], read_count: 0,
       });
       if (idea) await sr.entities.ContentIdea.update(idea.id, { status: 'used', post_id: post.id });
+      await scoreAndSave(sr, { post_ids: [post.id] }).catch(() => {});
       if (action === 'from_briefing') {
         const [b] = await sr.entities.DailyBriefing.filter({ id: body.briefing_id });
         const sections = b.sections.map((sec: any, si: number) => si !== body.section ? sec : { ...sec, items: sec.items.map((x: any, ii: number) => ii === body.item ? { ...x, post_id: post.id } : x) });
@@ -206,6 +211,8 @@ Check any facts, dates and figures on the web before using them. Write these par
         upd.comments = [...(p.comments || []), { by: user.full_name || user.email, at: now(), text: 'Edited after review, so it needs approving again.', system: true }];
         if (p.template_id) await sr.entities.CampaignTemplate.update(p.template_id, { is_active: false }).catch(() => {});
       }
+      // A new title or subject needs scoring again.
+      if (p.score && (('title' in upd && upd.title !== p.title) || ('email' in upd && (upd.email?.subject !== p.email?.subject || upd.email?.preview !== p.email?.preview)))) upd.score = { ...p.score, stale: true };
       await sr.entities.Post.update(p.id, upd);
       return Response.json({ success: true, status: upd.status || p.status });
     }

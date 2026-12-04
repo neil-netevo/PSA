@@ -1,3 +1,4 @@
+import { customerFor, customerForShort, customerSinceDate } from "@/lib/customerSince";
 import { useMobileFold, FoldBar } from "@/components/layout/MobileFold";
 import { Users } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
@@ -31,6 +32,7 @@ const DEFAULT_CLIENT_COLUMNS = [
   { key: "status", label: "Status", width: 100 },
   { key: "netlock_tenant_id", label: "NetLock Tenant", width: 140 },
   { key: "city", label: "City", width: 120 },
+  { key: "customer_since", label: "Customer Since", width: 150 },
   { key: "created_date", label: "Date Created", width: 130, visible: false },
   { key: "updated_date", label: "Date Modified", width: 130, visible: false },
   { key: "postcode", label: "Postcode", width: 100, visible: false },
@@ -168,7 +170,8 @@ export default function Clients() {
       .filter(c => filterCategory === "All" || c.client_category === filterCategory)
       .filter(c => !tagFilter || (c.tags || []).includes(tagFilter))
       .sort((a, b) => {
-        const av = a[sortField] || ""; const bv = b[sortField] || "";
+        const val = (c) => sortField === "customer_since" ? String(c.customer_since || c.created_date || "").slice(0, 10) : c[sortField] || "";
+        const av = val(a); const bv = val(b);
         return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
       });
   }, [clients, search, filterType, filterCategory, tagFilter, showArchived, sortField, sortDir]);
@@ -548,6 +551,7 @@ export default function Clients() {
                       );
                     }
                     if (col.key === "city") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.city || "-"}</td>;
+                    if (col.key === "customer_since") { const d = customerSinceDate(c); return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`} title={d ? `Customer ${customerFor(c)}` : ""}>{d ? `${d.toLocaleDateString("en-GB", { month: "short", year: "numeric" })} · ${customerForShort(c)}` : "-"}</td>; }
                     if (col.key === "created_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{c.created_date ? new Date(c.created_date).toLocaleDateString("en-GB") : "-"}</td>;
                     if (col.key === "updated_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{c.updated_date ? new Date(c.updated_date).toLocaleDateString("en-GB") : "-"}</td>;
                     if (col.key === "postcode") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.postcode || "-"}</td>;

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Copy, Check, Mail, Link2, Loader2, ShieldPlus, Ban, UserCheck } from "lucide-react";
 import { Modal, Field, Result, Pill, Select, ConfirmButton } from "@/components/rmm/rmmUi";
+import QuietHoursNotice, { useQuietHours, sentText } from "@/components/shared/QuietHoursNotice";
 
 // Client page → Security → "Deploy agents". One link installs NetLock RMM + ThreatDown on a
 // Windows PC; the PSA does the NetLock / ThreatDown side (see functions/agentDeploy).
@@ -34,6 +35,8 @@ function LinkCard({ link, contacts, onChanged, setResult }) {
   const [to, setTo] = useState(contacts[0] || "");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState("");
+  const qh = useQuietHours();
+  const [sendNow, setSendNow] = useState(false);
   const live = !link.problem;
   const run = async (what, fn) => {
     setBusy(what); setResult(null);
@@ -77,10 +80,11 @@ function LinkCard({ link, contacts, onChanged, setResult }) {
             <datalist id={`contacts-${link.id}`}>{contacts.map((c) => <option key={c} value={c} />)}</datalist>
             <Input className="h-8 text-sm" placeholder="Optional note" value={msg} onChange={(e) => setMsg(e.target.value)} />
             <Button size="sm" className="h-8" disabled={!to || !!busy}
-              onClick={() => run("email", async () => { const r = await call("email", { deployment_id: link.id, to, message: msg }); return `Sent to ${r.sent.join(", ")}`; })}>
+              onClick={() => run("email", async () => { const r = await call("email", { deployment_id: link.id, to, message: msg, ...(qh?.quiet && sendNow ? { _skip_quiet_hours: true } : {}) }); return sentText(r); })}>
               {busy === "email" ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Mail className="h-3 w-3 mr-1" />}Email
             </Button>
           </div>
+          <QuietHoursNotice qh={qh} sendNow={sendNow} onSendNow={setSendNow} />
           {link.sent_to && <div className="text-xs text-muted-foreground">Sent to {link.sent_to}</div>}
         </>
       )}

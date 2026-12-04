@@ -3,7 +3,7 @@
 //   /functions/campaignTrack?t=<token>&l=<n> → 302 to the n-th link of that email, counts a click
 // Only links stored on the send can be redirected to, so this is not an open redirect.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { articleUrl, publicBase } from '../../shared/campaign.ts';
+import { articleUrl, isScannerClick, publicBase } from '../../shared/campaign.ts';
 
 const GIF = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), (c) => c.charCodeAt(0));
 const pixel = () => new Response(GIF, { headers: { 'content-type': 'image/gif', 'cache-control': 'no-store, max-age=0' } });
@@ -61,9 +61,11 @@ Deno.serve(async (req) => {
 
   const target = (send.links || [])[Number(li)];
   if (!target) return Response.redirect(fallback, 302);
+  // A link checker: send it on, but don't count it as the client clicking (or opening).
+  const scanner = isScannerClick({ type: 'click', at: now }, send.sent_at);
   await Promise.all([
-    sr.entities.CampaignEvent.create({ ...base, type: 'click', url: target }),
-    sr.entities.CampaignSend.update(send.id, {
+    sr.entities.CampaignEvent.create({ ...base, type: 'click', url: target, ...(scanner ? { scanner: true } : {}) }),
+    scanner ? sr.entities.CampaignSend.update(send.id, { scanner_click_count: (send.scanner_click_count || 0) + 1 }) : sr.entities.CampaignSend.update(send.id, {
       click_count: (send.click_count || 0) + 1, first_clicked_at: send.first_clicked_at || now, last_clicked_url: target,
       // A click means it was opened, even if images were blocked.
       first_opened_at: send.first_opened_at || now, open_count: Math.max(send.open_count || 0, 1),

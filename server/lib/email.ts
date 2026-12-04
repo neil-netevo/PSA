@@ -3,7 +3,7 @@
 import { config, log } from "./config.ts";
 import { HttpError } from "./util.ts";
 
-export async function sendEmail(p: { to: string | string[]; subject: string; body: string; from_name?: string; reply_to?: string }) {
+export async function sendEmail(p: { to: string | string[]; subject: string; body: string; from_name?: string; reply_to?: string; urgent?: boolean }) {
   if (!config.resendApiKey || !config.resendFrom) {
     throw new HttpError(503, "Email is not configured (set RESEND_API_KEY and RESEND_FROM_EMAIL in .env)");
   }
@@ -20,6 +20,7 @@ export async function sendEmail(p: { to: string | string[]; subject: string; bod
       from, to, subject: String(p.subject ?? ""),
       ...(isHtml ? { html: body } : { text: body }),
       ...(p.reply_to ? { reply_to: p.reply_to } : {}),
+      ...(p.urgent ? { headers: { "X-PSA-Urgent": "1" } } : {}),
     }),
   });
   const j = await r.json().catch(() => ({}));
@@ -41,7 +42,7 @@ const page = (title: string, text: string, link: string, label: string) => `
 export async function sendInvite(email: string, token: string) {
   const link = `${config.appUrl}/login?invite=${token}`;
   return await sendEmail({
-    to: email, from_name: config.appName, subject: `You've been invited to ${config.appName}`,
+    urgent: true, to: email, from_name: config.appName, subject: `You've been invited to ${config.appName}`,
     body: page(`Welcome to ${config.appName}`, "An account has been created for you. Choose a password to sign in. This link works for 7 days.", link, "Set your password"),
   });
 }
@@ -49,7 +50,7 @@ export async function sendInvite(email: string, token: string) {
 export async function sendReset(email: string, token: string) {
   const link = `${config.appUrl}/login?reset=${token}`;
   return await sendEmail({
-    to: email, from_name: config.appName, subject: `Reset your ${config.appName} password`,
+    urgent: true, to: email, from_name: config.appName, subject: `Reset your ${config.appName} password`,
     body: page("Password reset", "Someone asked to reset the password for this account. If it was you, use the button below within 2 hours. If not, ignore this email.", link, "Choose a new password"),
   });
 }

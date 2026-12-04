@@ -240,6 +240,7 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
                   >
                     <Eye className="h-3 w-3" />
                   </Button>
+                  {user?.role === "admin" && (
                   <Button
                     size="icon"
                     variant="ghost"
@@ -249,6 +250,7 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
                   >
                     <Trash2 className="h-3 w-3" />
                   </Button>
+                  )}
                 </div>
               </div>
 

@@ -72,7 +72,7 @@ export default function ClientMarketingPanel({ client, onChanged }) {
               {client.marketing_opt_out_at && client.marketing_email_opt_out && ` · unsubscribed ${fmt(client.marketing_opt_out_at)}`}
             </p>
             {client.email_bounced && (
-              <p className="text-xs text-red-600 mt-1">Emails to this address bounced. <button className="underline" onClick={clearBounce}>Clear after fixing the address</button></p>
+              <p className="text-xs text-red-600 mt-1">Emails to {client.email_bounced_address || "this address"} bounced{client.email_bounce_reason ? ` (${client.email_bounce_reason})` : ""}, so no emails (campaigns, invoices or tickets) are sent to it. Change the email address, or <button className="underline" onClick={clearBounce}>clear the bounce</button> if the mailbox is working again.</p>
             )}
           </div>
         </div>

@@ -23,6 +23,7 @@ import BusinessStatusReport from "@/components/reports/BusinessStatusReport";
 import { fetchAll } from "@/lib/fetchAll";
 import { resolveUnitCost } from "@/lib/supplierCost";
 import { formatDate } from "@/lib/utils";
+import { currentTicketType, loadTicketTypeAliases } from "@/hooks/useTicketTypes";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -124,6 +125,9 @@ export default function Reports() {
   const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().split("T")[0]);
 
   useEffect(() => { loadFinancialYearConfig(base44).then(setFyConfig); }, []);
+  // Renamed ticket types: re-render once the old → new names are known.
+  const [, setTicketTypeAliasesLoaded] = useState(false);
+  useEffect(() => { loadTicketTypeAliases().then(() => setTicketTypeAliasesLoaded(true)); }, []);
 
   const toggleVat = () => {
     const next = !showVatInc;
@@ -401,7 +405,7 @@ export default function Reports() {
     name: s, value: filteredInvoices.filter(i => i.status === s).length
   })).filter(d => d.value > 0);
 
-  const tickByType = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(t => ({
+  const tickByType = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(currentTicketType).map(t => ({
     name: t.split(" ")[0], count: filteredTickets.filter(tk => tk.ticket_type === t).length
   }));
 

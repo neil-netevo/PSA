@@ -36,17 +36,23 @@
         var CURRENT_STAMP = '2026070701';
         var storedStamp = sessionStorage.getItem(STAMP_KEY);
 
+        // Reload with the same address plus _v (keeping ?t=, ?code= and the rest: email links depend on them).
+        var bust = function() {
+          var u = new URL(window.location.href);
+          u.searchParams.set('_v', CURRENT_STAMP);
+          window.location.replace(u.toString());
+        };
         if (storedStamp !== CURRENT_STAMP) {
           sessionStorage.setItem(STAMP_KEY, CURRENT_STAMP);
           // Clear all caches and force a hard reload
           if ('caches' in window) {
             caches.keys().then(function(names) {
               Promise.all(names.map(function(n) { return caches.delete(n); })).finally(function() {
-                window.location.replace(window.location.href.split('?')[0] + '?_v=' + CURRENT_STAMP);
+                bust();
               });
             });
           } else {
-            window.location.replace(window.location.href.split('?')[0] + '?_v=' + CURRENT_STAMP);
+            bust();
           }
         }
       })();

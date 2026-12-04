@@ -84,7 +84,7 @@ export default function SendTimesTab() {
               <span className="font-medium">Campaign emails a day</span>
               <Input type="number" min={0} disabled={ro} value={cfg.email_daily_cap} onChange={(ev) => up({ email_daily_cap: Number(ev.target.value) })} className="h-8 w-28" />
             </div>
-            <p className="text-xs text-muted-foreground">Bigger send-outs carry on the next day at the same time. Leave room for ticket and invoice emails, which use the same Resend allowance. 0 means no limit.</p>
+            <p className="text-xs text-muted-foreground">Bigger send-outs carry on the next day at the same time. The monthly allowance, the reserve for ticket and invoice emails and the sending speed are in Settings → Email Limits. 0 means no limit.</p>
           </div>
         </div>
 

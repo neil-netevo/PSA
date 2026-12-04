@@ -28,6 +28,7 @@ import Security from "@/pages/Security";
 import SecurityPosture from "@/pages/SecurityPosture";
 import ServiceStatus from "@/pages/ServiceStatus";
 import Briefing from "@/pages/Briefing";
+import MsUpdates from "@/pages/MsUpdates";
 import ManagedServices from "@/pages/ManagedServices";
 import NetworkTools from "@/pages/NetworkTools";
 import ClientChats from "@/pages/ClientChats";
@@ -139,6 +140,7 @@ function AuthenticatedApp() {
         <Route path="/security-posture" element={<SecurityPosture />} />
         <Route path="/service-status" element={<ServiceStatus />} />
         <Route path="/briefing" element={<Briefing />} />
+        <Route path="/ms-updates" element={<MsUpdates />} />
         <Route path="/managed-services" element={<ManagedServices />} />
         <Route path="/network-tools" element={<NetworkTools />} />
         <Route path="/client-chats" element={<ClientChats />} />

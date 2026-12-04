@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import LegacyToolsPicker from "@/components/clients/LegacyToolsPicker";
+import QuietHoursNotice, { useQuietHours, sentText } from "@/components/shared/QuietHoursNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -149,13 +150,15 @@ function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const qh = useQuietHours();
+  const [sendNow, setSendNow] = useState(false);
   const send = async () => {
     setBusy(true); setErr("");
     try {
       const made = await deploy({ action: "create", client_id: client.id, service_id: service.id, netlock: plan.netlock, threatdown: plan.threatdown, label: service.plan_name, ...lg.payload });
-      await deploy({ action: "email", deployment_id: made.link.id, to, message });
+      const sent = await deploy({ action: "email", deployment_id: made.link.id, to, message, ...(qh?.quiet && sendNow ? { _skip_quiet_hours: true } : {}) });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
-      onDone(r.service, made.warning);
+      onDone(r.service, [sent.queued ? sentText(sent) : "", made.warning].filter(Boolean).join(" "));
     } catch (e) { setErr(errMsg(e)); }
     setBusy(false);
   };
@@ -166,10 +169,11 @@ function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
       <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Message (optional)</label>
         <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" /></div>
       <LegacyToolsPicker tools={tools} selected={lg.selected} onSelected={lg.setSelected} mode={lg.mode} onMode={lg.setMode} authorised={lg.authorised} onAuthorised={lg.setAuthorised} compact />
+      <QuietHoursNotice qh={qh} sendNow={sendNow} onSendNow={setSendNow} />
       {err && <p className="text-sm text-red-600">{err}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={send} disabled={busy || !to.trim() || lg.blocked}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Sending…</> : "Send"}</Button>
+        <Button onClick={send} disabled={busy || !to.trim() || lg.blocked}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Sending…</> : qh?.quiet && !sendNow ? `Send at ${qh.until}` : qh?.quiet ? "Send now" : "Send"}</Button>
       </div>
     </Modal>
   );
@@ -184,6 +188,8 @@ function TransferModal({ client, service, plan, tools, onClose, onDone }) {
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState("");
+  const qh = useQuietHours();
+  const [sendNow, setSendNow] = useState(false);
   const make = async () => {
     setBusy("make"); setErr("");
     try {
@@ -196,7 +202,7 @@ function TransferModal({ client, service, plan, tools, onClose, onDone }) {
   const copy = async (k, text) => { await navigator.clipboard.writeText(text).catch(() => {}); setCopied(k); setTimeout(() => setCopied(""), 1500); };
   const email = async () => {
     setBusy("email"); setErr(""); setNote("");
-    try { const r = await deploy({ action: "email", deployment_id: link.id, to }); setNote(`Sent to ${r.sent.join(", ")}`); }
+    try { const r = await deploy({ action: "email", deployment_id: link.id, to, ...(qh?.quiet && sendNow ? { _skip_quiet_hours: true } : {}) }); setNote(sentText(r)); }
     catch (e) { setErr(errMsg(e)); }
     setBusy("");
   };
@@ -225,6 +231,7 @@ function TransferModal({ client, service, plan, tools, onClose, onDone }) {
               <Input className="h-8 text-sm" value={to} onChange={e => setTo(e.target.value)} placeholder="customer@example.com" />
               <Button size="sm" className="h-8" disabled={!to.trim() || !!busy} onClick={email}>{busy === "email" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Mail className="h-3.5 w-3.5 mr-1" /> Email</>}</Button>
             </div>
+            <QuietHoursNotice qh={qh} sendNow={sendNow} onSendNow={setSendNow} />
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => copy("link", link.page)}>{copied === "link" ? "Copied" : "Copy link"}</Button>
           </div>
           {note && <p className="text-sm text-emerald-700">{note}</p>}

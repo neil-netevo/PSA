@@ -64,6 +64,7 @@ Deno.serve(async (req) => {
           custom_fields: { ...cf, portal_temp_pin: tempPin, portal_temp_pin_expiry: String(expiry) },
         });
         await resend.emails.send({
+        headers: { 'X-PSA-Urgent': '1' }, // sign-in codes and links: never delayed
           from: FROM_EMAIL,
           to: email,
           subject: 'Set up your Client Portal access',
@@ -141,6 +142,7 @@ Deno.serve(async (req) => {
       });
 
       await resend.emails.send({
+        headers: { 'X-PSA-Urgent': '1' }, // sign-in codes and links: never delayed
         from: FROM_EMAIL,
         to: email,
         subject: 'Your Client Portal PIN Reset',
@@ -327,6 +329,7 @@ Deno.serve(async (req) => {
       const baseUrl = origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : (Deno.env.get('PUBLIC_APP_URL') || Deno.env.get('APP_URL') || '').replace(/\/$/, '');
 
       await resend.emails.send({
+        headers: { 'X-PSA-Urgent': '1' }, // sign-in codes and links: never delayed
         from: FROM_EMAIL,
         to: email,
         subject: 'Confirm Account & Data Deletion Request',
@@ -348,6 +351,7 @@ Deno.serve(async (req) => {
       const staffEmail = Deno.env.get('RESEND_FROM_EMAIL');
       if (staffEmail) {
         await resend.emails.send({
+        headers: { 'X-PSA-Urgent': '1' }, // sign-in codes and links: never delayed
           from: FROM_EMAIL,
           to: staffEmail,
           subject: `Portal Deletion Request: ${client.company_name}`,

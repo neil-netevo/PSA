@@ -23,6 +23,7 @@ import RMMTemplateManager from "@/components/rmm/RMMTemplateManager";
 import TillModeSettings from "@/components/settings/TillModeSettings";
 import EPOSCategorySettings from "@/components/settings/EPOSCategorySettings";
 import EmailDomainSettings from "@/components/settings/EmailDomainSettings";
+import EmailLimitsSettings from "@/components/settings/EmailLimitsSettings";
 import ManufacturerSettings from "@/components/settings/ManufacturerSettings";
 import TicketTypeManager from "@/components/settings/TicketTypeManager";
 import SLAPolicyManager from "@/components/settings/SLAPolicyManager";
@@ -39,7 +40,7 @@ import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
 import { MODULES, useModules } from "@/lib/modules";
-import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car } from "lucide-react";
+import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Gauge, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -150,6 +151,7 @@ export default function Settings() {
 
     { group: "Communication", key: "cli", label: "Phone, SMS & Caller ID", icon: Phone },
     { group: "Communication", key: "email_domains", label: "Email Domains", icon: AtSign },
+    { group: "Communication", key: "email_limits", label: "Email Limits", icon: Gauge },
 
     { group: "Templates", key: "email_templates", label: "Email", icon: Mail },
     { group: "Templates", key: "sms_templates", label: "SMS", icon: MessageSquare },
@@ -341,6 +343,14 @@ export default function Settings() {
 
         {tab === "rmm_templates" && (
           <RMMTemplateManager />
+        )}
+
+        {tab === "email_limits" && (
+          <div className="max-w-3xl">
+            <h2 className="text-lg font-semibold text-foreground mb-1">Email Limits</h2>
+            <p className="text-sm text-muted-foreground mb-4">Your Resend plan, what's been used this month, and how much of it campaigns may use.</p>
+            <EmailLimitsSettings />
+          </div>
         )}
 
         {tab === "email_domains" && (

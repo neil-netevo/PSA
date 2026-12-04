@@ -3,6 +3,7 @@ import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 import { companyFor } from '../../shared/company.ts';
+import { invoiceOutstanding, isVoidInvoice } from '../../shared/invoiceStatus.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -55,13 +56,17 @@ Deno.serve(async (req) => {
     const rows = invoices.map(inv => {
       const amount = parseFloat(inv.total) || 0;
       const paid = parseFloat(inv.amount_paid) || 0;
-      const outstanding = amount - paid;
-      totalAmount += amount;
-      totalPaid += paid;
+      // Paid, cancelled and written-off invoices (any spelling) owe nothing; void ones stay
+      // listed for history but don't count towards the totals.
+      const outstanding = invoiceOutstanding(inv);
+      if (!isVoidInvoice(inv)) {
+        totalAmount += amount;
+        totalPaid += paid;
+      }
       totalOutstanding += outstanding;
 
-      const isOverdue = inv.status === 'Overdue' || (
-        inv.due_date && new Date(inv.due_date) < new Date() && !['Paid', 'Cancelled', 'Write-off'].includes(inv.status)
+      const isOverdue = outstanding > 0 && (
+        inv.status === 'Overdue' || (inv.due_date && new Date(inv.due_date) < new Date())
       );
       const isPaid = inv.status === 'Paid';
       const statusColor = isPaid ? '#16a34a' : isOverdue ? '#dc2626' : inv.status === 'Partial' ? '#d97706' : '#2563eb';

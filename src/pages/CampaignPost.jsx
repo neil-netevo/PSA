@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ScoreBadge, rescore } from "@/components/campaigns/ContentScore";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { ArrowLeft, Save, Send, CheckCircle2, MessageSquare, Wand2, Loader2, ExternalLink, FlaskConical, Archive, Undo2, AlertTriangle } from "lucide-react";
@@ -37,6 +38,7 @@ export default function CampaignPost() {
   const [templates, setTemplates] = useState([]);
   const [tab, setTab] = useState("email");
   const [busy, setBusy] = useState("");
+  const [scoring, setScoring] = useState(false);
   const [msg, setMsg] = useState(null);
   const [instructions, setInstructions] = useState("");
   const [comment, setComment] = useState("");
@@ -129,6 +131,7 @@ export default function CampaignPost() {
             {post.last_sent_at && <>Last sent {fmt(post.last_sent_at)}. </>}
             {post.read_count > 0 && <>{post.read_count} article read{post.read_count !== 1 ? "s" : ""}.</>}
           </p>
+          <div className="mt-2"><ScoreBadge score={post.score} busy={scoring} onRescore={dirty ? undefined : async () => { setScoring(true); try { const s = await rescore("post", post.id); if (s) { setPost(p => ({ ...p, score: s })); setDraft(d => ({ ...d, score: s })); } } catch (e) { flash(e?.response?.data?.error || e.message, "err"); } setScoring(false); }} /></div>
         </div>
         <div className="flex gap-2 flex-wrap items-center">
           {busy && <span className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {busy}</span>}

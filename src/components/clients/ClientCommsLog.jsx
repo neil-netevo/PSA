@@ -1,3 +1,4 @@
+import { myAssigneeName } from "@/lib/assignee";
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -131,22 +132,42 @@ function LogForm({ clientId, client, onSave, onCancel }) {
   const [attachments, setAttachments] = useState([]);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  // Pre-fill recipients from the client record when channel changes
+  // Pre-fill recipients from the client record when the channel changes (or the client loads).
+  // Mobile and phone are often the same number: list it once, or removing one chip removes both.
   useEffect(() => {
     if (!client) return;
-    if (form.channel === "Email") setRecipients(client.email ? [client.email] : []);
-    else if (form.channel === "SMS") setRecipients([client.mobile, client.phone].filter(Boolean));
-  }, [form.channel]);
+    const digits = (v) => String(v || "").replace(/\D/g, "").replace(/^44/, "0");
+    if (form.channel === "Email") setRecipients(client.email ? [client.email.trim()] : []);
+    else if (form.channel === "SMS") {
+      const seen = new Set();
+      setRecipients([client.mobile, client.phone].map((v) => String(v || "").trim()).filter((v) => v && !seen.has(digits(v)) && seen.add(digits(v))));
+    }
+  }, [form.channel, client?.id]);
+
+  const isSendable = (form.channel === "Email" || form.channel === "SMS") && form.direction === "Outbound";
+
+  // Quiet hours: show that a message would be held until they end, with the option to send it now.
+  const [quiet, setQuiet] = useState(null);
+  const [sendNow, setSendNow] = useState(false);
+  useEffect(() => {
+    const check = () => base44.functions.invoke("quietHoursStatus", {}).then((r) => setQuiet(r?.data || null)).catch(() => {});
+    check();
+    const t = setInterval(check, 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const inQuiet = !!quiet?.quiet;
+  const holdUntil = quiet?.send_after ? new Date(quiet.send_after).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
   const save = async () => {
     if (!form.subject && !form.body) return alert("Please enter a subject or message.");
+    if (isSendable && !window.confirm(`This only adds a note to the log. Nothing is sent to the client.\n\nTo send the ${form.channel === "Email" ? "email" : "text"}, cancel and use "Send ${form.channel === "Email" ? "Email" : "SMS"} & Log".`)) return;
     setSaving(true);
     await base44.entities.ClientCommsLog.create({ ...form, recipient: recipients.join(", "), client_id: clientId, sent_at: new Date(form.sent_at).toISOString() });
     setSaving(false);
     onSave();
   };
 
-  const canSend = (form.channel === "Email" || form.channel === "SMS") && form.direction === "Outbound" && recipients.length > 0 && (!!form.subject || !!form.body);
+  const canSend = isSendable && recipients.length > 0 && (!!form.subject || !!form.body);
 
   const sendAndLog = async () => {
     if (!canSend) return;
@@ -160,12 +181,14 @@ function LogForm({ clientId, client, onSave, onCancel }) {
           body: form.body || "",
           client_id: clientId,
           attachment_urls: attachments.map(a => a.url),
+          ...(inQuiet && sendNow ? { _skip_quiet_hours: true } : {}),
         });
       } else {
         res = await base44.functions.invoke("sendTicketSMS", {
           to: recipients,
           message: form.body || form.subject || "",
           client_id: clientId,
+          ...(inQuiet && sendNow ? { _skip_quiet_hours: true } : {}),
         });
       }
       const data = res?.data || res;
@@ -245,16 +268,36 @@ function LogForm({ clientId, client, onSave, onCancel }) {
         )}
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving || sending}>
-            {saving ? "Saving..." : "Save Log"}
-          </Button>
-          {canSend && (
-            <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white gap-1" onClick={sendAndLog} disabled={saving || sending}>
-              <Send className="h-3.5 w-3.5" />
-              {sending ? "Sending..." : `Send ${form.channel === "Email" ? "Email" : "SMS"} & Log`}
+          {isSendable ? (
+            <>
+              <Button variant="outline" size="sm" onClick={save} disabled={saving || sending} title="Adds a note to the log without sending anything">
+                {saving ? "Saving..." : "Log only (don't send)"}
+              </Button>
+              <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white gap-1" onClick={sendAndLog} disabled={!canSend || saving || sending}
+                title={!recipients.length ? `Add ${form.channel === "Email" ? "an email address" : "a mobile number"} above first` : ""}>
+                <Send className="h-3.5 w-3.5" />
+                {sending ? "Sending..." : inQuiet && !sendNow ? `Send at ${quiet.until} & Log` : `Send ${form.channel === "Email" ? "Email" : "SMS"}${inQuiet ? " now" : ""} & Log`}
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving || sending}>
+              {saving ? "Saving..." : "Save Log"}
             </Button>
           )}
         </div>
+        {isSendable && inQuiet && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-3 py-2 text-xs flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="flex items-center gap-1.5 font-medium"><Clock className="h-3.5 w-3.5" /> Quiet hours ({quiet.from}–{quiet.until})</span>
+            <span className="flex-1 min-w-[12rem]">{sendNow ? `This ${form.channel === "Email" ? "email" : "text"} will go now.` : `This ${form.channel === "Email" ? "email" : "text"} will be held and sent ${holdUntil}.`}</span>
+            <label className="flex items-center gap-1.5 cursor-pointer font-medium">
+              <input type="checkbox" checked={sendNow} onChange={(e) => setSendNow(e.target.checked)} className="h-3.5 w-3.5 accent-amber-600" />
+              Send now anyway
+            </label>
+          </div>
+        )}
+        {isSendable && !recipients.length && (
+          <p className="text-xs text-amber-700 text-right">Add {form.channel === "Email" ? "an email address" : "a mobile number"} under "Send To" to send it.</p>
+        )}
         </div>
         );
         }
@@ -304,6 +347,13 @@ export default function ClientCommsLogTab({ clientId, client }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [quietNow, setQuietNow] = useState(null);
+  useEffect(() => {
+    const check = () => base44.functions.invoke("quietHoursStatus", {}).then((r) => setQuietNow(r?.data || null)).catch(() => {});
+    check();
+    const t = setInterval(check, 60_000);
+    return () => clearInterval(t);
+  }, []);
   const [channelFilter, setChannelFilter] = useState("All");
   const [expandedBody, setExpandedBody] = useState({});
   const [reassigningId, setReassigningId] = useState(null);
@@ -343,6 +393,7 @@ export default function ClientCommsLogTab({ clientId, client }) {
       const ticket_number = numRes.data?.ticket_number || String(Date.now());
 
       const ticket = await base44.entities.Ticket.create({
+        assigned_to: await myAssigneeName(),
         client_id: log.client_id || clientId,
         ticket_number,
         title: log.subject || `${log.channel} from ${log.contact_name || "client"}`,
@@ -423,6 +474,12 @@ export default function ClientCommsLogTab({ clientId, client }) {
               {bulkDeleting ? "Deleting..." : "Delete All"}
             </Button>
           )}
+          {quietNow?.quiet && (
+            <span title={`Emails and texts sent now are held until ${new Date(quietNow.send_after).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}, unless you tick "Send now anyway".`}
+              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full border bg-amber-50 text-amber-800 border-amber-300">
+              <Clock className="h-3 w-3" /> Quiet hours until {quietNow.until}
+            </span>
+          )}
           <AddVoicemailButton clientId={clientId} client={client} onAdded={() => load()} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => setShowForm(true)}>
             <Plus className="h-3.5 w-3.5" /> Log Communication
@@ -468,6 +525,15 @@ export default function ClientCommsLogTab({ clientId, client }) {
                         {log.direction}
                       </span>
                       <span className="text-xs font-semibold text-foreground">{log.channel}</span>
+                      {log.channel === "SMS" && log.direction === "Outbound" && log.delivery_status && (
+                        <span title={log.delivery_status === "failed" ? log.delivery_error : log.delivery_status === "waiting" ? "Handed to the business mobile; it changes once the phone sends it" : ""}
+                          className={`text-[11px] px-1.5 py-0.5 rounded border ${log.delivery_status === "delivered" || log.delivery_status === "sent" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : log.delivery_status === "failed" ? "bg-red-50 text-red-700 border-red-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                          {{ waiting: "Waiting for the phone", sent: "Sent", delivered: "Delivered", failed: "Failed" }[log.delivery_status]}
+                        </span>
+                      )}
+                      {log.source === "Manual" && log.direction === "Outbound" && (log.channel === "SMS" || log.channel === "Email") && (
+                        <span title="Added with Save Log: this was recorded as a note and never sent to the client" className="text-[11px] px-1.5 py-0.5 rounded border bg-slate-100 text-slate-600 border-slate-300">Logged only, not sent</span>
+                      )}
                       {log.contact_name && <span className="text-xs text-muted-foreground">· {log.contact_name}</span>}
                       {log.source && log.source !== "Manual" && (
                         <span className={`text-xs px-1.5 py-0.5 rounded border ${log.source.includes('unmatched') ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-purple-50 text-purple-600 border-purple-200'}`}>

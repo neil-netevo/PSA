@@ -2,6 +2,10 @@
   "name": "ClientCommsLog",
   "type": "object",
   "properties": {
+    "sms_message_id": { "type": "string", "title": "SMS gateway message id" },
+    "delivery_status": { "type": "string", "title": "Text status", "enum": ["waiting", "sent", "delivered", "failed"] },
+    "delivery_error": { "type": "string", "title": "Why the text failed" },
+    "delivered_at": { "type": "string", "title": "Sent or delivered at" },
     "client_id": {
       "type": "string",
       "title": "Client"

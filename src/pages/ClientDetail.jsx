@@ -31,6 +31,9 @@ import ClientStatusEmailCard from "@/components/clients/ClientStatusEmailCard";
 import DetailCardGrid, { DetailCard } from "@/components/clients/DetailCardGrid";
 import ClientMarketingPanel from "@/components/marketing/ClientMarketingPanel";
 import ClientDocumentsPanel from "@/components/clients/ClientDocumentsPanel";
+import ClientVaultPanel from "@/components/vault/ClientVaultPanel";
+import What3WordsLink from "@/components/shared/What3WordsLink";
+import { customerFor, customerSinceDate } from "@/lib/customerSince";
 
 export default function ClientDetail() {
   // Phones: section icons hidden, less-used actions behind "…".
@@ -126,7 +129,7 @@ export default function ClientDetail() {
   }[col]));
   const [clientServices, setClientServices] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
+    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_vault", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
@@ -144,7 +147,7 @@ export default function ClientDetail() {
     return () => clearTimeout(t);
   }, []);
 
-  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
+  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_vault", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -263,7 +266,10 @@ export default function ClientDetail() {
   // Always shown: "Deploy agents" (first installs, and moving PCs from ClickIT's NetLock) lives here,
   // and is most needed by clients that have no ThreatDown site or security data yet.
   const hasSecurity = !!client;
-  const visibleSections = ALL_SECTIONS.filter(s => s !== "client_security" || hasSecurity);
+  // Vault: same roles that can read SecureCredential (asset passwords) — see SecureCredential.jsonc rls.
+  const canSeeVault = ["admin", "manager", "technician"].includes(user?.role);
+  const [vaultCount, setVaultCount] = useState(null);
+  const visibleSections = ALL_SECTIONS.filter(s => (s !== "client_security" || hasSecurity) && (s !== "client_vault" || canSeeVault));
 
   // Opened from Security Posture: /clients/:id#security scrolls to the Security section.
   useEffect(() => {
@@ -349,6 +355,12 @@ export default function ClientDetail() {
             <span className="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex-shrink-0">Archived</span>
           )}
           <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">{client.client_type}</span>
+          {customerSinceDate(client) && (
+            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex-shrink-0"
+              title={`Customer since ${customerSinceDate(client).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}${client.customer_since_source && client.customer_since_source !== "entered" ? ` (${client.customer_since_source === "date added to the PSA" ? "the date they were added" : `worked out from their ${client.customer_since_source}`}; change it under Edit)` : ""}`}>
+              Customer {customerFor(client)}
+            </span>
+          )}
           {clientFinancials.credit > 0 && (
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200 flex-shrink-0">
               £{clientFinancials.credit.toFixed(2)} credit
@@ -480,6 +492,7 @@ export default function ClientDetail() {
           const config = CLIENT_SECTION_CONFIG_MAP[sectionId];
           if (!config) return null;
           if (sectionId === "client_security" && !hasSecurity) return null;
+          if (sectionId === "client_vault" && !canSeeVault) return null;
           const { icon: Icon, title, color, defaultOpen } = config;
 
           const clientReminders = client.custom_fields?.reminders || [];
@@ -505,6 +518,7 @@ export default function ClientDetail() {
             })() :
             sectionId === "client_services" ? (!clientServices ? "" : clientServices.length ? clientServices.map(s => s.plan_name).slice(0, 2).join(", ") + (clientServices.length > 2 ? ` +${clientServices.length - 2}` : "") : "None") :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
+            sectionId === "client_vault" ? (vaultCount == null ? "" : `${vaultCount} password${vaultCount !== 1 ? "s" : ""}`) :
             sectionId === "client_recurring" ? `${recurringSchedules.length} schedule${recurringSchedules.length !== 1 ? "s" : ""}` :
             sectionId === "client_quotes" ? `${quotes.length} quote${quotes.length !== 1 ? "s" : ""}` :
             sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
@@ -861,6 +875,9 @@ export default function ClientDetail() {
                   )}
                 </>
               )}
+              {sectionId === "client_vault" && canSeeVault && (
+                <ClientVaultPanel clientId={client.id} contacts={contacts} assets={assets} user={user} onCountChange={setVaultCount} />
+              )}
               {sectionId === "client_assets" && (
                 <>
                   <div className="flex justify-end gap-2 mb-3">
@@ -1111,6 +1128,12 @@ export default function ClientDetail() {
                   ) : (
                     client.email ? <a href={`mailto:${client.email}`} className="text-blue-600 hover:underline">{client.email}</a> : "—"
                   )}
+                  {!editing && client.email_bounced && (!client.email_bounced_address || client.email_bounced_address === String(client.email || "").trim().toLowerCase()) && (
+                    <p className="text-xs text-red-600 mt-1">
+                      Bounced{client.email_bounced_at ? ` ${formatDate(client.email_bounced_at)}` : ""}{client.email_bounce_reason ? `: ${client.email_bounce_reason}` : ""}. Emails to this address are skipped. Change the address, or{" "}
+                      <button className="underline" onClick={async () => { await base44.functions.invoke("emailSuppression", { action: "clear", client_id: client.id }); setClient(c => ({ ...c, email_bounced: false })); }}>clear the bounce</button>.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Business Phone</p>
@@ -1185,6 +1208,12 @@ export default function ClientDetail() {
                    )}
                   </div>
                 </div>
+                {!editing && client.what3words && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">what3words</p>
+                    <p className="text-foreground"><What3WordsLink client={client} /></p>
+                  </div>
+                )}
                 {client.county && (
                   <div>
                     <p className="text-xs text-muted-foreground">County</p>

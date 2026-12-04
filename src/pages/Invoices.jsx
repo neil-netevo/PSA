@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { companyFor, companyHeaderHtml } from "@/lib/company";
 import { escapeHtml } from "@/lib/escapeHtml";
+import { invoiceOutstanding } from "@/lib/invoiceStatus";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, Wallet, Settings, MoreVertical, Ticket, Copy, RefreshCw, Package, Loader2, EyeOff } from "lucide-react";
@@ -421,14 +422,11 @@ export default function Invoices() {
       if (filterPeriod === "custom" && !isInCustomRange(i.invoice_date)) return false;
       if (statusFilter !== "All") {
       if (statusFilter === "Outstanding") {
-        const excluded = ["Paid", "Cancelled", "Write-off"];
-        if (excluded.includes(i.status)) return false;
-        const outstanding = Math.round(((i.total || 0) - (i.amount_paid || 0)) * 100) / 100;
-        if (outstanding <= 0) return false;
+        // Paid, cancelled and written-off invoices (any spelling) owe nothing
+        if (invoiceOutstanding(i) <= 0) return false;
       } else if (statusFilter === "Overdue") {
-        // Overdue = not fully paid AND past due date
-        const outstanding = Math.round(((i.total || 0) - (i.amount_paid || 0)) * 100) / 100;
-        if (outstanding <= 0) return false;
+        // Overdue = still owed (not paid, cancelled or written off) AND past due date
+        if (invoiceOutstanding(i) <= 0) return false;
         if (!i.due_date) return false;
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -666,7 +664,7 @@ export default function Invoices() {
               </div>
               <div>
                 <span className="text-muted-foreground">Outstanding</span>
-                <p className="text-yellow-600 font-semibold">£{filtered.filter(i => i.status !== "Write-off" && i.status !== "Cancelled").reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}</p>
+                <p className="text-yellow-600 font-semibold">£{filtered.reduce((s, i) => s + invoiceOutstanding(i), 0).toFixed(2)}</p>
               </div>
             </div>
           )}

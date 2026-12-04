@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGet, apiGetAll, toArray } from '../../shared/netlockApi.ts';
 import { backupProblem, readBackupStatus } from '../../shared/backupStatus.ts';
+import { invoiceOutstanding, isDraftStatus, isVoidInvoice } from '../../shared/invoiceStatus.ts';
 
 // Main dashboard: what needs attention today, headline figures and the daily task list.
 //
@@ -137,9 +138,10 @@ function analyse(d: Awaited<ReturnType<typeof collect>>) {
   }
 
   // ── Money ──
-  const live = d.invoices.filter((i: any) => !['Cancelled', 'Write-off', 'Write-Off'].includes(i.status));
-  const due = (i: any) => Math.max(0, (i.total || 0) - (i.amount_paid || 0));
-  const unpaid = live.filter((i: any) => i.status !== 'Draft' && i.status !== 'Paid' && due(i) > 0.005);
+  // Cancelled and written-off invoices (any spelling) don't count; paid ones owe nothing.
+  const live = d.invoices.filter((i: any) => !isVoidInvoice(i));
+  const due = (i: any) => invoiceOutstanding(i);
+  const unpaid = live.filter((i: any) => !isDraftStatus(i.status) && due(i) > 0.005);
   const overdue = unpaid.filter((i: any) => i.due_date && i.due_date < today);
   for (const i of overdue.filter((x: any) => ageDays(x.due_date) > 30).slice(0, 10)) {
     add({ id: `inv-${i.id}`, kind: 'overdue_invoice', severity: ageDays(i.due_date) > 60 ? 'high' : 'medium', title: `Invoice ${i.invoice_number} ${Math.round(ageDays(i.due_date))} days overdue`, detail: `${gbp(due(i))} outstanding`, client: cname(i.client_id), client_id: i.client_id, link: `/invoices/${i.id}`, group: 'Money' });

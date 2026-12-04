@@ -197,9 +197,14 @@ export default async function(req) {
       if (!(await verifyCapabilityToken(body.vault_token, user))) {
         return Response.json({ error: "Vault locked — re-authenticate to reveal" }, { status: 401 });
       }
-      const plaintext = await decryptCiphertext(body.ciphertext || "");
+      // Decrypt only a stored credential the caller can read (entity rls applies via the
+      // user's own client) — never caller-supplied ciphertext, so this can't be used to
+      // decrypt values lifted from elsewhere.
+      const cred = await loadReadableCredential(base44, body.credentialId);
+      if (!cred) return Response.json({ error: "Credential not found" }, { status: 404 });
+      const plaintext = await decryptCiphertext(cred.encrypted_password || "");
       // Audit log every reveal
-      waitUntilAudit(base44, user, body.credentialId, body.credentialName, "reveal");
+      waitUntilAudit(base44, user, cred.id, cred.name, "reveal");
       return Response.json({ plaintext });
     }
 
@@ -211,7 +216,9 @@ export default async function(req) {
         return Response.json({ error: "Vault locked — re-authenticate to copy" }, { status: 401 });
       }
       // Audit log a copy (frontend already has plaintext if unlocked)
-      waitUntilAudit(base44, user, body.credentialId, body.credentialName, "copy");
+      const cred = await loadReadableCredential(base44, body.credentialId);
+      if (!cred) return Response.json({ error: "Credential not found" }, { status: 404 });
+      waitUntilAudit(base44, user, cred.id, cred.name, "copy");
       return Response.json({ ok: true });
     }
 
@@ -242,6 +249,15 @@ export default async function(req) {
   } catch (error) {
     console.error("vaultAccess error:", error);
     return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+
+async function loadReadableCredential(base44, id) {
+  if (!id || typeof id !== "string") return null;
+  try {
+    return await base44.entities.SecureCredential.get(id);
+  } catch (_) {
+    return null;
   }
 }
 

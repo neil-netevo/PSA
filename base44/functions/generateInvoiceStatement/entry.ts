@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { companyFor } from '../../shared/company.ts';
+import { invoiceOutstanding, isVoidInvoice } from '../../shared/invoiceStatus.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -55,13 +56,17 @@ Deno.serve(async (req) => {
     const rows = invoices.map(inv => {
       const amount = parseFloat(inv.total) || 0;
       const paid = parseFloat(inv.amount_paid) || 0;
-      const outstanding = amount - paid;
-      totalAmount += amount;
-      totalPaid += paid;
+      // Paid, cancelled and written-off invoices (any spelling) owe nothing; void ones stay
+      // listed for history but don't count towards the totals.
+      const outstanding = invoiceOutstanding(inv);
+      if (!isVoidInvoice(inv)) {
+        totalAmount += amount;
+        totalPaid += paid;
+      }
       totalOutstanding += outstanding;
 
-      const isOverdue = inv.status === 'Overdue' || (
-        inv.due_date && new Date(inv.due_date) < new Date() && !['Paid', 'Cancelled', 'Write-off'].includes(inv.status)
+      const isOverdue = outstanding > 0 && (
+        inv.status === 'Overdue' || (inv.due_date && new Date(inv.due_date) < new Date())
       );
       const isPaid = inv.status === 'Paid';
 

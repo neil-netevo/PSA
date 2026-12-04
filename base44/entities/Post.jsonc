@@ -126,6 +126,11 @@
         "type": "object"
       }
     },
+    "score": {
+      "type": "object",
+      "title": "Read and click potential",
+      "description": "open, click, read, overall (0-100, 50 = our average), est_open_rate, est_click_rate, reason, tip, based_on, scored_at"
+    },
     "read_count": {
       "type": "number",
       "title": "Article reads"

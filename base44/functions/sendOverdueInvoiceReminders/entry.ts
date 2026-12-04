@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor, loadCompanyProfiles, pickCompany, companyLine, companyFrom } from '../../shared/company.ts';
+import { invoiceOutstanding, isDraftStatus } from '../../shared/invoiceStatus.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? '');
@@ -87,10 +88,9 @@ Deno.serve(async (req) => {
       const due = new Date(inv.due_date);
       due.setHours(0, 0, 0, 0);
       if (due >= today) return false; // not yet overdue
-      const status = (inv.status || '').toLowerCase();
-      if (['paid', 'cancelled', 'write-off', 'draft'].includes(status)) return false;
-      const outstanding = (inv.total || 0) - (inv.amount_paid || 0);
-      return outstanding > 0.01;
+      // Never chase paid, cancelled, written-off (any spelling) or draft invoices
+      if (isDraftStatus(inv.status)) return false;
+      return invoiceOutstanding(inv) > 0.01;
     });
 
     if (!overdueInvoices.length) {

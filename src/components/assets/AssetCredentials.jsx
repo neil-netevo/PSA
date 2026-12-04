@@ -4,6 +4,7 @@ import { Plus, Eye, EyeOff, Lock, Trash2, Copy, ClipboardCheck, Pencil, Loader2 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useVaultUnlock } from "@/hooks/useVaultUnlock";
+import { useAuth } from "@/lib/AuthContext";
 import VaultUnlockBar from "@/components/vault/VaultUnlockBar";
 
 const ASSET_CRED_TYPES = ["Windows Login", "BIOS/PIN", "Bitlocker Key", "Login", "SSH Key", "Other"];
@@ -11,6 +12,9 @@ const BLANK = { name: "", credential_type: "Windows Login", username: "", encryp
 
 export default function AssetCredentials({ assetId, clientId }) {
   const vault = useVaultUnlock();
+  const { user } = useAuth();
+  // Deleting a credential is admin-only (SecureCredential.jsonc rls).
+  const canDelete = user?.role === "admin";
   const [credentials, setCredentials] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editCred, setEditCred] = useState(null);
@@ -178,9 +182,11 @@ export default function AssetCredentials({ assetId, clientId }) {
                   <button onClick={() => openEdit(c)} className="h-7 w-7 flex items-center justify-center rounded text-slate-400 hover:text-white hover:bg-slate-700">
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
+                  {canDelete && (
                   <button onClick={() => deleteCred(c.id)} className="h-7 w-7 flex items-center justify-center rounded text-red-400 hover:text-red-300 hover:bg-red-900/20">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
+                  )}
                 </div>
               </div>
             </div>

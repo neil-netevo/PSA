@@ -54,6 +54,23 @@
       "type": "string",
       "title": "Postcode"
     },
+    "what3words": {
+      "type": "string",
+      "title": "what3words",
+      "description": "Three-word address, e.g. filled.count.soap (no slashes)"
+    },
+    "what3words_lat": {
+      "type": "number",
+      "description": "Latitude of the what3words square (filled in when it's first opened on the map)"
+    },
+    "what3words_lng": {
+      "type": "number",
+      "description": "Longitude of the what3words square"
+    },
+    "what3words_for": {
+      "type": "string",
+      "description": "The what3words address the saved latitude/longitude belong to"
+    },
     "country": {
       "type": "string",
       "title": "Country",
@@ -62,6 +79,16 @@
     "location": {
       "type": "string",
       "title": "Location"
+    },
+    "customer_since": {
+      "type": "string",
+      "format": "date",
+      "title": "Customer since",
+      "description": "When they became a customer. Set when the client is added; for clients brought over from the old system it was worked out from their first ticket or invoice."
+    },
+    "customer_since_source": {
+      "type": "string",
+      "description": "Where customer_since came from: entered, date added to the PSA, first ticket, first invoice"
     },
     "client_type": {
       "type": "string",
@@ -276,7 +303,10 @@
     "email_bounced": {
       "type": "boolean",
       "title": "Email address bounced"
-    }
+    },
+    "email_bounced_address": { "type": "string", "title": "Address that bounced" },
+    "email_bounce_reason": { "type": "string", "title": "Why it bounced" },
+    "email_bounced_at": { "type": "string", "title": "Bounced on" }
   },
   "required": [
     "company_name"

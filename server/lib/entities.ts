@@ -9,6 +9,7 @@ import { accessQuery, Op, Principal } from "./rls.ts";
 import { fmtDate, HttpError, newId, parseDate, parseJsonc } from "./util.ts";
 import { forgetUser, userToPublic, type Caller } from "./auth.ts";
 import { applyDefaultAssignee, forgetDefaultAssignee } from "./autoassign.ts";
+import { aliasTicketTypeQuery, applyTicketTypeAliases, forgetTicketTypeAliases } from "./tickettypes.ts";
 
 export type EntityDef = { name: string; schema: any; rls: any };
 export const entities = new Map<string, EntityDef>();
@@ -97,7 +98,7 @@ export async function list(c: Caller, entity: string, o: ListOpts) {
   const acc = access(c, def, "read");
   if (acc?.$const === false) deny("read", entity);
   const p = new Params();
-  const where = [`entity = ${p.add(entity)}`, whereClause(o.q, p, RECORD_COLUMNS)];
+  const where = [`entity = ${p.add(entity)}`, whereClause(await aliasTicketTypeQuery(entity, o.q), p, RECORD_COLUMNS)];
   if (acc) where.push(whereClause(acc, p, RECORD_COLUMNS));
   const limit = Math.min(Number(o.limit) || MAX_LIMIT, MAX_LIMIT);
   const text = `select * from records where ${where.join(" and ")} order by ${orderBy(o.sort, p, RECORD_COLUMNS)}
@@ -112,7 +113,7 @@ export async function count(c: Caller, entity: string, q: any) {
   const acc = access(c, def, "read");
   if (acc?.$const === false) deny("read", entity);
   const p = new Params();
-  const where = [`entity = ${p.add(entity)}`, whereClause(q, p, RECORD_COLUMNS)];
+  const where = [`entity = ${p.add(entity)}`, whereClause(await aliasTicketTypeQuery(entity, q), p, RECORD_COLUMNS)];
   if (acc) where.push(whereClause(acc, p, RECORD_COLUMNS));
   const [r] = await sql.unsafe(`select count(*)::int as n from records where ${where.join(" and ")}`, p.values as any[]);
   return { count: r.n };
@@ -161,7 +162,8 @@ export async function create(c: Caller, entity: string, body: any, opts: { quiet
   const def = entityDef(entity);
   const data = applyDefaults(def, cleanData(body));
   await applyDefaultAssignee(entity, data);
-  if (entity === "AppSetting") forgetDefaultAssignee();
+  await applyTicketTypeAliases(entity, data);
+  if (entity === "AppSetting") { forgetDefaultAssignee(); forgetTicketTypeAliases(); }
   const by = who(c);
   const id = typeof body?.id === "string" && c.service && /^[A-Za-z0-9_-]{6,64}$/.test(body.id) ? body.id : newId();
   const acc = access(c, def, "create");
@@ -220,10 +222,11 @@ function applyUpdate(current: Record<string, unknown>, body: any): Record<string
 
 export async function update(c: Caller, entity: string, id: string, body: any) {
   if (entity === "User") return await updateUserRecord(c, id, body);
-  if (entity === "AppSetting") forgetDefaultAssignee();
+  if (entity === "AppSetting") { forgetDefaultAssignee(); forgetTicketTypeAliases(); }
   const def = entityDef(entity);
   const { row, rec: before } = await loadForWrite(c, def, id, "update");
   const data = applyUpdate(row.data ?? {}, body);
+  await applyTicketTypeAliases(entity, data);
   const [nrow] = await sql`update records set data = ${sql.json(data as any)}, updated_date = now()
     where entity = ${entity} and id = ${id} returning *`;
   const rec = serialize(nrow);

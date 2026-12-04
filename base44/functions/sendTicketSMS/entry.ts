@@ -230,6 +230,8 @@ Deno.serve(async (req) => {
         related_entity_id: ticket_id || "",
         sent_by: user?.full_name || user?.email || 'system',
         source: "Auto - SMS",
+        // The business mobile sends it when it next collects texts; delivery reports update this.
+        sms_message_id: sids[0] || null, delivery_status: provider === 'phone' ? 'waiting' : 'sent',
       });
     } catch (e) {
       console.warn("Failed to log comms:", e.message);
@@ -259,5 +261,5 @@ Deno.serve(async (req) => {
     } catch (_) {}
   }
 
-  return Response.json({ success: true, provider, sid: sids[0], sids, sent_count: sids.length, errors: errors.length ? errors : undefined });
+  return Response.json({ success: true, provider, waiting_on_phone: provider === 'phone', sid: sids[0], sids, sent_count: sids.length, errors: errors.length ? errors : undefined });
 });

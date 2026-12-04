@@ -146,8 +146,8 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
             <div className="flex gap-2 text-amber-800 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
               <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
               <p className="text-sm">
-                <span className="font-medium">Sending stopped: the email sending quota is used up.</span>{" "}
-                {unsent.length} client{unsent.length !== 1 ? "s were" : " was"} not sent to. They're saved as failed, so once the quota resets use <span className="font-medium">Retry failed</span> on the Results tab.
+                <span className="font-medium">Sending stopped: {/Settings/.test(unsent[0]?.error || "") ? unsent[0].error.replace(/^Not sent: /, "") : "the email sending quota is used up"}.</span>{" "}
+                {unsent.length} client{unsent.length !== 1 ? "s were" : " was"} not sent to. They're saved as failed, so once there's room again (or after raising the limit in Settings → Email Limits) use <span className="font-medium">Retry failed</span> on the Results tab.
               </p>
             </div>
           )}
@@ -330,6 +330,7 @@ function PlanList({ plan }) {
       {days.length > 10 && <p className="text-xs text-muted-foreground">…and {days.length - 10} more days</p>}
       {plan.personal > 0 && <p className="text-xs text-muted-foreground pt-1">{plan.personal} client{plan.personal !== 1 ? "s" : ""} will get it at the time they usually open our emails.</p>}
       {plan.pushed > 0 && <p className="text-xs text-amber-700 pt-1">{plan.pushed} moved to later days to keep to {plan.cap} campaign emails a day.</p>}
+      {plan.budget && plan.budget.campaign_left !== null && plan.total > plan.budget.campaign_left && <p className="text-xs text-red-700 pt-1">Only {plan.budget.campaign_left.toLocaleString("en-GB")} more campaign emails can go this month ({plan.budget.reason}). The rest will be stopped and saved for Retry failed. You can change this in Settings → Email Limits.</p>}
     </div>
   );
 }

@@ -1,0 +1,27 @@
+{
+  "name": "Phone Health Check",
+  "description": "Every 10 minutes: is the business mobile collecting texts? Alerts admins, managers and technicians if it goes offline (texts and call pop-ups stop), and when it's back.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": 10,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-11-26T00:04:00.000000",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": { "dsl": "1.0.0", "name": "phone_health_check", "version": "1.0", "namespace": "base44" },
+    "do": [
+      { "run_function": { "call": "invoke_backend_function", "with": { "function_name": "phoneHealth", "args": { "action": "check" } }, "then": "end" } }
+    ]
+  }
+}

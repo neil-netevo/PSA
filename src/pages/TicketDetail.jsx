@@ -1,3 +1,4 @@
+import { assigneeName } from "@/lib/assignee";
 import EssentialsInstallCard from "@/components/tickets/EssentialsInstallCard";
 import PaygTicketCard from "@/components/tickets/PaygTicketCard";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -55,6 +56,7 @@ import { fetchAllClients } from "@/lib/fetchAllClients";
 import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 import { AddVoicemailButton, VoicemailPlayer, VoicemailListenButton } from "@/components/voicemail/Voicemail";
 import { Voicemail as VoicemailIcon } from "lucide-react";
+import What3WordsLink from "@/components/shared/What3WordsLink";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -306,6 +308,12 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
                     </>
                   )}
                 </span>
+              </div>
+            )}
+            {client.what3words && (
+              <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <MapPin className="h-3 w-3 mt-0.5 flex-shrink-0 text-red-600" />
+                <What3WordsLink client={client} />
               </div>
             )}
             <div className="pt-1">
@@ -938,7 +946,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
      if ((noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) && recipients.length) {
        const r = await base44.functions.invoke("sendTicketSMS", { to: recipients, message: savedContent, ticket_id: ticketId, note_id: note.id })
          .catch((e) => ({ data: { error: e?.response?.data?.error || e?.message || "Send failed" } }));
-       const smsSt = r.data?.error ? "failed" : r.data?.queued ? "queued" : "sent";
+       const smsSt = r.data?.error ? "failed" : r.data?.queued ? "queued" : r.data?.waiting_on_phone ? "waiting" : "sent";
        await base44.entities.TicketNote.update(note.id, { send_status: smsSt, send_error: r.data?.error || (r.data?.queued ? `Quiet hours: will send ${new Date(r.data.send_after).toLocaleString("en-GB")}` : undefined) });
        note.send_status = smsSt;
        if (r.data?.error) alert(`Text to ${recipientList} failed: ${r.data.error}`);
@@ -1192,6 +1200,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                           {note.send_status === "delivered" && <span className="text-xs text-green-600 flex items-center gap-1" title="Delivered to the customer's phone"><CheckCircle2 className="h-3.5 w-3.5" /><CheckCircle2 className="h-3.5 w-3.5 -ml-2" /></span>}
                           {note.send_status === "failed" && <span className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Failed"}</span>}
                           {note.send_status === "queued" && <span className="text-xs text-amber-600 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Held for quiet hours"}</span>}
+                          {note.send_status === "waiting" && <span className="text-xs text-amber-600 flex items-center gap-1" title="Handed to the business mobile; it shows as sent once the phone sends it"><AlertCircle className="h-3 w-3" />Waiting for the phone</span>}
                         </div>
                         <button onClick={async () => { await base44.entities.TicketNote.delete(note.id); setNotes(prev => { const updated = prev.filter(n => n.id !== note.id); if (onNotesCountChange) onNotesCountChange(updated.length); return updated; }); }}
                           className="text-muted-foreground hover:text-red-500 transition-colors">
@@ -1222,6 +1231,41 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       )}
     </div>
   );
+}
+
+/* Auto titles are at most 50 characters, cut on a word boundary. */
+const TITLE_MAX = 50;
+function clampTitle(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim().replace(/^["'“‘]+|["'”’]+$/g, "").replace(/[.\s]+$/, "");
+  if (t.length <= TITLE_MAX) return t;
+  const cut = t.slice(0, TITLE_MAX);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > 25 ? cut.slice(0, sp) : cut).replace(/[\s,;:\-–]+$/, "");
+}
+
+/* Instant stand-in title (first non-blank line of the description) shown until the AI one arrives. */
+function deriveTitleFromDescription(desc) {
+  return clampTitle(String(desc || "").split(/\r?\n/).map(l => l.trim()).find(Boolean) || "");
+}
+
+/* AI ticket title from the description: concise, ≤50 chars. Returns "" if AI is unavailable. */
+async function aiTitleFromDescription(desc) {
+  const d = String(desc || "").trim();
+  if (d.length < 12) return "";
+  try {
+    const res = await base44.integrations.Core.InvokeLLM({
+      prompt: `Write a short IT support ticket title for the issue described below.
+Rules: no more than ${TITLE_MAX} characters; concise and specific (device/system + problem); plain text; no ticket numbers, customer names, quotes or trailing full stop; UK English.
+
+Description:
+${d.slice(0, 4000)}`,
+      response_json_schema: { type: "object", properties: { title: { type: "string", description: `Ticket title, max ${TITLE_MAX} characters` } }, required: ["title"] },
+    });
+    return clampTitle(typeof res === "string" ? res : res?.title);
+  } catch (e) {
+    console.warn("AI title failed", e);
+    return "";
+  }
 }
 
 /* ── Description — editable when New/Booked In, locked otherwise ── */
@@ -1289,6 +1333,12 @@ export default function TicketDetail() {
   const [linkableInvoices, setLinkableInvoices] = useState([]);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState("");
+  // Title follows the description (AI-generated) until someone sets it by hand with the pencil.
+  const titleAutoRef = useRef(true);
+  const aiTitleTimer = useRef(null);
+  const aiTitleSeq = useRef(0);
+  const aiTitleFor = useRef(null); // description the current AI title was made from
+  const [aiTitleBusy, setAiTitleBusy] = useState(false);
   const [notesCount, setNotesCount] = useState(0);
   const [intakeFormExists, setIntakeFormExists] = useState(false);
   const scrollBodyRef = useRef(null);
@@ -1380,10 +1430,13 @@ export default function TicketDetail() {
       const urlParams = new URLSearchParams(window.location.search);
       const presetClientId = urlParams.get("client_id");
       const presetTicketType = urlParams.get("ticket_type");
-      fetchAllClients().then(async (clients) => {
+      Promise.all([fetchAllClients(), base44.auth.me().catch(() => null)]).then(async ([clients, me]) => {
         setAllClients(clients);
+        // New tickets are assigned to whoever is making them (same name format as "Assign to Me").
+        const myName = assigneeName(me);
         const newTicket = {
           title: "",
+          assigned_to: myName,
           description: "",
           ticket_type: presetTicketType || "Managed Services",
           status: "New",
@@ -1396,6 +1449,7 @@ export default function TicketDetail() {
         };
         setTicket(newTicket);
         setTitleValue("");
+        titleAutoRef.current = true;
         if (presetClientId) {
           const c = clients.find(cl => cl.id === presetClientId) || await base44.entities.Client.get(presetClientId).catch(() => null);
           if (c) {
@@ -1421,6 +1475,8 @@ export default function TicketDetail() {
       setAllClients(clients);
       setTicket(t);
       setTitleValue(t?.title || "");
+      titleAutoRef.current = !t?.title?.trim() || t.title.trim() === deriveTitleFromDescription(t.description);
+      aiTitleFor.current = null;
       if (t?.client_id) {
         const c = clients.find(cl => cl.id === t.client_id) || await base44.entities.Client.get(t.client_id).catch(() => null);
         setClient(c || null);
@@ -1472,10 +1528,15 @@ export default function TicketDetail() {
 
   const save = async () => {
     if (!ticket) return;
-    if (!ticket.title?.trim()) { alert("Title is required"); return; }
+    if (!ticket.title?.trim() && !ticket.description?.trim()) { alert("Enter a title or a description"); return; }
     if (!ticket.ticket_type) { alert("Ticket type is required"); return; }
     setSaving(true);
-    let dataToSave = { ...ticket };
+    let effectiveTitle = ticket.title?.trim() || deriveTitleFromDescription(ticket.description);
+    if (titleAutoRef.current && ticket.description?.trim() && aiTitleFor.current !== ticket.description) {
+      clearTimeout(aiTitleTimer.current);
+      effectiveTitle = (await runAiTitle(ticket.description)) || effectiveTitle;
+    }
+    let dataToSave = { ...ticket, title: effectiveTitle };
 
     // Create new asset if one was entered in the asset picker
     if (newAssetData?.name && dataToSave.client_id) {
@@ -1501,11 +1562,25 @@ export default function TicketDetail() {
     }
 
     await base44.entities.Ticket.update(ticket.id, dataToSave);
+    setTicket(t => ({ ...t, title: effectiveTitle }));
+    setTitleValue(effectiveTitle);
     setSaving(false);
   };
 
   const saveTitle = async () => {
-    if (!ticket || !titleValue.trim()) return;
+    if (!ticket) return;
+    if (!titleValue.trim()) {
+      // Cleared: go back to an AI title from the description.
+      titleAutoRef.current = true;
+      setEditingTitle(false);
+      if (ticket.description?.trim()) {
+        setTicket(t => ({ ...t, title: deriveTitleFromDescription(t.description) }));
+        const title = await runAiTitle(ticket.description);
+        if (title && !isNew) await base44.entities.Ticket.update(ticket.id, { title });
+      }
+      return;
+    }
+    titleAutoRef.current = titleValue.trim() === ticket.title?.trim() ? titleAutoRef.current : false;
     if (isNew) {
       // New ticket not yet persisted — just update local state; saved on "Create Ticket"
       setTicket(t => ({ ...t, title: titleValue.trim() }));
@@ -1569,6 +1644,28 @@ export default function TicketDetail() {
   };
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
+  // Description edits keep the title in step while the title is blank or still the auto-derived one.
+  // Once the title is edited to something else it is left alone.
+  const runAiTitle = async (desc) => {
+    const seq = ++aiTitleSeq.current;
+    setAiTitleBusy(true);
+    const title = await aiTitleFromDescription(desc);
+    if (seq !== aiTitleSeq.current) return null; // a newer request superseded this one
+    setAiTitleBusy(false);
+    if (!title || !titleAutoRef.current) return null;
+    aiTitleFor.current = desc;
+    setTicket(t => ({ ...t, title }));
+    setTitleValue(title);
+    return title;
+  };
+  const setDescription = (v) => {
+    setTicket(t => titleAutoRef.current ? { ...t, description: v, title: deriveTitleFromDescription(v) } : { ...t, description: v });
+    if (!titleAutoRef.current) return;
+    clearTimeout(aiTitleTimer.current);
+    aiTitleSeq.current++; setAiTitleBusy(false);
+    if (String(v || "").trim().length >= 12) aiTitleTimer.current = setTimeout(() => runAiTitle(v), 1200);
+  };
+  useEffect(() => () => clearTimeout(aiTitleTimer.current), []);
 
   const checkScroll = useCallback(() => {
     const el = scrollBodyRef.current;
@@ -1714,7 +1811,7 @@ export default function TicketDetail() {
             {isNew ? (
               <span className="text-xs font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0"><Plus className="h-3 w-3" />New Ticket</span>
             ) : (
-              <span className="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0"><Hash className="h-3 w-3" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
+              <span className="text-2xl leading-tight font-mono font-bold text-foreground bg-muted px-3 py-0.5 rounded flex items-center gap-1 flex-shrink-0"><Hash className="h-6 w-6" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
             )}
             <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${priorityClass}`}>{ticket.priority}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${statusClass}`}>{ticket.status}</span>
@@ -1748,8 +1845,9 @@ export default function TicketDetail() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-semibold text-foreground leading-tight flex-1">{ticket.title}</h1>
-              <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
+              <h1 className="text-sm font-semibold text-foreground leading-tight flex-1">{ticket.title || <span className="font-normal italic text-muted-foreground">Title will be written by AI from the description</span>}</h1>
+              {aiTitleBusy && <span className="flex items-center gap-1 text-[10px] text-muted-foreground flex-shrink-0" title="Writing a title from the description"><Loader2 className="h-3 w-3 animate-spin" />AI title</span>}
+              <button onClick={() => { setTitleValue(ticket.title || ""); setEditingTitle(true); }} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
                 <Pencil className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -1931,7 +2029,7 @@ export default function TicketDetail() {
                 ) : null;
               })()}
             </div>
-            <DescriptionFromComms fallback={ticket.description} status={ticket.status} onChange={v => set("description", v)} />
+            <DescriptionFromComms fallback={ticket.description} status={ticket.status} onChange={setDescription} />
           </div>
 
 

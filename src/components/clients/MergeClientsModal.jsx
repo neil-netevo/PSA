@@ -17,6 +17,8 @@ const FIELDS = [
   ["city", "City"],
   ["county", "County"],
   ["postcode", "Postcode"],
+  ["what3words", "what3words"],
+  ["customer_since", "Customer since"],
   ["country", "Country"],
   ["client_type", "Type"],
   ["status", "Status"],

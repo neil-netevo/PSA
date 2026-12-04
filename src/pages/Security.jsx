@@ -329,10 +329,12 @@ export default function Security() {
                           className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
+                        {user?.role === "admin" && (
                         <button onClick={() => deleteCred(c.id)}
                           className="h-7 w-7 flex items-center justify-center rounded text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>
