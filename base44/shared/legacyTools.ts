@@ -22,6 +22,9 @@ export interface LegacyTool {
   pre?: string;           // PowerShell run before uninstalling (e.g. switch off uninstall prevention)
   note?: string;          // shown to staff
   defaultOn?: boolean;    // ticked by default on new plans
+  ui?: boolean;           // no reliable silent uninstall: if it's still there, open the product's own
+                          // uninstaller for the person at the PC (USB / email runs). Not possible from NetLock.
+  skipIfService?: string; // leave alone (and don't report) when this service exists
 }
 
 export const LEGACY_TOOLS: LegacyTool[] = [
@@ -41,6 +44,19 @@ export const LEGACY_TOOLS: LegacyTool[] = [
   { id: 'atera', label: 'Atera', kind: 'rmm', match: '^(AteraAgent|Atera Agent)', services: ['AteraAgent'] },
   { id: 'nable', label: 'N-able (N-central / N-sight)', kind: 'rmm', match: '^(Windows Agent|Advanced Monitoring Agent|Patch Management Service Controller|File Cache Service Agent|Request Handler Agent|N-able)', services: ['Windows Agent Service', 'Advanced Monitoring Agent'] , silent: '/S /SILENT /VERYSILENT' },
   { id: 'kaseya', label: 'Kaseya VSA', kind: 'rmm', match: '^Kaseya Agent', services: [] },
+  { id: 'mcafee', label: 'McAfee (home antivirus)', kind: 'av', match: '^McAfee', ui: true,
+    note: "No silent uninstall: McAfee's own uninstall window opens for the person at the PC to confirm (USB or email link, not NetLock). Restart afterwards. If it won't go, use McAfee's MCPR removal tool." },
+  { id: 'norton', label: 'Norton', kind: 'av', match: '^Norton ', ui: true,
+    note: "No silent uninstall: Norton's own uninstall window opens for the person at the PC to confirm (USB or email link, not NetLock). Restart afterwards. If it won't go, use the Norton Remove and Reinstall tool." },
+  { id: 'malwarebytes', label: 'Malwarebytes (home version)', kind: 'av', match: '^Malwarebytes( version [0-9]| Anti-Malware|$)',
+    silent: '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', skipIfService: 'MBEndpointAgent',
+    note: "Left alone on PCs that already have ThreatDown (it's the same engine). Fails if the user set a Malwarebytes password." },
+  { id: 'avast', label: 'Avast Antivirus', kind: 'av', match: '^Avast (Free Antivirus|Premium Security|Premier|One|Antivirus|Pro Antivirus|Internet Security|Business)',
+    exe: ['Avast Software\\Avast\\setup\\instup.exe'], exeArgs: '/instop:uninstall /silent', ui: true,
+    note: "Avast's Self-Defense can block the silent uninstall; Avast's uninstall window then opens for the person at the PC. Restart afterwards." },
+  { id: 'avg', label: 'AVG Antivirus', kind: 'av', match: '^AVG (AntiVirus|Antivirus|Internet Security|Ultimate|Business|Protection)',
+    exe: ['AVG\\Antivirus\\setup\\instup.exe'], exeArgs: '/instop:uninstall /silent', ui: true,
+    note: "AVG's Self-Defense can block the silent uninstall; AVG's uninstall window then opens for the person at the PC. Restart afterwards." },
   { id: 'teamviewer', label: 'TeamViewer', kind: 'remote', match: '^TeamViewer', silent: '/S', note: 'Off by default: clients often use it themselves.' },
   { id: 'anydesk', label: 'AnyDesk', kind: 'remote', match: '^AnyDesk', exe: ['AnyDesk\\AnyDesk.exe'], exeArgs: '--remove --silent', note: 'Off by default: clients often use it themselves.' },
 ];
@@ -56,7 +72,7 @@ const psq = (s: string) => `'${String(s).replace(/'/g, "''")}'`;
  * { id, name, kind, found, action, detail } where action is none|found|removed|failed|kept.
  */
 export function legacyFunctions(ids: string[]): string {
-  const list = toolsById(ids).map((t) => `  @{ id = ${psq(t.id)}; name = ${psq(t.label)}; kind = ${psq(t.kind)}; match = ${psq(t.match)}; services = @(${(t.services || []).map(psq).join(', ')}); exe = @(${(t.exe || []).map(psq).join(', ')}); exeArgs = ${psq(t.exeArgs || '')}; silent = ${psq(t.silent || '')}; pre = ${psq(t.pre || '')} }`).join('\n');
+  const list = toolsById(ids).map((t) => `  @{ id = ${psq(t.id)}; name = ${psq(t.label)}; kind = ${psq(t.kind)}; match = ${psq(t.match)}; services = @(${(t.services || []).map(psq).join(', ')}); exe = @(${(t.exe || []).map(psq).join(', ')}); exeArgs = ${psq(t.exeArgs || '')}; silent = ${psq(t.silent || '')}; pre = ${psq(t.pre || '')}; ui = $${t.ui ? 'true' : 'false'}; skipIfService = ${psq(t.skipIfService || '')} }`).join('\n');
   return `
 # ---------------- Old tools from a previous provider
 $Legacy = @(
@@ -72,6 +88,11 @@ function Run-Wait($file, $argList, $mins = 10) {
   if (-not $p.WaitForExit($mins * 60000)) { try { $p.Kill() } catch {}; return -1 }
   return $p.ExitCode
 }
+# Someone is at the PC (USB / email run), not NetLock running as SYSTEM.
+$LegacyInteractive = [Environment]::UserInteractive -and -not [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem
+function Wait-LegacyGone($t, $secs) {
+  for ($i = 0; $i -lt $secs; $i += 5) { if (-not (Find-LegacyApps $t).Count) { return }; Start-Sleep -Seconds 5 }
+}
 function Remove-LegacyTool($t, $apps) {
   foreach ($s in $t.services) { try { Stop-Service -Name $s -Force -ErrorAction SilentlyContinue; Set-Service -Name $s -StartupType Disabled -ErrorAction SilentlyContinue } catch {} }
   if ($t.pre) { try { Invoke-Expression $t.pre } catch {} }
@@ -79,17 +100,32 @@ function Remove-LegacyTool($t, $apps) {
   foreach ($root in @($env:ProgramFiles, \${env:ProgramFiles(x86)})) {
     foreach ($rel in $t.exe) { $x = Join-Path $root $rel; if (-not $done -and (Test-Path $x)) { Run-Wait $x $t.exeArgs | Out-Null; $done = $true } }
   }
+  if ($done) { Wait-LegacyGone $t 60; $apps = Find-LegacyApps $t }
   foreach ($a in $apps) {
     $code = $a.PSChildName
     if ($a.UninstallString -match 'msiexec' -and $code -match '^\\{[0-9A-Fa-f-]+\\}$') { Run-Wait 'msiexec.exe' @('/x', $code, '/qn', '/norestart') | Out-Null; continue }
-    $cmd = if ($a.QuietUninstallString) { $a.QuietUninstallString } elseif ($a.UninstallString) { "$($a.UninstallString) $($t.silent)" } else { '' }
+    $cmd = if ($a.QuietUninstallString) { $a.QuietUninstallString } elseif ($a.UninstallString -and ($t.silent -or -not $t.ui)) { "$($a.UninstallString) $($t.silent)" } else { '' }
     if ($cmd) { Run-Wait 'cmd.exe' @('/c', $cmd) | Out-Null }
   }
-  Start-Sleep -Seconds 5
+  Wait-LegacyGone $t 30
+  # No silent way left: open the product's own uninstaller for the person at the PC to click through.
+  $left = @(Find-LegacyApps $t)
+  if ($t.ui -and $left.Count -and $LegacyInteractive) {
+    foreach ($a in $left) {
+      if (-not $a.UninstallString) { continue }
+      Say "[Old tools]  $($a.DisplayName): its uninstall window is opening. Choose Uninstall or Remove and follow it through. Don't restart until this window says it has finished." Yellow
+      try {
+        $p = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', $a.UninstallString) -PassThru -WindowStyle Minimized
+        if (-not $p.WaitForExit(30 * 60000)) { try { $p.Kill() } catch {} }
+      } catch {}
+      Wait-LegacyGone $t 120
+    }
+  }
 }
 function Invoke-LegacyTools($Kinds, $Mode, $KeepReason = '') {
   $out = @()
   foreach ($t in $Legacy | Where-Object { $Kinds -contains $_.kind }) {
+    if ($t.skipIfService -and (Get-Service -Name $t.skipIfService -ErrorAction SilentlyContinue)) { continue }
     $apps = Find-LegacyApps $t
     $svc = @($t.services | ForEach-Object { Get-Service -Name $_ -ErrorAction SilentlyContinue } | Where-Object { $_ })
     if (-not $apps.Count -and -not $svc.Count) { continue }
@@ -101,8 +137,15 @@ function Invoke-LegacyTools($Kinds, $Mode, $KeepReason = '') {
       Say "[Old tools]  Removing $($t.name)..."
       try { Remove-LegacyTool $t $apps } catch { $r.detail = $_.Exception.Message }
       $left = Find-LegacyApps $t
-      if ($left.Count) { $r.action = 'failed'; if (-not $r.detail) { $r.detail = 'Still installed: ' + (($left | ForEach-Object { $_.DisplayName }) -join ', ') + '. It may be password or tamper protected.' } ; Say "[Old tools]  Could not remove $($t.name)." Yellow }
-      else { $r.action = 'removed'; Say "[Old tools]  Removed $($t.name)." Green }
+      if ($left.Count) {
+        $r.action = 'failed'
+        if (-not $r.detail) {
+          $why = if ($t.ui -and -not $LegacyInteractive) { 'It has no silent uninstall: run the install link or USB at the PC so its uninstall window can be clicked through.' } else { 'It may be password or tamper protected, or need a restart to finish.' }
+          $r.detail = 'Still installed: ' + (($left | ForEach-Object { $_.DisplayName }) -join ', ') + '. ' + $why
+        }
+        Say "[Old tools]  Could not remove $($t.name)." Yellow
+      }
+      else { $r.action = 'removed'; if ($t.ui) { $r.detail = 'Restart the PC to finish.' }; Say "[Old tools]  Removed $($t.name)." Green }
     } else { Say "[Old tools]  Found $($t.name): $names" }
     $out += [pscustomobject]$r
   }
