@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle, TrendingDown } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { companyScopeFilter } from "@/components/clickit/CompanyScopeSwitch";
 import { fetchAll } from "@/lib/fetchAll";
 
 const PERIODS = [
@@ -57,7 +58,7 @@ export default function WriteoffReport() {
       fetchAll("Invoice", "-invoice_date"),
       fetchAll("Client", "-company_name"),
     ]).then(([inv, cl]) => {
-      setInvoices(inv);
+      setInvoices(companyScopeFilter(inv));
       setClients(cl);
       setLoading(false);
     });

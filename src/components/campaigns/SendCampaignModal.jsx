@@ -81,7 +81,7 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
   }, [members, search]);
 
   // "Now" goes straight out unless the daily cap pushes some to later days; the rest go on the queue.
-  const queueIt = when !== "now" || (plan && plan.pushed > 0);
+  const queueIt = when !== "now" || (plan && (plan.pushed > 0 || plan.spaced > 0));
 
   const handleSend = async () => {
     if (!template || recipients.length === 0) return;
@@ -285,7 +285,7 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
             {recipients.length > 0 && template && (when !== "at" || at) && (
               planErr ? <p className="text-xs text-red-600">{planErr}</p>
                 : !plan ? <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Working out the times…</p>
-                : (when !== "now" || plan.pushed > 0) && <PlanList plan={plan} />
+                : (when !== "now" || plan.pushed > 0 || plan.spaced > 0) && <PlanList plan={plan} />
             )}
           </div>
         </div>
@@ -330,6 +330,7 @@ function PlanList({ plan }) {
       {days.length > 10 && <p className="text-xs text-muted-foreground">…and {days.length - 10} more days</p>}
       {plan.personal > 0 && <p className="text-xs text-muted-foreground pt-1">{plan.personal} client{plan.personal !== 1 ? "s" : ""} will get it at the time they usually open our emails.</p>}
       {plan.pushed > 0 && <p className="text-xs text-amber-700 pt-1">{plan.pushed} moved to later days to keep to {plan.cap} campaign emails a day.</p>}
+      {plan.spaced > 0 && <p className="text-xs text-amber-700 pt-1">{plan.spaced} moved later so nobody gets two newsletters within {plan.gap_days} days (Campaign calendar).</p>}
       {plan.budget && plan.budget.campaign_left !== null && plan.total > plan.budget.campaign_left && <p className="text-xs text-red-700 pt-1">Only {plan.budget.campaign_left.toLocaleString("en-GB")} more campaign emails can go this month ({plan.budget.reason}). The rest will be stopped and saved for Retry failed. You can change this in Settings → Email Limits.</p>}
     </div>
   );

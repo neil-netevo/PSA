@@ -3,7 +3,7 @@ import { useVat, lineRate } from "@/lib/vat";
 import { useDraggable } from "@/hooks/useDraggable";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { base44 } from "@/api/base44Client";
-import { companyFor } from "@/lib/company";
+import { companyFor, companyKey } from "@/lib/company";
 import { X, Plus, Trash2, Package, CreditCard, Mail, Download, RefreshCw, Ticket } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
@@ -44,7 +44,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     payment_terms: "Immediate",
     items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: "", invoice_email: ""
   });
-  const vat = useVat({ invoice_date: form.invoice_date, created_date: form.created_date });
+  const vat = useVat({ invoice_date: form.invoice_date, created_date: form.created_date, issuing_company: form.issuing_company });
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
@@ -435,6 +435,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 selectedClient={selectedClient}
                 onSelect={c => { if (isPaid) return; setSelectedClient(c); set("client_id", c?.id || ""); if (c?.payment_terms) set("payment_terms", c.payment_terms); }}
                 disabled={isPaid}
+                excludeProspects
               />
             </div>
             <div>
@@ -446,6 +447,15 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                  }
                </select>
              </div>
+            <div>
+              <label className="text-xs text-slate-500 mb-1 block">Issued by</label>
+              <select value={companyKey(form)} onChange={e => set("issuing_company", e.target.value)} disabled={isPaid}
+                title="Which company's letterhead, bank details and VAT this invoice uses"
+                className="w-full h-9 rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-2">
+                <option value="netevo">Netevo</option>
+                <option value="clickit">ClickIT Group Ltd</option>
+              </select>
+            </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Invoice Date</label>
               <Input type="date" value={form.invoice_date} onChange={e => set("invoice_date", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />

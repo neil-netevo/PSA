@@ -1,0 +1,41 @@
+{
+  "name": "Sequences - Run Due Steps",
+  "description": "Every 5 minutes: put due sequence emails on the send queue, make due call tasks, and move enrolments on once their email has gone.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "interval_value": 5,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-12-08T00:02:00",
+      "events": [],
+      "timezone": "UTC",
+      "one_time_date": null,
+      "ends_type": "never"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sequences_run_due_steps",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sequences",
+            "args": {
+              "action": "run"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

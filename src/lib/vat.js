@@ -32,7 +32,7 @@ export async function vatForAsync(doc) {
 }
 
 export function useVat(doc) {
-  const key = documentDate(doc) || "";
+  const key = `${doc?.issuing_company || ""}|${documentDate(doc) || ""}`;
   const [vat, setVat] = useState(() => vatFor(doc));
   useEffect(() => {
     let live = true;

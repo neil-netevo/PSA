@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { companyFor, companyLine } from '../../shared/company.ts';
+import { publicBase } from '../../shared/campaign.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -38,7 +39,8 @@ Deno.serve(async (req) => {
 
     const co = await companyFor(base44, quote);
     // Customers can't reach the LAN address, so prefer the public one once it's set.
-    const origin = (Deno.env.get('PUBLIC_APP_URL') || req.headers.get('origin') || Deno.env.get('APP_URL') || '').replace(/\/$/, '');
+    // The customer's link must use the public portal: the staff host is behind Cloudflare Access.
+    const origin = publicBase() || (req.headers.get('origin') || '').replace(/\/$/, '');
     const viewUrl = `${origin}/view-quote/${quoteId}`;
 
     const emailRes = await fetch('https://api.resend.com/emails', {

@@ -66,6 +66,7 @@ export default function Calendar() {
   const [filterType, setFilterType] = useState("All");
   const [dragAppt, setDragAppt] = useState(null);
   const [dragOverDay, setDragOverDay] = useState(null);
+  const [dragSlot, setDragSlot] = useState(null); // week/day: { key, mins } under the pointer
   const [notifyModal, setNotifyModal] = useState(null); // { appt }
   const [notifyChannel, setNotifyChannel] = useState("both");
   const [notifySending, setNotifySending] = useState(false);
@@ -98,7 +99,9 @@ export default function Calendar() {
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "";
 
   const filtered = useMemo(() =>
-    appointments.filter(a => filterType === "All" || typeKey(a.appointment_type) === filterType),
+    // Earliest first, so a day reads top to bottom from the morning.
+    appointments.filter(a => filterType === "All" || typeKey(a.appointment_type) === filterType)
+      .sort((x, y) => new Date(x.start_time || 0) - new Date(y.start_time || 0)),
     [appointments, filterType]);
 
   // --- Month view helpers ---
@@ -199,20 +202,50 @@ export default function Calendar() {
       setDragAppt(null);
       return;
     }
-    const updated = { ...dragAppt, start_time: newStart.toISOString(), end_time: newEnd.toISOString() };
-    await base44.entities.Appointment.update(dragAppt.id, {
+    await moveAppt(dragAppt, newStart);
+  };
+
+  // Save a dragged appointment at its new start (same length), then offer to tell the client.
+  const moveAppt = async (appt, newStart) => {
+    setDragAppt(null);
+    setDragSlot(null);
+    const oldStart = new Date(appt.start_time);
+    const durationMs = new Date(appt.end_time) - oldStart;
+    if (newStart.getTime() === oldStart.getTime()) return;
+    const updated = { ...appt, start_time: newStart.toISOString(), end_time: new Date(newStart.getTime() + durationMs).toISOString() };
+    setAppointments(prev => prev.map(a => a.id === appt.id ? { ...a, start_time: updated.start_time, end_time: updated.end_time } : a));
+    await base44.entities.Appointment.update(appt.id, {
       start_time: updated.start_time, end_time: updated.end_time,
       reminder_sent: false, client_morning_note_sent: false, client_soon_reminder_sent: false,
     });
-    setAppointments(prev => prev.map(a => a.id === dragAppt.id ? { ...a, start_time: updated.start_time, end_time: updated.end_time } : a));
-    setDragAppt(null);
+    // Re-work the drive for the new time so "leave by" stays right.
+    if (String(appt.address || "").trim() && appt.appointment_type !== "Remote") {
+      base44.functions.invoke("appointmentTravel", { op: "check", appointment_id: appt.id, live: false })
+        .then(() => load()).catch(() => {});
+    }
     if (updated.client_id && updated.status !== "Cancelled") setNotifyModal({ appt: updated });
     setNotifyChannel("both");
+  };
+
+  // Week/day views: work out the drop time from where the pointer is.
+  const slotDragOver = (key, mins, e) => {
+    if (!dragAppt) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (dragSlot?.key !== key || dragSlot?.mins !== mins) setDragSlot({ key, mins });
+  };
+  const slotDrop = (date, mins, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!dragAppt) return;
+    const d = new Date(date); d.setHours(0, 0, 0, 0); d.setMinutes(mins);
+    moveAppt(dragAppt, d);
   };
 
   const handleDragEnd = () => {
     setDragAppt(null);
     setDragOverDay(null);
+    setDragSlot(null);
   };
 
   const sendNotification = async () => {
@@ -307,12 +340,12 @@ export default function Calendar() {
         onDragStart={draggable && onDragStart ? e => onDragStart(appt, e) : undefined}
         onDragEnd={draggable && onDragEnd ? onDragEnd : undefined}
         onClick={e => handleApptClick(appt, e)}
-        className={`rounded border-l-2 px-1.5 py-0.5 cursor-grab transition-all hover:opacity-90 ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary" : ""} ${isDragging ? "opacity-40" : ""}`}
+        className={`group relative min-w-0 max-w-full rounded border-l-2 px-1.5 py-0.5 ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} transition-shadow hover:z-30 hover:shadow-lg ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary" : ""} ${isDragging ? "opacity-40" : ""}`}
       >
-        <div className={`flex items-center gap-1 ${s.text}`}>
+        <div className={`flex items-center gap-1 min-w-0 ${s.text}`}>
           <Icon className="h-2.5 w-2.5 flex-shrink-0" />
           {compact && <span className="text-[10px] font-semibold flex-shrink-0">{formatTime(appt.start_time)}</span>}
-          <span className="text-xs font-medium truncate">{appt.title}</span>
+          <span className="text-xs font-medium min-w-0 flex-1 truncate group-hover:whitespace-normal group-hover:break-words group-hover:[overflow-wrap:anywhere]" title={appt.title}>{appt.title}</span>
           {!compact && <span className="text-[10px] flex-shrink-0 ml-auto">{formatTime(appt.start_time)}</span>}
         </div>
         {!compact && leaveOf(appt) && (
@@ -467,7 +500,7 @@ export default function Calendar() {
                       {showInternalCalendar && (internalEventsByDay[day] || []).slice(0, 2).map(e => {
                         const style = INTERNAL_EVENT_STYLES[e.event_type] || INTERNAL_EVENT_STYLES["Other"];
                         return (
-                          <div key={e.id} className={`text-[9px] px-1 py-0.5 rounded border ${style.bg} ${style.border} ${style.text} truncate`}>
+                          <div key={e.id} title={e.name} className={`text-[9px] px-1 py-0.5 rounded border ${style.bg} ${style.border} ${style.text} truncate`}>
                             {e.name}
                           </div>
                         );
@@ -509,10 +542,21 @@ export default function Calendar() {
                     <div className="w-14 flex-shrink-0 text-[10px] text-muted-foreground border-r border-border pt-1 pl-1">{h.toString().padStart(2,"0")}:00</div>
                     {weekDays.map((d, di) => {
                       const dayAppts = filtered.filter(a => isSameDay(a.start_time, d) && new Date(a.start_time).getHours() === h);
+                      const key = `w${di}`;
+                      const halfOf = (e) => (e.clientY - e.currentTarget.getBoundingClientRect().top) < HOUR_H / 2 ? 0 : 30;
+                      const over = dragAppt && dragSlot?.key === key && Math.floor(dragSlot.mins / 60) === h ? dragSlot.mins % 60 : null;
                       return (
-                        <div key={di} className={`flex-1 border-r border-border last:border-0 relative hover:bg-muted/20 transition-colors cursor-pointer`}
-                          onClick={() => { const dt = new Date(d); dt.setHours(h, 0, 0, 0); setDefaultStart(dt.toISOString()); setEditAppt(null); setShowModal(true); }}>
-                          {dayAppts.map(a => <AppointmentPill key={a.id} appt={a} />)}
+                        <div key={di} className={`flex-1 basis-0 min-w-0 border-r border-border last:border-0 relative hover:bg-muted/20 transition-colors cursor-pointer`}
+                          onClick={() => { const dt = new Date(d); dt.setHours(h, 0, 0, 0); setDefaultStart(dt.toISOString()); setEditAppt(null); setShowModal(true); }}
+                          onDragOver={e => slotDragOver(key, h * 60 + halfOf(e), e)}
+                          onDrop={e => slotDrop(d, h * 60 + halfOf(e), e)}>
+                          {over != null && (
+                            <div className="absolute inset-x-0 z-20 pointer-events-none border-2 border-dashed border-primary bg-primary/15 rounded flex items-start justify-end px-1"
+                              style={{ top: over ? HOUR_H / 2 : 0, height: HOUR_H / 2 }}>
+                              <span className="text-[10px] font-semibold text-primary">{String(h).padStart(2, "0")}:{over ? "30" : "00"}</span>
+                            </div>
+                          )}
+                          {dayAppts.map(a => <AppointmentPill key={a.id} appt={a} draggable onDragStart={handleDragStart} onDragEnd={handleDragEnd} />)}
                         </div>
                       );
                     })}
@@ -556,7 +600,26 @@ export default function Calendar() {
                     setDefaultStart(d.toISOString());
                     setEditAppt(null);
                     setShowModal(true);
+                  }}
+                  onDragOver={e => {
+                    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+                    slotDragOver("day", Math.max(0, Math.min(24 * 60 - 15, Math.floor((y / HOUR_H) * 4) * 15)), e);
+                  }}
+                  onDrop={e => {
+                    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+                    slotDrop(new Date(current.year, current.month, current.day), Math.max(0, Math.min(24 * 60 - 15, Math.floor((y / HOUR_H) * 4) * 15)), e);
                   }}>
+                  {dragAppt && dragSlot?.key === "day" && (() => {
+                    const len = (new Date(dragAppt.end_time) - new Date(dragAppt.start_time)) / 60000;
+                    return (
+                      <div className="absolute left-2 right-2 z-20 pointer-events-none border-2 border-dashed border-primary bg-primary/15 rounded-lg px-2 py-0.5"
+                        style={{ top: (dragSlot.mins / 60) * HOUR_H, height: Math.max(HOUR_H / 4, (len / 60) * HOUR_H) }}>
+                        <span className="text-[11px] font-semibold text-primary">
+                          {String(Math.floor(dragSlot.mins / 60)).padStart(2, "0")}:{String(dragSlot.mins % 60).padStart(2, "0")} – {(() => { const m = dragSlot.mins + len; return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; })()}
+                        </span>
+                      </div>
+                    );
+                  })()}
                   {HOURS.map(h => (
                     <div key={h} className="absolute border-b border-border w-full hover:bg-muted/10 transition-colors"
                       style={{ top: `${h * HOUR_H}px`, height: HOUR_H }} />
@@ -581,12 +644,15 @@ export default function Calendar() {
                     const isSelected = selectedAppt?.id === a.id;
                     return (
                       <div key={a.id}
+                        draggable
+                        onDragStart={e => handleDragStart(a, e)}
+                        onDragEnd={handleDragEnd}
                         onClick={e => { e.stopPropagation(); handleApptClick(a, e); }}
-                        style={style}
-                        className={`absolute left-2 right-2 rounded-lg border-l-4 px-2 py-1 cursor-pointer transition-all hover:opacity-90 overflow-hidden ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary shadow-md" : "shadow-sm"}`}>
-                        <div className={`flex items-center gap-1 ${s.text} font-semibold text-xs`}>
+                        style={{ ...style, minHeight: style.height }}
+                        className={`group absolute left-2 right-2 rounded-lg border-l-4 px-2 py-1 cursor-grab active:cursor-grabbing ${dragAppt?.id === a.id ? "opacity-40" : ""} transition-shadow hover:z-30 hover:shadow-lg hover:!h-auto overflow-hidden ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary shadow-md" : "shadow-sm"}`}>
+                        <div className={`flex items-center gap-1 min-w-0 ${s.text} font-semibold text-xs`}>
                           <Icon className="h-3 w-3 flex-shrink-0" />
-                          <span className="truncate">{a.title}</span>
+                          <span className="min-w-0 flex-1 truncate group-hover:whitespace-normal group-hover:break-words" title={a.title}>{a.title}</span>
                           <span className="ml-auto flex-shrink-0 text-[10px]">{formatTime(a.start_time)} – {formatTime(a.end_time)}</span>
                         </div>
                         {a.assigned_to && <p className={`text-[10px] truncate ${s.text} opacity-75`}><User className="inline h-2.5 w-2.5 mr-0.5" />{a.assigned_to}</p>}

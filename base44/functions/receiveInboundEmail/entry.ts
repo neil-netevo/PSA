@@ -3,6 +3,7 @@ import { Webhook } from 'npm:svix@1';
 import { companyFor, companyFrom } from '../../shared/company.ts';
 import { inboundAddress, isAutomatedEmail } from '../../shared/inboundEmail.ts';
 import { nextTicketNumber } from '../../shared/ticketNumber.ts';
+import { handleInboundReply } from '../../shared/sequences.ts';
 
 /**
  * Inbound Email Webhook Handler (Resend)
@@ -137,6 +138,8 @@ Deno.serve(async (req) => {
     let html = emailData.html || '';
     let messageId = emailData.message_id || emailId || null;
     let headers = emailData.headers || {};
+    let toAddrs = emailData.to || [];
+    let ccAddrs = emailData.cc || [];
 
     // Fetch full email body from Resend API using email_id
     if (emailId) {
@@ -153,6 +156,8 @@ Deno.serve(async (req) => {
           html = fullEmail.html || '';
           messageId = fullEmail.message_id || messageId;
           headers = fullEmail.headers || headers;
+          toAddrs = fullEmail.to || toAddrs;
+          ccAddrs = fullEmail.cc || ccAddrs;
         }
       }
     }
@@ -182,6 +187,20 @@ Deno.serve(async (req) => {
     const receivedAt = new Date().toISOString();
     const noteContent = `📧 Inbound Email from ${from}\nSubject: ${subject}\n\n${emailBody}`;
     const automated = isAutomatedEmail(from, subject, headers);
+
+    // Replies to campaign / sequence emails (psa+<token>@…, or "Re: <campaign subject>" from the
+    // client's address): logged against the send, the sequence stops, no ticket.
+    try {
+      const r = await handleInboundReply(base44.entities, { to: toAddrs, cc: ccAddrs, headers, from, senderEmail, subject, text: emailBody, message_id: messageId }, {
+        appUrl: (Deno.env.get('APP_URL') || '').replace(/\/$/, ''),
+        notify: async (emails, title, message, link) => {
+          for (const e of [...new Set(emails.filter(Boolean))]) await base44.entities.Notification.create({ user_email: e, type: 'general', title, message: message.slice(0, 600), link, is_read: false });
+        },
+      });
+      if (r.handled) return Response.json({ routed: 'campaign_reply', ...r });
+    } catch (replyErr) {
+      console.error('campaign reply handling failed, routing as normal email:', replyErr.message);
+    }
 
     // New ticket from this email, with the email as its first note
     const createTicketFromEmail = async (client, contact, how) => {

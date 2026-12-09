@@ -8,11 +8,14 @@ import BulkAmendStatusModal from "@/components/invoices/BulkAmendStatusModal";
 import { fetchAllInvoices } from "@/lib/fetchAllInvoices";
 import { fetchAllClients } from "@/lib/fetchAllClients";
 import { formatDate } from "@/lib/utils";
+import CompanyScopeSwitch, { useCompanyScope } from "@/components/clickit/CompanyScopeSwitch";
+import { companyKey } from "@/lib/company";
 
 export default function AgedDebtors({ range = null, periodLabel = null }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [data, setData] = useState([]);
+  const { scope, setScope, match } = useCompanyScope();
   const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState({ field: "days_overdue", dir: "desc" });
   const [selected, setSelected] = useState([]);
@@ -62,6 +65,7 @@ export default function AgedDebtors({ range = null, periodLabel = null }) {
           return {
             id: inv.id,
             invoice_number: inv.invoice_number,
+            company: companyKey(inv),
             client_name: client?.company_name || "Unknown",
             client_id: inv.client_id,
             outstanding,
@@ -91,7 +95,7 @@ export default function AgedDebtors({ range = null, periodLabel = null }) {
     const d = new Date(dateStr);
     return d >= range.start && d <= range.end;
   };
-  const rangedData = range ? data.filter(d => inRange(d.invoice_date)) : data;
+  const rangedData = data.filter(d => (!range || inRange(d.invoice_date)) && match(d.company));
 
   const handleSort = (field) => {
     setSort(s => s.field === field ? { field, dir: s.dir === "asc" ? "desc" : "asc" } : { field, dir: "desc" });
@@ -133,6 +137,7 @@ export default function AgedDebtors({ range = null, periodLabel = null }) {
         </Button>
         <h1 className="text-2xl font-bold text-foreground">Aged Debtors Report</h1>
         {periodLabel && <span className="text-xs px-3 py-1 rounded-full bg-muted text-muted-foreground">{periodLabel}</span>}
+        <CompanyScopeSwitch scope={scope} setScope={setScope} className="ml-auto" />
       </div>
 
       <div className="grid grid-cols-4 gap-4">
@@ -217,7 +222,7 @@ export default function AgedDebtors({ range = null, periodLabel = null }) {
                   </td>
                 )}
                 <td className="px-4 py-2.5 font-medium cursor-pointer" onClick={e => { e.stopPropagation(); navigate(`/clients/${row.client_id}`); }}>{row.client_name}</td>
-                <td className="px-4 py-2.5 font-mono text-xs underline decoration-dotted">{row.invoice_number}</td>
+                <td className="px-4 py-2.5 font-mono text-xs underline decoration-dotted">{row.invoice_number}{row.company === "clickit" && <span className="ml-1.5 no-underline inline-block px-1.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[10px] font-sans">ClickIT</span>}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(row.invoice_date)}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(row.due_date) || "-"}</td>
                 <td className="px-4 py-2.5">

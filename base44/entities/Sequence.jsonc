@@ -1,0 +1,27 @@
+{
+  "name": "Sequence",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "title": "Name" },
+    "description": { "type": "string", "title": "Description" },
+    "is_active": { "type": "boolean", "title": "Active", "default": true },
+    "enrol_tag": { "type": "string", "title": "Enrolment tag", "description": "Adding this tag to a client enrols it; removing it stops it (e.g. seq-prof-services)" },
+    "window_days": { "type": "array", "items": { "type": "number" }, "title": "Sending days", "description": "0 = Sunday … 6 = Saturday. Default Monday to Friday" },
+    "window_from": { "type": "string", "title": "Sending window from (UK, HH:MM)", "default": "08:00" },
+    "window_until": { "type": "string", "title": "Sending window until (UK, HH:MM)", "default": "17:00" },
+    "task_assignee": { "type": "string", "title": "Tasks go to", "description": "Email of the sales user who gets the call tasks" },
+    "steps": {
+      "type": "array",
+      "title": "Steps",
+      "description": "In order. { id, kind: email|task, delay_days, template_id, template_name, task_title, task_method: Phone Call|Video Call|LinkedIn, task_condition: null|engaged_or_hot, task_notes }",
+      "items": { "type": "object" }
+    }
+  },
+  "required": ["name"],
+  "rls": {
+    "create": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales", "technician"] } },
+    "update": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "delete": { "user_condition": { "role": ["admin", "manager"] } }
+  }
+}

@@ -32,9 +32,29 @@
       "enum": [
         "Good",
         "Fair",
-        "At Risk"
+        "At Risk",
+        "Likely to pass",
+        "Close",
+        "Not ready yet"
       ]
     },
+    "check_type": {
+      "type": "string",
+      "title": "Check",
+      "enum": ["it", "cyber-essentials"],
+      "description": "Which health check this is. Empty counts as the IT Health Check."
+    },
+    "max_score": { "type": "number", "title": "Maximum score" },
+    "area_results": {
+      "type": "array",
+      "title": "Results by area (Cyber Essentials)",
+      "items": { "type": "object" }
+    },
+    "about": {
+      "type": "object",
+      "title": "About the business (Cyber Essentials: staff, computers, company type, asked for CE, IT today, postcode)"
+    },
+    "marketing_opt_in": { "type": "boolean", "title": "Ticked the marketing opt-in box" },
     "recommendations": {
       "type": "array",
       "title": "Recommendations",

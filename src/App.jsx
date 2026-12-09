@@ -41,6 +41,8 @@ import TicketDetail from "@/pages/TicketDetail";
 import InvoiceDetail from "@/pages/InvoiceDetail";
 import ClientPortal from "@/pages/ClientPortal";
 import CRM from "@/pages/CRM";
+import Pipeline from "@/pages/Pipeline";
+import LeadFinder from "@/pages/LeadFinder";
 import UserManagement from "@/pages/UserManagement";
 import CLIReceive from "@/pages/CLIReceive";
 import Vendors from "@/pages/Vendors";
@@ -63,6 +65,7 @@ import BookingApproval from "@/pages/BookingApproval";
 import TicketStatus from "@/pages/TicketStatus";
 import AuthGuard from "@/components/AuthGuard";
 import ITHealthCheck from "@/pages/ITHealthCheck";
+import CyberEssentialsCheck from "@/pages/CyberEssentialsCheck";
 import ITHealthCheckAdmin from "@/pages/ITHealthCheckAdmin";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
@@ -72,7 +75,7 @@ function AuthenticatedApp() {
 
   // Truly public routes — no auth required (customer-facing only)
   const path = window.location.pathname;
-  const isPublicRoute = path.startsWith('/portal') || path.startsWith('/ticket-status') || path.startsWith('/view-quote') || path.startsWith('/it-health-check');
+  const isPublicRoute = path.startsWith('/portal') || path.startsWith('/ticket-status') || path.startsWith('/view-quote') || path.startsWith('/it-health-check') || path.startsWith('/cyber-essentials-check');
   if (isPublicRoute) {
     return (
       <Routes>
@@ -82,6 +85,7 @@ function AuthenticatedApp() {
         <Route path="/view-quote/:id" element={<CustomerView />} />
         <Route path="/ticket-status/:id" element={<TicketStatus />} />
         <Route path="/it-health-check" element={<ITHealthCheck />} />
+        <Route path="/cyber-essentials-check" element={<CyberEssentialsCheck />} />
       </Routes>
     );
   }
@@ -134,6 +138,8 @@ function AuthenticatedApp() {
         <Route path="/invoices/:id" element={<InvoiceDetail />} />
         <Route path="/contracts" element={<Contracts />} />
         <Route path="/crm" element={<CRM />} />
+        <Route path="/pipeline" element={<Pipeline />} />
+        <Route path="/lead-finder" element={<LeadFinder />} />
         <Route path="/recurring" element={<RecurringSchedules />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/security" element={<Security />} />

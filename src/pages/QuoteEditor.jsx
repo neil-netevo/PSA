@@ -12,7 +12,6 @@ import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
 import ApprovalSummary from "@/components/quotes/ApprovalSummary";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
-import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
 import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 import QuoteVersionHistory from "@/components/quotes/QuoteVersionHistory";
 import QuoteFeedbackModal from "@/components/quotes/QuoteFeedbackModal";
@@ -28,7 +27,7 @@ export default function QuoteEditor() {
   const [editing, setEditing] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [showClone, setShowClone] = useState(false);
-  const [showPCPartPicker, setShowPCPartPicker] = useState(false);
+  const [pickerRequest, setPickerRequest] = useState(null);
   const [editingValidUntil, setEditingValidUntil] = useState(false);
   const [validUntilDraft, setValidUntilDraft] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
@@ -355,7 +354,8 @@ Rules:
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-lg font-bold">Quote Preview</h2>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" className="gap-2" onClick={() => setShowPCPartPicker(true)}>
+            <Button variant="outline" size="sm" className="gap-2" title="Add a PCPartPicker build to this quote as a new section"
+              onClick={() => { editingRef.current = true; setEditing(true); setPickerRequest({ tab: "pcpp", title: "PC Components", at: Date.now() }); }}>
               <ShoppingCart className="w-3.5 h-3.5" /> PCPartPicker
             </Button>
             <Button variant="outline" size="sm" className="gap-2" onClick={handleRegenerate} disabled={regenerating}>
@@ -514,16 +514,9 @@ Rules:
 
             // Save immediately — no debounce
             updateMutation.mutate(payload);
-          }} isStaff={true} />
+          }} isStaff={true} pickerRequest={pickerRequest} />
       </div>
 
-      {showPCPartPicker && (
-    <PCPartPickerQuoteModal
-      clientId={quote?.client_id}
-      onClose={() => setShowPCPartPicker(false)}
-      onCreated={() => setShowPCPartPicker(false)}
-    />
-  )}
 
   {showFeedback && <QuoteFeedbackModal quote={quote} onClose={() => setShowFeedback(false)} />}
   {showNewRevision && <NewRevisionDialog quote={quote} open={showNewRevision} onClose={() => setShowNewRevision(false)} />}

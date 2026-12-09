@@ -28,6 +28,7 @@ export default function BusinessStatusReport() {
         if (name.includes("till") && name.includes("register")) return false;
         if (/^till\d*\s*register$/i.test(name.trim())) return false;
         if (c.archived) return false;
+        if (c.status === "Prospect") return false; // prospects aren't clients yet
         return c.client_category === "Business" || c.client_category === "Both" ||
           (!c.client_category && c.company_name && c.company_number);
       });

@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
-import { companyFor } from '../../shared/company.ts';
+import { companyFor, companyKey, loadCompanyProfiles } from '../../shared/company.ts';
 import { invoiceOutstanding, isVoidInvoice } from '../../shared/invoiceStatus.ts';
 
 Deno.serve(async (req) => {
@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
     }
 
     const payload = await req.json();
-    const { client_id } = payload;
+    const { client_id, company } = payload;
 
     if (!client_id) {
       return Response.json({ error: 'Missing client_id' }, { status: 400 });
@@ -31,7 +31,14 @@ Deno.serve(async (req) => {
 
     // Map company settings
     const co = {};
-    Object.assign(co, await companyFor(base44));
+    // company: 'clickit' or 'netevo' lists only that company's invoices on its letterhead;
+    // anything else lists them all on the current company's letterhead.
+    const scope = company === 'clickit' || company === 'netevo' ? company : null;
+    Object.assign(co, await companyFor(base44, scope || undefined));
+    if (scope) {
+      const { cutover } = await loadCompanyProfiles(base44);
+      for (let i = invoices.length - 1; i >= 0; i--) if (companyKey(invoices[i], cutover) !== scope) invoices.splice(i, 1);
+    }
 
     const companyName = co.company_name || 'Your Company';
     const companyAddress = (co.company_address || '').replace(/\n/g, '<br>');

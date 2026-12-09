@@ -124,10 +124,21 @@ export function documentDate(doc) {
   return doc.invoice_date || doc.quote_date || doc.issue_date || doc.sale_date || doc.created_date || null;
 }
 
-export function pickCompany(profiles, doc) {
+/**
+ * Which company issued a document: its "Issued by" if set, else by date (ClickIT before the
+ * cutover). Pass "clickit" or "netevo" to choose one directly (e.g. for a statement).
+ */
+export function companyKey(doc, cutover = (loaded?.cutover || DEFAULT_CUTOVER)) {
+  if (doc === "clickit" || doc === "netevo") return doc;
+  if (doc?.issuing_company === "clickit" || doc?.issuing_company === "netevo") return doc.issuing_company;
   const d = documentDate(doc);
-  if (d && String(d).slice(0, 10) < profiles.cutover) return profiles.legacy;
-  return profiles.current;
+  return d && String(d).slice(0, 10) < cutover ? "clickit" : "netevo";
+}
+
+export const COMPANY_LABELS = { clickit: "ClickIT", netevo: "Netevo" };
+
+export function pickCompany(profiles, doc) {
+  return companyKey(doc, profiles.cutover) === "clickit" ? profiles.legacy : profiles.current;
 }
 
 /** Company details for a document (or the current company when no document is given). */
@@ -161,7 +172,7 @@ const BLANK = finish({});
 
 /** React hook: company details for a document (or the current company). */
 export function useCompany(doc) {
-  const key = documentDate(doc) || "";
+  const key = typeof doc === "string" ? doc : `${doc?.issuing_company || ""}|${documentDate(doc) || ""}`;
   const [co, setCo] = useState(BLANK);
   useEffect(() => {
     let live = true;

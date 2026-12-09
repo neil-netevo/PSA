@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TagInput from "@/components/shared/TagInput";
 import { BASIS_LABELS, BLOCK_LABELS } from "@/lib/marketingConsent";
+import { SEGMENTS, SCORE_BANDS, LEGAL_FORMS, SALES_STAGES, LEAD_SOURCES } from "@/lib/prospects";
 
 const CLIENT_TYPES = ["Managed Services", "Break/Fix", "Retail", "Prospect"];
 const CATEGORIES = ["Business", "Domestic", "Both"];
@@ -69,6 +70,9 @@ export default function AudienceModal({ audience, onClose, onSave }) {
     if (!r.asset_os_contains?.trim()) delete r.asset_os_contains;
     for (const k of Object.keys(r)) if (Array.isArray(r[k]) && r[k].length === 0) delete r[k];
     if (!r.contract) delete r.contract;
+    for (const k of ["lead_score_min", "lead_score_max", "distance_max"]) {
+      if (r[k] === "" || r[k] === null || r[k] === undefined || !Number.isFinite(Number(r[k]))) delete r[k]; else r[k] = Number(r[k]);
+    }
     return r;
   }
 
@@ -114,6 +118,28 @@ export default function AudienceModal({ audience, onClose, onSave }) {
               </Field>
               <Field label="Postcode starts with" hint="comma separated">
                 <Input value={postcodes} onChange={e => setPostcodes(e.target.value)} placeholder="e.g. DN, S10, LN1" />
+              </Field>
+            </div>
+
+            <div className="rounded-lg border border-border p-3 space-y-3">
+              <p className="text-xs font-semibold text-foreground">Sales and prospects <span className="font-normal text-muted-foreground">· tick Prospect under Client status to target prospects</span></p>
+              <Field label="Segment" hint="none ticked = all"><Chips options={SEGMENTS} value={rules.segments} onChange={v => set("segments", v)} /></Field>
+              <Field label="Sales stage" hint="none ticked = all"><Chips options={SALES_STAGES} value={rules.sales_stages} onChange={v => set("sales_stages", v)} /></Field>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <Field label="Score band" hint="Hot 70+, Warm 45-69, Cold under 45"><Chips options={SCORE_BANDS} value={rules.score_bands} onChange={v => set("score_bands", v)} /></Field>
+                <Field label="Lead score">
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    at least <Input type="number" min={0} max={100} className="w-16 h-8" value={rules.lead_score_min ?? ""} onChange={e => set("lead_score_min", e.target.value)} />
+                    at most <Input type="number" min={0} max={100} className="w-16 h-8" value={rules.lead_score_max ?? ""} onChange={e => set("lead_score_max", e.target.value)} />
+                  </div>
+                </Field>
+              </div>
+              <Field label="Legal form" hint="none ticked = all; blank counts as Unknown"><Chips options={LEGAL_FORMS} value={rules.legal_forms} onChange={v => set("legal_forms", v)} /></Field>
+              <Field label="Lead source" hint="none ticked = all"><Chips options={LEAD_SOURCES} value={rules.lead_sources} onChange={v => set("lead_sources", v)} /></Field>
+              <Field label="Within" hint="miles of Hixon; clients with no distance are left out">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Input type="number" min={0} className="w-20 h-8" value={rules.distance_max ?? ""} onChange={e => set("distance_max", e.target.value)} /> miles
+                </div>
               </Field>
             </div>
 
@@ -184,6 +210,7 @@ export default function AudienceModal({ audience, onClose, onSave }) {
                     <p className="text-xs text-muted-foreground flex items-center gap-1"><MailCheck className="h-3 w-3" /> may email</p>
                   </div>
                 </div>
+                {preview.summary_text && <p className="text-xs text-foreground">{preview.summary_text}</p>}
                 <div className="space-y-1 text-xs">
                   {Object.entries(preview.basis || {}).map(([k, n]) => (
                     <div key={k} className="flex justify-between"><span className="text-emerald-700">{BASIS_LABELS[k] || k}</span><span>{n}</span></div>

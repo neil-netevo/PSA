@@ -112,7 +112,9 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
         ref = String(maxRef + 1);
       }
       const today = new Date().toISOString().slice(0, 10);
-      const created = await base44.entities.Client.create({ ...sanitized, client_ref: ref, customer_since: sanitized.customer_since || today, customer_since_source: sanitized.customer_since ? (sanitized.customer_since_source || "entered") : "date added to the PSA" });
+      // Prospects aren't customers yet: "customer since" is set when they're marked as won.
+      const since = sanitized.status === "Prospect" && !sanitized.customer_since ? {} : { customer_since: sanitized.customer_since || today, customer_since_source: sanitized.customer_since ? (sanitized.customer_since_source || "entered") : "date added to the PSA" };
+      const created = await base44.entities.Client.create({ ...sanitized, client_ref: ref, ...since, ...(sanitized.status === "Prospect" ? { client_category: sanitized.client_category || "Business" } : {}) });
       setSaving(false);
       onSave(created, { openNewTicket });
     }
@@ -241,7 +243,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 <Input type="date" value={String(form.customer_since || "").slice(0, 10)} max={new Date().toISOString().slice(0, 10)}
                   onChange={e => setForm(f => ({ ...f, customer_since: e.target.value, customer_since_source: "entered" }))} className="text-sm" />
                 {form.customer_since_source && form.customer_since_source !== "entered" && (
-                  <p className="text-xs text-muted-foreground mt-1">{form.customer_since_source === "date added to the PSA" ? "The date they were added to the PSA." : `Worked out from their ${form.customer_since_source}.`} Change it if you know the real date.</p>
+                  <p className="text-xs text-muted-foreground mt-1">{form.customer_since_source === "date added to the PSA" ? "The date they were added to the PSA." : form.customer_since_source === "won from prospect" ? "The day they were marked as won." : `Worked out from their ${form.customer_since_source}.`} Change it if you know the real date.</p>
                 )}
               </div>
               <div>

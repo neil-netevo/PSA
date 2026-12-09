@@ -1,0 +1,18 @@
+{
+  "name": "PostcodeLocation",
+  "type": "object",
+  "description": "Cache of postcodes.io lookups (Lead Finder distances). lat/lng blank = not found.",
+  "properties": {
+    "postcode": { "type": "string", "title": "Postcode (no spaces)" },
+    "lat": { "type": "number" },
+    "lng": { "type": "number" },
+    "looked_up_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["postcode"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

@@ -3,7 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { MailCheck, MailX, Link2, Loader2, MousePointerClick, Eye, UserCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BASIS_LABELS, BLOCK_LABELS, clientEmailConsent } from "@/lib/marketingConsent";
+import { BASIS_LABELS, BLOCK_LABELS } from "@/lib/marketingConsent";
+import ClientSequenceCard from "@/components/marketing/ClientSequenceCard";
 
 const SOURCES = ["Phone call", "In person", "Email reply", "Paper form", "Website form", "Other"];
 const SOURCE_LABELS = {
@@ -32,7 +33,12 @@ export default function ClientMarketingPanel({ client, onChanged }) {
   };
   useEffect(() => { load(); }, [client.id]);
 
-  const consent = clientEmailConsent(client);
+  // Consent is worked out on the server (the same rules as audiences, sends and sequences).
+  const [consent, setConsent] = useState(null);
+  useEffect(() => {
+    base44.functions.invoke("campaignAudience", { action: "client_consent", client_id: client.id })
+      .then(r => setConsent(r.data)).catch(() => setConsent({ ok: false, label: "Couldn't check consent" }));
+  }, [client.id, client.updated_date, client.legal_form, client.status, client.marketing_email_opt_out, client.email_opt_in, client.email]);
 
   const record = async () => {
     setBusy(true);
@@ -62,11 +68,16 @@ export default function ClientMarketingPanel({ client, onChanged }) {
       {/* Consent */}
       <div className="flex items-start justify-between gap-3 flex-wrap rounded-lg border border-border p-3">
         <div className="flex items-start gap-2.5">
-          {consent.ok ? <MailCheck className="h-5 w-5 text-emerald-600 mt-0.5" /> : <MailX className="h-5 w-5 text-muted-foreground mt-0.5" />}
+          {consent?.ok ? <MailCheck className="h-5 w-5 text-emerald-600 mt-0.5" /> : <MailX className="h-5 w-5 text-muted-foreground mt-0.5" />}
           <div>
             <p className="text-sm font-medium text-foreground">
-              {consent.ok ? `May receive marketing email: ${BASIS_LABELS[consent.basis]}` : `No marketing email: ${BLOCK_LABELS[consent.reason]}`}
+              {!consent ? "Checking marketing consent…" : consent.ok ? `May receive marketing email: ${consent.label || BASIS_LABELS[consent.basis]}` : `No marketing email: ${consent.label || BLOCK_LABELS[consent.reason]}`}
             </p>
+            {consent?.lawful_basis && (
+              <p className="text-xs text-muted-foreground">{consent.lawful_basis.text} · <a href={consent.lawful_basis.privacy_url} target="_blank" rel="noreferrer" className="underline">privacy notice</a></p>
+            )}
+            {consent?.soft_opt_in_audiences && <p className="text-xs text-muted-foreground">{consent.soft_opt_in_audiences}</p>}
+            {consent?.needs_legal_form && <p className="text-xs text-amber-700">Set the legal form in the Sales section to work out whether they can be emailed.</p>}
             <p className="text-xs text-muted-foreground">
               {client.email || "No email address"}
               {client.marketing_opt_out_at && client.marketing_email_opt_out && ` · unsubscribed ${fmt(client.marketing_opt_out_at)}`}
@@ -82,6 +93,8 @@ export default function ClientMarketingPanel({ client, onChanged }) {
           <Button size="sm" variant="ghost" className="h-8 text-xs gap-1" onClick={getLink} title="Copy a link the client can use to opt in"><Link2 className="h-3.5 w-3.5" /> Opt-in link</Button>
         </div>
       </div>
+
+      <ClientSequenceCard client={client} onChanged={() => { load(); onChanged?.(); }} />
 
       {link && (
         <div className="text-xs rounded-lg bg-muted p-2.5 break-all">

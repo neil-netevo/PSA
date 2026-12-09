@@ -197,7 +197,7 @@ const PUBLIC_HOSTS = new Set((Deno.env.get("PUBLIC_HOSTS") ?? "").split(",").map
 const PUBLIC_FUNCTIONS = new Set((Deno.env.get("PUBLIC_FUNCTIONS") ??
   "clientPortalAuth,getCompanyProfiles,squareWebhook,contractSign,approvePublicQuote,getPublicQuote,getTicketStatus,submitHealthCheck,receiveInboundEmail,receiveSMS,incomingCall,outgoingCall,checkPartsApprovalReply,getBookingByRef,getAgentInstaller,campaignTrack,campaignPreferences,resendEvents,getArticle,dailyBriefing,networkAI,diskRecoveryLogs")
   .split(",").map((s) => s.trim()).filter(Boolean));
-const PUBLIC_PAGES = /^\/(portal|ticket-status|view-quote|it-health-check)(\/|$)/;
+const PUBLIC_PAGES = /^\/(portal|ticket-status|view-quote|it-health-check|cyber-essentials-check)(\/|$)/;
 
 function publicHostAllows(path: string): boolean {
   if (PUBLIC_PAGES.test(path) || path.startsWith("/assets/") || path.startsWith("/files/public/")) return true;

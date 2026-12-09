@@ -1,0 +1,35 @@
+{
+  "name": "Prospects - Stage History",
+  "description": "When a client's sales stage changes, stamp stage_changed_at and add a SalesStageChange row (for win rates and time in stage). New prospects get stage Targeted.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create",
+        "update"
+      ],
+      "entity_name": "Client"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "prospects_stage_history",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "prospects",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

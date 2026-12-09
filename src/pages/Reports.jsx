@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import CompanyScopeSwitch, { useCompanyScope } from "@/components/clickit/CompanyScopeSwitch";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { BarChart2, TrendingUp, Ticket, DollarSign, LineChart, AlertCircle, Printer } from "lucide-react";
@@ -93,18 +94,25 @@ function inPeriod(dateStr, range) {
 export default function Reports() {
   const navigate = useNavigate();
   const [tab, setTab] = useState("overview");
+  // ClickIT / Netevo / Both: filters every report on this page (remembered on this computer).
+  const { scope: companyScope, setScope: setCompanyScope, match: companyMatch } = useCompanyScope();
   const [period, setPeriod] = useState("1m");
-  const [sales, setSales] = useState([]);
-  const [invoices, setInvoices] = useState([]);
-  const [tickets, setTickets] = useState([]);
-  const [contracts, setContracts] = useState([]);
+  const [salesAll, setSales] = useState([]);
+  const sales = useMemo(() => salesAll.filter(companyMatch), [salesAll, companyScope]);
+  const [invoicesAll, setInvoices] = useState([]);
+  const invoices = useMemo(() => invoicesAll.filter(companyMatch), [invoicesAll, companyScope]);
+  const [ticketsAll, setTickets] = useState([]);
+  const tickets = useMemo(() => ticketsAll.filter(companyMatch), [ticketsAll, companyScope]);
+  const [contractsAll, setContracts] = useState([]);
+  const contracts = useMemo(() => contractsAll.filter(companyMatch), [contractsAll, companyScope]);
   const [expenses, setExpenses] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [partsOrders, setPartsOrders] = useState([]);
-  const [quotes, setQuotes] = useState([]);
+  const [quotesAll, setQuotes] = useState([]);
+  const quotes = useMemo(() => quotesAll.filter(companyMatch), [quotesAll, companyScope]);
   const [topSellerSort, setTopSellerSort] = useState("qty");
   const [topSellerView, setTopSellerView] = useState("product"); // "product" | "category"
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -282,6 +290,7 @@ export default function Reports() {
   const activityNewQuotes = quotes.filter(q => inPeriod(q.quote_date, range));
   const activityEposSales = filteredSales;
   const activityNewClients = clients.filter(c => {
+    if (c.status === "Prospect") return false; // not customers yet
     if (!inPeriod(c.created_date, range)) return false;
     const name = (c.company_name || "").toLowerCase();
     if (name.includes("till") && name.includes("register")) return false;
@@ -477,6 +486,7 @@ export default function Reports() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-primary" /> Reports</h1>
         <div className="flex items-center gap-3 flex-wrap print:hidden">
+          <CompanyScopeSwitch scope={companyScope} setScope={setCompanyScope} />
           <button
             onClick={toggleVat}
             className="text-xs px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted transition-colors font-medium text-muted-foreground"
@@ -1434,11 +1444,11 @@ export default function Reports() {
         );
       })()}
 
-      {!tabLoading && tab === "debtors" && <AgedDebtorsReport range={range} periodLabel={periodLabel} />}
+      {!tabLoading && tab === "debtors" && <AgedDebtorsReport key={companyScope} range={range} periodLabel={periodLabel} />}
 
-      {!tabLoading && tab === "writeoffs" && <WriteoffReport />}
+      {!tabLoading && tab === "writeoffs" && <WriteoffReport key={companyScope} />}
 
-      {!tabLoading && tab === "cancelled" && <CancelledInvoicesReport />}
+      {!tabLoading && tab === "cancelled" && <CancelledInvoicesReport key={companyScope} />}
 
       {!tabLoading && tab === "security" && <AcronisReport />}
 

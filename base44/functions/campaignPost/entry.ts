@@ -15,9 +15,9 @@ const PART_SCHEMAS: Record<string, any> = {
   email: {
     type: 'object', description: 'Marketing email',
     properties: {
-      subject: { type: 'string', description: 'Under 60 characters, no clickbait' },
+      subject: { type: 'string', description: 'Under 45 characters (the send adds "Netevo | IT News | " in front), no clickbait. Avoid words spam filters link with phishing: refund, verify, account suspended, bank details, password, urgent, free, winner, £ amounts' },
       preview: { type: 'string', description: 'Inbox preview line, under 90 characters' },
-      body_html: { type: 'string', description: 'Email body as simple HTML (<p>, <strong>, <ul><li>). Start "Hi {{first_name}},". 120-220 words. End with a sign-off from "The {{our_company}} Team". No images, no buttons (added separately).' },
+      body_html: { type: 'string', description: 'Email body as simple HTML (<p>, <strong>, <ul><li>). Start "Hi {{first_name}},". 120-220 words. Do not add a sign-off or signature: the sender signature is added automatically. Write it as a helpful note from a local IT company, not a warning bulletin. No images, no buttons (added separately).' },
       button_label: { type: 'string', description: 'Call-to-action button text, 2-5 words' },
     },
     required: ['subject', 'preview', 'body_html', 'button_label'],
@@ -121,7 +121,8 @@ Check any facts, dates and figures on the web before using them. Write these par
     let res: any[] = [];
     for (let i = 0; i < words.length && res.length < Math.min(count, 4); i++) {
       const sub = encodeURIComponent(words.slice(i).join(' '));
-      res = [...res, ...(await ov('&source=stocksnap', sub))];
+      // Proper stock libraries first: Flickr's public-domain photos are often unrelated news shots.
+      res = [...res, ...(await ov('&category=photograph&source=stocksnap,rawpixel', sub))];
       if (res.length < Math.min(count, 4)) res = [...res, ...(await ov('&size=large', sub))];
     }
     res = res.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, count);

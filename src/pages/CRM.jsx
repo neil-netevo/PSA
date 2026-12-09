@@ -5,8 +5,9 @@ import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Phone, Mail, MessageSquare, Video, Users, Plus, CheckCircle2,
-  Clock, AlertTriangle, Calendar, Building2, Bell, FileText, Loader2, Trash2
+  Clock, AlertTriangle, Calendar, Building2, Bell, FileText, Loader2, Trash2, Target, Handshake, FileSignature
 } from "lucide-react";
+import { isProspect, stageClass, scoreBand, bandClass } from "@/lib/prospects";
 import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
 import CallLogSidebar from "@/components/crm/CallLogSidebar";
@@ -77,6 +78,7 @@ const typeColor = {
   "Follow-up": "bg-slate-100 text-slate-600",
   "Milestone": "bg-green-100 text-green-700",
   "Custom": "bg-gray-100 text-gray-600",
+  "Not Won": "bg-red-100 text-red-700",
 };
 
 export default function CRM() {
@@ -94,6 +96,8 @@ export default function CRM() {
   const [editContract, setEditContract] = useState(null);
   const [creatingQuote, setCreatingQuote] = useState(null); // task id being processed
   const [createdQuotes, setCreatedQuotes] = useState({}); // taskId -> quoteId
+  const [salesSummary, setSalesSummary] = useState(null); // meetings this month / proposals out
+  const [showSalesCards, setShowSalesCards] = useState(() => localStorage.getItem("crm_sales_cards") !== "0");
 
   useEffect(() => { loadData(); }, []);
 
@@ -105,14 +109,17 @@ export default function CRM() {
       base44.entities.Contract.list("-end_date"),
       base44.entities.ContractTemplate.list(),
     ]);
+    base44.functions.invoke("prospects", { action: "summary" }).then(r => setSalesSummary(r.data)).catch(() => setSalesSummary(null));
     setTasks(t);
     setClients(c);
+    const prospectIds = new Set(c.filter(isProspect).map(x => x.id));
     setContracts(co);
     setContractTemplates(ct);
     // Generate auto-alerts from contracts ending within 5 working days
     const today = new Date(); today.setHours(0,0,0,0);
     const triggered = co.filter(con => {
       if (!con.end_date || con.status === "Cancelled" || con.status === "Expired") return false;
+      if (prospectIds.has(con.client_id)) return false; // no renewal alerts for prospects
       return isWithinWorkingDays(con.end_date, WORKING_DAYS_AHEAD) || isOverdue(con.end_date);
     }).map(con => ({
       _auto: true,
@@ -139,16 +146,18 @@ export default function CRM() {
   const upcoming = allTasks.filter(t => t.status !== "Completed" && t.status !== "Cancelled" && (isWithinWorkingDays(t.due_date, WORKING_DAYS_AHEAD) || isOverdue(t.due_date)));
   const active = allTasks.filter(t => t.status === "Pending" || t.status === "In Progress");
   const completed = tasks.filter(t => t.status === "Completed");
+  const prospectTasks = tasks.filter(t => isProspect(clientMap[t.client_id]) && t.status !== "Completed" && t.status !== "Cancelled");
 
   const filtered = (list) => filterType ? list.filter(t => t.task_type === filterType) : list;
 
   const tabList = [
     { key: "upcoming", label: "Action Required", count: upcoming.length, color: "text-red-600" },
     { key: "active", label: "All Active", count: active.length, color: "text-blue-600" },
+    { key: "prospects", label: "Prospects", count: prospectTasks.length, color: "text-violet-700" },
     { key: "completed", label: "Completed", count: completed.length, color: "text-green-700" },
   ];
 
-  const currentList = filtered(activeTab === "upcoming" ? upcoming : activeTab === "active" ? active : completed);
+  const currentList = filtered(activeTab === "upcoming" ? upcoming : activeTab === "active" ? active : activeTab === "prospects" ? prospectTasks : completed);
 
   const extractHealthCheckId = (notes) => {
     const match = (notes || "").match(/\[health_check_id:([^\]]+)\]/);
@@ -282,14 +291,18 @@ export default function CRM() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className={`grid grid-cols-2 ${showSalesCards ? "md:grid-cols-3 xl:grid-cols-6" : "md:grid-cols-4"} gap-4`}>
         {[
           { label: "Action Required", value: upcoming.length, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
           { label: "Active Tasks", value: active.length, icon: Clock, color: "text-blue-600", bg: "bg-blue-50" },
           { label: "Due This Week", value: allTasks.filter(t => isWithinWorkingDays(t.due_date, 5) && t.status !== "Completed").length, icon: Calendar, color: "text-yellow-700", bg: "bg-yellow-50" },
           { label: "Completed", value: completed.length, icon: CheckCircle2, color: "text-green-700", bg: "bg-green-50" },
-        ].map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className={`rounded-xl border border-border p-4 ${bg} flex items-center gap-3`}>
+          ...(showSalesCards ? [
+            { label: "Meetings this month", value: salesSummary?.meetings_this_month ?? "–", icon: Handshake, color: "text-violet-700", bg: "bg-violet-50", title: "Prospects that moved to Meeting booked this calendar month" },
+            { label: "Proposals out", value: salesSummary?.proposals_out ?? "–", icon: FileSignature, color: "text-amber-700", bg: "bg-amber-50", title: "Prospects at Proposal sent now" },
+          ] : []),
+        ].map(({ label, value, icon: Icon, color, bg, title }) => (
+          <div key={label} title={title} className={`rounded-xl border border-border p-4 ${bg} flex items-center gap-3`}>
             <Icon className={`h-6 w-6 ${color}`} />
             <div><div className={`text-2xl font-bold ${color}`}>{value}</div><div className="text-xs text-muted-foreground">{label}</div></div>
           </div>
@@ -306,11 +319,17 @@ export default function CRM() {
             </button>
           ))}
         </div>
-        <select value={filterType} onChange={e => setFilterType(e.target.value)}
-          className="rounded-md bg-card border border-border text-foreground text-sm px-3 py-1.5">
-          <option value="">All Types</option>
-          {["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Custom"].map(t => <option key={t}>{t}</option>)}
-        </select>
+        <div className="flex items-center gap-2">
+          <button onClick={() => { const v = !showSalesCards; setShowSalesCards(v); localStorage.setItem("crm_sales_cards", v ? "1" : "0"); }}
+            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1" title="Show or hide the sales cards">
+            <Target className="h-3.5 w-3.5" /> {showSalesCards ? "Hide" : "Show"} sales cards
+          </button>
+          <select value={filterType} onChange={e => setFilterType(e.target.value)}
+            className="rounded-md bg-card border border-border text-foreground text-sm px-3 py-1.5">
+            <option value="">All Types</option>
+            {["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Not Won", "Custom"].map(t => <option key={t}>{t}</option>)}
+          </select>
+        </div>
       </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
@@ -340,9 +359,17 @@ export default function CRM() {
                     </div>
                     <p className="text-sm font-medium text-foreground">{task.title}</p>
                     {client && (
-                       <Link to={`/clients/${client.id}`} className="text-xs text-primary hover:underline flex items-center gap-1 mt-0.5">
-                        <Building2 className="h-3 w-3" /> {client.company_name}
-                      </Link>
+                      <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                        <Link to={`/clients/${client.id}`} className="text-xs text-primary hover:underline flex items-center gap-1">
+                          <Building2 className="h-3 w-3" /> {client.company_name}
+                        </Link>
+                        {isProspect(client) && (
+                          <>
+                            <span className={`text-[11px] rounded px-1.5 py-0.5 ${stageClass[client.sales_stage] || "bg-slate-100 text-slate-700"}`}>Prospect · {client.sales_stage || "Targeted"}</span>
+                            {scoreBand(client.lead_score) && <span className={`text-[11px] border rounded px-1.5 py-0.5 ${bandClass[scoreBand(client.lead_score)]}`}>{scoreBand(client.lead_score)} {client.lead_score}</span>}
+                          </>
+                        )}
+                      </div>
                     )}
                     {task.notes && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{cleanNotes(task.notes)}</p>}
                     {task.outcome && <p className="text-xs text-green-700 mt-1 italic">✓ {task.outcome}</p>}

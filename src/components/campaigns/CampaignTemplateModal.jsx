@@ -12,6 +12,7 @@ const CAMPAIGN_TYPES = [
   "Trial Service Reminder",
   "General Follow-up",
   "Marketing",
+  "Prospect sequence",
 ];
 
 
@@ -25,6 +26,16 @@ const PLACEHOLDERS = [
   { key: "{{website}}", desc: "Your website URL" },
   { key: "{{optin_link}}", desc: "Link to opt in to marketing" },
   { key: "{{unsubscribe_link}}", desc: "Unsubscribe link (added to the footer automatically)" },
+];
+
+// Prospect sequence emails: personal notes from Neil, no promo, no "IT News" prefix.
+const PROSPECT_PLACEHOLDERS = [
+  { key: "{{greeting}}", desc: "\"Hi Sam\", or \"Hello\" when there is no first name" },
+  { key: "{{company}}", desc: "Prospect's company name" },
+  { key: "{{town}}", desc: "Prospect's town (Staffordshire if blank)" },
+  { key: "{{opening_line}}", desc: "Approved personal opening line (left out when there isn't one)" },
+  { key: "{{nearby_line}}", desc: "\"I'm about 10 minutes away in Hixon.\" (blank beyond 12 miles)" },
+  { key: "{{ce_check_link}}", desc: "Cyber Essentials Readiness Check link" },
 ];
 
 const DEFAULT_SUBJECTS = {
@@ -175,7 +186,7 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
             {bodyView === "html" && (
               <>
                 <div className="flex flex-wrap gap-1.5 mb-2">
-                  {PLACEHOLDERS.map(p => (
+                  {(form.campaign_type === "Prospect sequence" ? PROSPECT_PLACEHOLDERS : PLACEHOLDERS).map(p => (
                     <button key={p.key} type="button" title={p.desc}
                       onClick={() => set("body_html", form.body_html + p.key)}
                       className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-mono">

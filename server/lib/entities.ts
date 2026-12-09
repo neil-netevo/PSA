@@ -9,6 +9,7 @@ import { accessQuery, Op, Principal } from "./rls.ts";
 import { fmtDate, HttpError, newId, parseDate, parseJsonc } from "./util.ts";
 import { forgetUser, userToPublic, type Caller } from "./auth.ts";
 import { applyDefaultAssignee, forgetDefaultAssignee } from "./autoassign.ts";
+import { checkClickitLock } from "./clickitLock.ts";
 import { aliasTicketTypeQuery, applyTicketTypeAliases, forgetTicketTypeAliases } from "./tickettypes.ts";
 
 export type EntityDef = { name: string; schema: any; rls: any };
@@ -227,6 +228,7 @@ export async function update(c: Caller, entity: string, id: string, body: any) {
   const { row, rec: before } = await loadForWrite(c, def, id, "update");
   const data = applyUpdate(row.data ?? {}, body);
   await applyTicketTypeAliases(entity, data);
+  await checkClickitLock(c, entity, before, { ...data, id: before.id, created_date: before.created_date, updated_date: before.updated_date, created_by: before.created_by, created_by_id: before.created_by_id, is_sample: before.is_sample });
   const [nrow] = await sql`update records set data = ${sql.json(data as any)}, updated_date = now()
     where entity = ${entity} and id = ${id} returning *`;
   const rec = serialize(nrow);
@@ -256,6 +258,7 @@ export async function remove(c: Caller, entity: string, id: string) {
   if (entity === "User") return await deleteUserRecord(c, id);
   const def = entityDef(entity);
   const { rec } = await loadForWrite(c, def, id, "delete");
+  await checkClickitLock(c, entity, rec);
   await sql`delete from records where entity = ${entity} and id = ${id}`;
   emitChange({ type: "delete", entity, id, data: rec, user: c.user });
   return { success: true, id };

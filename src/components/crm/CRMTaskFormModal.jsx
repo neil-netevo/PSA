@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { isProspect, LOST_REASONS } from "@/lib/prospects";
 
 export default function CRMTaskFormModal({ task, clients: initialClients, onClose, onSave }) {
   const [clients] = useState(initialClients || []);
@@ -19,20 +20,35 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
   const TASK_TYPES = ["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Not Won", "Custom"];
   const [customType, setCustomType] = useState(!TASK_TYPES.includes(task?.task_type) && task?.task_type ? task.task_type : "");
   const [saving, setSaving] = useState(false);
+  const [lostReason, setLostReason] = useState(selectedClient?.lost_reason || "");
+  const [saveError, setSaveError] = useState("");
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  // "Not Won" on a prospect's task also marks the prospect Lost, with a reason.
+  const losingProspect = form.task_type === "Not Won" && isProspect(selectedClient) && task?.task_type !== "Not Won";
 
   useEffect(() => {
     base44.functions.invoke("getUsers", {}).then(res => setUsers(res.data?.users || [])).catch(() => {});
   }, []);
 
   const save = async () => {
+    if (losingProspect && !lostReason) { setSaveError("Choose why the prospect was lost."); return; }
     setSaving(true);
+    setSaveError("");
     const data = { ...form };
     if (data.status === "Completed" && !data.completed_date) {
       data.completed_date = new Date().toISOString().split("T")[0];
     }
-    if (task?.id) await base44.entities.CRMTask.update(task.id, data);
-    else await base44.entities.CRMTask.create(data);
+    try {
+      if (task?.id) await base44.entities.CRMTask.update(task.id, data);
+      else await base44.entities.CRMTask.create(data);
+      if (losingProspect) {
+        await base44.functions.invoke("prospects", { action: "set_stage", client_id: selectedClient.id, stage: "Lost", lost_reason: lostReason });
+      }
+    } catch (e) {
+      setSaving(false);
+      setSaveError(e?.response?.data?.error || e.message);
+      return;
+    }
     setSaving(false);
     onSave();
   };
@@ -44,7 +60,7 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
           <h2 className="text-lg font-semibold text-foreground">{task ? "Edit CRM Task" : "New CRM Task"}</h2>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={save} disabled={saving || !form.title || !form.client_id || !form.due_date} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={save} disabled={saving || !form.title || !form.client_id || !form.due_date || (losingProspect && !lostReason)} className="bg-blue-600 hover:bg-blue-700">
               {saving ? "Saving..." : "Save Task"}
             </Button>
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
@@ -81,6 +97,17 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
                 className="mt-1 w-full rounded-md bg-background border border-input text-foreground text-xs px-3 py-1.5" />
             )}
           </div>
+          {losingProspect && (
+            <div className="md:col-span-2 rounded-lg border border-red-200 bg-red-50 p-3">
+              <label className="text-xs font-medium text-red-700 mb-1 block">This is a prospect: saving marks them Lost. Why was it lost? *</label>
+              <select value={lostReason} onChange={e => setLostReason(e.target.value)}
+                className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                <option value="">Choose a reason…</option>
+                {LOST_REASONS.map(r => <option key={r}>{r}</option>)}
+              </select>
+            </div>
+          )}
+          {saveError && <p className="md:col-span-2 text-sm text-red-600">{saveError}</p>}
           <div className="md:col-span-2">
             <label className="text-xs text-muted-foreground mb-1 block">Title</label>
             <Input value={form.title} onChange={e => set("title", e.target.value)} className="text-sm" />

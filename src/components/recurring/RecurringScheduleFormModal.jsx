@@ -292,6 +292,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Client (optional)</label>
             <ClientSearchPicker
+              excludeProspects
               selectedClient={selectedClient}
               onSelect={c => {
                 setSelectedClient(c);

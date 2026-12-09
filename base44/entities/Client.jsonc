@@ -306,7 +306,46 @@
     },
     "email_bounced_address": { "type": "string", "title": "Address that bounced" },
     "email_bounce_reason": { "type": "string", "title": "Why it bounced" },
-    "email_bounced_at": { "type": "string", "title": "Bounced on" }
+    "email_bounced_at": { "type": "string", "title": "Bounced on" },
+    "legal_form": {
+      "type": "string",
+      "title": "Legal form",
+      "enum": ["Ltd", "LLP", "PLC", "Sole trader", "Partnership", "Charity", "Other corporate body", "Other", "Unknown"],
+      "description": "Empty counts as Unknown. Marketing consent (PECR): Ltd, LLP, PLC, Charity and Other corporate body are corporate subscribers; Sole trader and Partnership need opt-in; a prospect with Other/Unknown can't be emailed."
+    },
+    "sic_codes": { "type": "array", "items": { "type": "string" }, "title": "SIC codes" },
+    "segment": {
+      "type": "string",
+      "title": "Segment",
+      "enum": ["Professional services", "Trades and construction", "Manufacturing", "Healthcare", "Office services", "Other"]
+    },
+    "staff_count": { "type": "number", "title": "Staff (estimate)" },
+    "distance_miles": { "type": "number", "title": "Miles from Hixon", "description": "Straight-line miles from Hixon ST18 0 (Netevo base), worked out from the postcode" },
+    "distance_for_postcode": { "type": "string", "description": "The postcode distance_miles was worked out from" },
+    "lead_score": { "type": "number", "title": "Lead score (0-100)", "description": "Score band is derived: Hot 70+, Warm 45-69, Cold under 45" },
+    "lead_source": {
+      "type": "string",
+      "title": "Lead source",
+      "enum": ["Outbound", "Health Check", "Referral", "Partner", "Event", "Inbound call", "Website", "Other"]
+    },
+    "last_trigger": { "type": "string", "title": "Last trigger", "description": "e.g. New director, Moved premises" },
+    "last_trigger_at": { "type": "string", "format": "date", "title": "Last trigger date" },
+    "current_it_provider": { "type": "string", "title": "Current IT provider" },
+    "sales_stage": {
+      "type": "string",
+      "title": "Sales stage",
+      "enum": ["Targeted", "In sequence", "Engaged", "Meeting booked", "Proposal sent", "Won", "Lost"]
+    },
+    "lost_reason": {
+      "type": "string",
+      "title": "Lost reason",
+      "enum": ["Price", "Timing", "Stayed with current provider", "No reply", "Too small", "Other"]
+    },
+    "stage_changed_at": { "type": "string", "format": "date-time", "title": "Stage changed at", "description": "Set automatically by the Prospects - Stage History workflow" },
+    "won_at": { "type": "string", "format": "date-time", "title": "Won at" },
+    "provider_renewal_month": { "type": "number", "title": "IT provider renewal month (1-12)", "description": "A 'Renewal window' call task is made when this month is 90 days away" },
+    "sales_owner": { "type": "string", "title": "Sales owner (email)", "description": "Who gets the automatic pipeline tasks; blank = the default in Settings > Sales targets" },
+    "meeting_at": { "type": "string", "format": "date-time", "title": "Meeting date", "description": "The booked meeting; the 'Prepare for meeting' task is due the working day before" }
   },
   "required": [
     "company_name"

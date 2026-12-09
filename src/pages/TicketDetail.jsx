@@ -4,6 +4,8 @@ import PaygTicketCard from "@/components/tickets/PaygTicketCard";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { vatFor, lineRate } from "@/lib/vat";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import ClickitRecordBadge from "@/components/clickit/ClickitRecordBadge";
+import { companyKey } from "@/lib/company";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1816,6 +1818,10 @@ export default function TicketDetail() {
             <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${priorityClass}`}>{ticket.priority}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${statusClass}`}>{ticket.status}</span>
             <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">{ticket.ticket_type}</span>
+            {!isNew && ticket.created_date && companyKey({ created_date: ticket.created_date }) === "clickit" && (
+              <ClickitRecordBadge className="flex-shrink-0" label="ClickIT ticket"
+                locked={/^(resolved|closed|completed|collected|cancelled)$/i.test(ticket.status || "")} />
+            )}
             {isSLABreached && (
               <span className="flex items-center gap-1 text-xs text-red-500 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-full flex-shrink-0">
                 <AlertTriangle className="h-3 w-3" /> SLA Breached

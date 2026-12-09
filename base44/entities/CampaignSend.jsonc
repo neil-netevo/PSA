@@ -2,6 +2,11 @@
   "name": "CampaignSend",
   "type": "object",
   "properties": {
+    "sequence_id": { "type": "string", "title": "Sequence" },
+    "enrollment_id": { "type": "string", "title": "Sequence enrolment" },
+    "step_index": { "type": "number", "title": "Sequence step (0-based)" },
+    "replied_at": { "type": "string", "format": "date-time", "title": "First reply" },
+    "reply_count": { "type": "number", "title": "Replies" },
     "template_id": {
       "type": "string",
       "title": "Template"
@@ -134,6 +139,10 @@
     "post_id": {
       "type": "string",
       "title": "Post"
+    },
+    "promo_id": {
+      "type": "string",
+      "title": "Promotion shown"
     },
     "soft_opt_in": {
       "type": "boolean",

@@ -1,87 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { escapeHtml } from '../../shared/urlValidation.ts';
 import { companyFor } from '../../shared/company.ts';
+import { healthCheckLead } from '../../shared/prospects.ts';
+import { stopEnrollments } from '../../shared/sequences.ts';
+import { CE_CHECK, publicDefinition, scoreItCheck, submitCeCheck } from '../../shared/healthChecks.ts';
 
 // Company details for this request (set at the top of the handler).
 let CO: any = {};
-
-const RECOMMENDATIONS_MAP = {
-  mfa: "Enable Multi-Factor Authentication (MFA) immediately — it blocks over 99% of account takeover attacks and takes less than an hour to set up.",
-  antivirus: "Deploy business-grade endpoint protection across all devices. Consumer antivirus is not sufficient for business environments.",
-  phishing_history: "Conduct an urgent security review and implement phishing simulation training for all staff to prevent future incidents.",
-  email_filtering: "Implement advanced email filtering (such as Microsoft Defender or Proofpoint) to block phishing, spam, and malicious attachments.",
-  cyber_essentials: "Work towards Cyber Essentials certification — it's a government-backed scheme that demonstrates a baseline of cyber security and can reduce your insurance premiums.",
-  backs_up: "Implement a 3-2-1 backup strategy urgently: 3 copies of data, on 2 different media, with 1 offsite. Data loss without backups can be catastrophic.",
-  backup_location: "Move your backups offsite or to a cloud location. On-site-only backups are lost in the event of fire, flood, or ransomware.",
-  restore_test: "Test your backup restore process quarterly. A backup you've never tested is not a backup you can rely on.",
-  m365_backup: "Add a third-party backup for your Microsoft 365 or Google Workspace data. Microsoft and Google do not provide full backup protection by default.",
-  ransomware_protection: "Implement immutable (air-gapped) backups to protect against ransomware — standard backups can be encrypted by ransomware too.",
-  cyber_insurance: "Consider cyber liability insurance — the average UK SME data breach costs £3,230 and cyber insurance can cover recovery costs, legal fees, and reputational damage.",
-  business_continuity: "Create a Business Continuity and Disaster Recovery (BCDR) plan. Without one, a significant incident could take your business weeks to recover from.",
-  password_policy: "Enforce a password policy and deploy a business password manager. Weak or reused passwords are the #1 cause of data breaches.",
-  dedicated_it: "Engage a Managed IT Services Provider (MSP) to proactively manage and monitor your IT — reactive support is always more expensive than prevention.",
-  staff_training: "Introduce regular cybersecurity awareness training for all staff. Human error is responsible for over 80% of cyber incidents.",
-  software_updates: "Set all devices to receive automatic security patches. Unpatched systems are a leading cause of ransomware infections.",
-  recent_outage: "Review your IT resilience and SLA arrangements. Frequent outages indicate systemic issues that a managed service provider can resolve proactively.",
-  sensitive_data: "Undertake a GDPR data audit to ensure you are handling sensitive data lawfully. Fines for non-compliance can be significant.",
-  regulatory: "Engage a compliance specialist or IT provider to assess and close your regulatory gaps before an audit or incident forces the issue.",
-};
-
-const RISK_LABELS = {
-  mfa: "No Multi-Factor Authentication in place",
-  antivirus: "No business-grade antivirus / endpoint protection",
-  phishing_history: "Previous phishing attack or data breach",
-  email_filtering: "No email filtering in place",
-  cyber_essentials: "Not Cyber Essentials certified",
-  backs_up: "No regular data backup",
-  backup_location: "Backups stored on-site only",
-  restore_test: "Backup restore never tested",
-  m365_backup: "No backup for Microsoft 365 / Google Workspace",
-  ransomware_protection: "No ransomware / immutable backup protection",
-  cyber_insurance: "No cyber liability insurance",
-  business_continuity: "No Business Continuity / DR plan",
-  password_policy: "No enforced password policy",
-  dedicated_it: "No dedicated IT support or managed provider",
-  staff_training: "No cybersecurity training for staff",
-  software_updates: "Devices not regularly patched or updated",
-  recent_outage: "Significant IT outage in last 12 months",
-  sensitive_data: "Sensitive data stored without proper compliance",
-  regulatory: "Regulatory compliance gaps identified",
-};
-
-function scoreAnswers(answers) {
-  return Object.values(answers).reduce((sum, val) => sum + (Number(val) || 0), 0);
-}
-
-function getRating(score) {
-  if (score >= 40) return "Good";
-  if (score >= 25) return "Fair";
-  return "At Risk";
-}
-
-function getRecsAndFlags(answers) {
-  // Sort by score ascending (lowest = highest risk)
-  const sorted = Object.entries(answers)
-    .filter(([key]) => RECOMMENDATIONS_MAP[key])
-    .sort(([, a], [, b]) => Number(a) - Number(b));
-
-  const highRiskKeys = sorted.filter(([, v]) => Number(v) === 0).map(([k]) => k);
-  const medRiskKeys = sorted.filter(([, v]) => Number(v) === 1).map(([k]) => k);
-
-  // Top 3 risk flags (prioritise 0-score)
-  const flagKeys = [...highRiskKeys, ...medRiskKeys].slice(0, 3);
-  const highest_risk_flags = flagKeys
-    .filter((k) => RISK_LABELS[k])
-    .map((k) => RISK_LABELS[k]);
-
-  // Recommendations: all 0-score first, then 1-score, max 8
-  const recKeys = [...highRiskKeys, ...medRiskKeys].slice(0, 8);
-  const recommendations = recKeys
-    .filter((k) => RECOMMENDATIONS_MAP[k])
-    .map((k) => RECOMMENDATIONS_MAP[k]);
-
-  return { recommendations, highest_risk_flags };
-}
 
 function buildUserEmailHtml({ contact_name, company_name, score, rating, recommendations, highest_risk_flags }) {
   const bandColors = { Good: "#22C55E", Fair: "#F59E0B", "At Risk": "#EF4444" };
@@ -183,6 +108,14 @@ Deno.serve(async (req) => {
     CO = await companyFor(base44);
     const body = await req.json();
 
+    // The form for a data-driven check (no prices).
+    if (body?.action === 'definition') {
+      const def = publicDefinition(String(body.check || ''));
+      if (!def) return Response.json({ error: 'Unknown check' }, { status: 404 });
+      return Response.json({ ...def, cta: await ctaFor(base44) });
+    }
+    if (body?.check === CE_CHECK.id) return await submitCyberEssentials(base44, body);
+
     const { contact_name, company_name, email, phone, answers } = body;
 
     // Basic validation
@@ -193,9 +126,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: "Invalid email" }, { status: 400 });
     }
 
-    const score = scoreAnswers(answers);
-    const rating = getRating(score);
-    const { recommendations, highest_risk_flags } = getRecsAndFlags(answers);
+    const { score, rating, recommendations, highest_risk_flags } = scoreItCheck(answers);
     const submitted_at = new Date().toISOString();
 
     // Store submission
@@ -204,31 +135,49 @@ Deno.serve(async (req) => {
       company_name,
       email,
       phone: phone || "",
+      check_type: "it",
       answers,
       score,
+      max_score: 50,
       rating,
       recommendations,
       highest_risk_flags,
       submitted_at,
     });
 
-    // Create CRM task for follow-up — find Unknown Client as placeholder
+    // Link the submission to a client: an existing one (matched by email, then company name) or a
+    // new prospect. Falls back to the "Unknown Client" placeholder only if that fails.
+    let lead: any = null;
+    try {
+      lead = await healthCheckLead(base44.asServiceRole.entities, { contact_name, company_name, email, phone, score, rating },
+        (c) => stopEnrollments(base44.asServiceRole.entities, c.id, 'Health Check', { by: 'health check' }));
+      await base44.asServiceRole.entities.ITHealthCheck.update(submission.id, { linked_client_id: lead.client.id });
+    } catch (leadErr) {
+      console.error("Health check prospect link failed (non-fatal):", leadErr.message);
+    }
+
+    // CRM follow-up task
     try {
       const dueDateStr = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-      const unknownClients = await base44.asServiceRole.entities.Client.filter({ company_name: "Unknown Client" }, "-created_date", 10);
-      const placeholderClientId = unknownClients?.[0]?.id;
-      if (placeholderClientId) {
-        await base44.asServiceRole.entities.CRMTask.create({
-          client_id: placeholderClientId,
+      let taskClientId = lead?.client?.id;
+      if (!taskClientId) {
+        const unknownClients = await base44.asServiceRole.entities.Client.filter({ company_name: "Unknown Client" }, "-created_date", 10);
+        taskClientId = unknownClients?.[0]?.id;
+      }
+      if (taskClientId) {
+        const leadLine = lead ? (lead.created ? "New prospect created from this Health Check." : `Matched existing ${lead.client.status === "Prospect" ? "prospect" : "client"} by ${lead.matched_by}${lead.stage_moved ? "; sales stage moved to Engaged" : ""}.`) : "";
+        const task = await base44.asServiceRole.entities.CRMTask.create({
+          client_id: taskClientId,
           title: `IT Health Check Follow-up — ${company_name} (${rating} ${score}/50)`,
           task_type: "Follow-up",
           contact_method: "Email",
           status: "Pending",
           priority: rating === "At Risk" ? "High" : rating === "Fair" ? "Medium" : "Low",
           due_date: dueDateStr,
-          notes: `Lead from IT Health Check.\nContact: ${contact_name}\nEmail: ${email}\nPhone: ${phone || "—"}\nScore: ${score}/50 — ${rating}\n\nTop risks:\n${highest_risk_flags.join("\n")}\n\n[health_check_id:${submission.id}]`,
+          notes: `Lead from IT Health Check.${leadLine ? ` ${leadLine}` : ""}\nContact: ${contact_name}\nEmail: ${email}\nPhone: ${phone || "—"}\nScore: ${score}/50 — ${rating}\n\nTop risks:\n${highest_risk_flags.join("\n")}\n\n[health_check_id:${submission.id}]`,
           auto_triggered: true,
         });
+        await base44.asServiceRole.entities.ITHealthCheck.update(submission.id, { linked_crm_id: task.id }).catch(() => {});
       }
     } catch (crmErr) {
       console.error("CRM task creation failed (non-fatal):", crmErr.message);
@@ -259,3 +208,82 @@ Deno.serve(async (req) => {
     return Response.json({ error: error.message }, { status: 500 });
   }
 });
+
+// ── Cyber Essentials Readiness Check ────────────────────────────────────────
+async function ctaFor(base44: any) {
+  const [row] = await base44.asServiceRole.entities.AppSetting.filter({ key: 'consultation_booking_url' }).catch(() => []);
+  const url = String(row?.value || '').trim();
+  return {
+    text: 'Book a free 30 minute call with Netevo to go through your results.',
+    booking_url: /^https:\/\//.test(url) ? url : null,
+    phone: CO.company_phone || null,
+    email: CO.company_sales_email || CO.company_email || null,
+  };
+}
+
+async function submitCyberEssentials(base44: any, body: any) {
+  const sr = base44.asServiceRole;
+  if (String(body?.website || '').trim()) return Response.json({ error: 'Something went wrong' }, { status: 400 }); // honeypot
+  let out;
+  try { out = await submitCeCheck(sr.entities, body); }
+  catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }); }
+  const { submission, result, about, lead, task } = out;
+  const cta = await ctaFor(base44);
+  const resendKey = Deno.env.get('RESEND_API_KEY');
+  const from = `${CO.company_trading_name} <${Deno.env.get('RESEND_FROM_EMAIL') || CO.company_email}>`;
+  let emailed = false;
+  if (resendKey) {
+    // The visitor asked for their results, so they get them (a service email, not marketing). The
+    // content is fixed apart from their own escaped name; limits stop it being used to spam others.
+    const since = new Date(Date.now() - 86400_000).toISOString();
+    const recent = await sr.entities.ITHealthCheck.filter({ email: about.email, submitted_at: { $gte: since } }, '-submitted_at', 10).catch(() => []);
+    const hour = await sr.entities.ITHealthCheck.filter({ check_type: CE_CHECK.id, submitted_at: { $gte: new Date(Date.now() - 3600_000).toISOString() } }, '-submitted_at', 100).catch(() => []);
+    if (recent.length <= 3 && hour.length <= 40) {
+      const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: about.email, reply_to: cta.email || undefined, subject: `Your Cyber Essentials Readiness Check: ${result.band}`, html: ceVisitorHtml(about, result, cta) }) }).catch(() => null);
+      emailed = !!r?.ok;
+    } else console.warn(`CE check: visitor email skipped for ${about.email} (rate limit)`);
+    // Test submissions (Resend's test addresses) don't notify staff.
+    if (!/@resend\.dev$/i.test(about.email)) await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, to: CO.company_support_email, subject: `New Cyber Essentials check: ${about.company_name} — ${result.band}${about.asked_for_ce === 'Yes' ? ' (asked for CE)' : ''}`,
+        html: ceStaffHtml(about, result, lead, task) }) }).catch(() => null);
+  }
+  return Response.json({ id: submission.id, check: CE_CHECK.id, band: result.band, score: result.score, max: result.max,
+    areas: result.areas.map((a: any) => ({ id: a.id, title: a.title, status: a.status, line: a.line })), fund_note: CE_CHECK.fund_note, cta, emailed,
+    contact_name: about.contact_name, company_name: about.company_name });
+}
+
+const BAND_COLOUR: Record<string, string> = { 'Likely to pass': '#16A34A', Close: '#D97706', 'Not ready yet': '#DC2626' };
+const STATUS_ICON: Record<string, string> = { ok: '✅', partly: '🟠', gaps: '❌' };
+
+function ceVisitorHtml(about: any, result: any, cta: any) {
+  const colour = BAND_COLOUR[result.band] || '#D97706';
+  const areas = result.areas.map((a: any) => `<tr><td style="padding:10px 12px;border-bottom:1px solid #eee;font-size:14px;vertical-align:top;width:28px;">${STATUS_ICON[a.status]}</td><td style="padding:10px 12px;border-bottom:1px solid #eee;font-size:14px;color:#111;"><b>${escapeHtml(a.title)}</b><br><span style="color:#4b5563;">${escapeHtml(a.line)}</span></td></tr>`).join('');
+  const book = cta.booking_url ? `<a href="${escapeHtml(cta.booking_url)}" style="display:inline-block;background:#00BCD4;color:#0A2A35;font-weight:700;padding:12px 24px;border-radius:10px;text-decoration:none;">Book your free call →</a>`
+    : `<p style="margin:0;font-size:15px;"><b>Call ${escapeHtml(cta.phone || '')}</b>${cta.email ? ` or email <a href="mailto:${escapeHtml(cta.email)}">${escapeHtml(cta.email)}</a>` : ''}</p>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:24px;background:#f3f4f6;font-family:Arial,sans-serif;">
+<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+  <div style="background:#0A2A35;padding:20px 24px;"><h1 style="color:#00BCD4;margin:0;font-size:18px;">${escapeHtml(CO.company_name || '')}</h1><p style="color:rgba(255,255,255,.7);margin:4px 0 0;font-size:13px;">Cyber Essentials Readiness Check</p></div>
+  <div style="padding:24px;">
+    <p style="font-size:14px;color:#374151;">Hi ${escapeHtml(about.contact_name)}, here are the results for ${escapeHtml(about.company_name)}.</p>
+    <div style="text-align:center;padding:18px;border-radius:12px;background:#f9fafb;margin:16px 0;"><div style="font-size:26px;font-weight:800;color:${colour};">${escapeHtml(result.band)}</div><div style="font-size:13px;color:#6b7280;margin-top:4px;">${result.score} out of ${result.max}</div></div>
+    <table style="width:100%;border-collapse:collapse;">${areas}</table>
+    <p style="font-size:13px;color:#374151;background:#ecfeff;border:1px solid #a5f3fc;border-radius:8px;padding:12px;margin:20px 0;">${escapeHtml(CE_CHECK.fund_note)}</p>
+    <div style="text-align:center;padding:18px;border-radius:12px;border:1px solid #a5f3fc;"><p style="font-size:15px;font-weight:700;color:#111;margin:0 0 12px;">${escapeHtml(cta.text)}</p>${book}</div>
+  </div>
+  <p style="color:#9ca3af;font-size:11px;text-align:center;padding:0 24px 20px;">You're getting this because you asked for your results on our website. ${escapeHtml([CO.company_name, CO.address_one_line].filter(Boolean).join(' · '))}</p>
+</div></body></html>`;
+}
+
+function ceStaffHtml(about: any, result: any, lead: any, task: any) {
+  const rows = [['Company', about.company_name], ['Contact', about.contact_name], ['Email', about.email], ['Phone', about.phone || '—'], ['Postcode', about.postcode || '—'],
+    ['Staff / computers', `${about.staff_count} / ${about.computer_count ?? '?'}`], ['Company type', about.company_type], ['Asked for Cyber Essentials', about.asked_for_ce],
+    ['IT today', about.it_provider || '—'], ['Marketing opt-in', about.marketing_opt_in ? 'Yes' : 'No'], ['Result', `${result.band} (${result.score}/${result.max})`],
+    ['Client', lead.created ? 'New prospect' : `Matched by ${lead.matched_by}`], ['Task priority', task.priority]]
+    .map(([k, v]) => `<tr><td style="padding:5px 0;font-size:13px;color:#6b7280;width:190px;">${escapeHtml(k)}</td><td style="font-size:13px;font-weight:600;color:#111;">${escapeHtml(String(v))}</td></tr>`).join('');
+  const areas = result.areas.map((a: any) => `<li style="margin-bottom:6px;">${STATUS_ICON[a.status]} <b>${escapeHtml(a.title)}</b>: ${escapeHtml(a.line)}</li>`).join('');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:24px;background:#f9fafb;font-family:Arial,sans-serif;">
+<div style="max-width:640px;margin:0 auto;background:#fff;border-radius:12px;border:1px solid #e5e7eb;padding:24px;">
+<h2 style="margin:0 0 12px;font-size:17px;">New Cyber Essentials Readiness Check</h2><table style="width:100%;border-collapse:collapse;">${rows}</table>
+<ul style="padding-left:18px;font-size:13px;color:#374151;margin-top:16px;">${areas}</ul></div></body></html>`;
+}

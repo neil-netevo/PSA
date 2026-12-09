@@ -2,6 +2,7 @@
   "name": "Contract",
   "type": "object",
   "properties": {
+    "issuing_company": { "type": "string", "enum": ["clickit", "netevo"], "title": "Issued by (empty = by date: ClickIT before the brand cutover, Netevo after)" },
     "content": { "type": "string", "title": "Agreement text (HTML)" },
     "access_code": { "type": "string", "title": "Access code for the signing page" },
     "code_failures": { "type": "number", "title": "Wrong codes in a row" },

@@ -3,8 +3,14 @@
   "type": "object",
   "properties": {
     "sms_message_id": { "type": "string", "title": "SMS gateway message id" },
-    "delivery_status": { "type": "string", "title": "Text status", "enum": ["waiting", "sent", "delivered", "failed"] },
-    "delivery_error": { "type": "string", "title": "Why the text failed" },
+    "delivery_status": { "type": "string", "title": "Delivery status (email or text)", "enum": ["waiting", "sent", "delivered", "failed"] },
+    "delivery_error": { "type": "string", "title": "Why it failed" },
+    "recipient": { "type": "string", "title": "Sent to (addresses or numbers, comma separated)" },
+    "email_message_id": { "type": "string", "title": "Resend email id" },
+    "attachment_urls": { "type": "array", "items": { "type": "string" }, "title": "Attachments sent" },
+    "retry_of": { "type": "string", "title": "Resend of this failed log entry" },
+    "resent_at": { "type": "string", "title": "Resent successfully at" },
+    "resent_by": { "type": "string", "title": "Resent by" },
     "delivered_at": { "type": "string", "title": "Sent or delivered at" },
     "client_id": {
       "type": "string",

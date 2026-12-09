@@ -2,6 +2,7 @@
   "name": "Invoice",
   "type": "object",
   "properties": {
+    "issuing_company": { "type": "string", "enum": ["clickit", "netevo"], "title": "Issued by (empty = by date: ClickIT before the brand cutover, Netevo after)" },
     "invoice_number": {
       "type": "string",
       "title": "Invoice #"

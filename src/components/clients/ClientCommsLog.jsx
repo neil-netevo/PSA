@@ -1,9 +1,9 @@
 import { myAssigneeName } from "@/lib/assignee";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck, Send, Trash2 } from "lucide-react";
+import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck, Send, Trash2, RotateCw, AlertTriangle } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import EmailAttachments from "@/components/shared/EmailAttachments";
 import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
@@ -112,30 +112,41 @@ function ReassignPanel({ log, onDone }) {
   );
 }
 
+/** Who a sent email/text went to: the recipient field, or for older texts the "SMS to …" subject. */
+function recipientsOf(log) {
+  const raw = log.recipient || (log.channel === "SMS" ? String(log.subject || "").replace(/^SMS to\s*/i, "") : "");
+  return raw.split(/[,;]\s*/).map((v) => v.trim()).filter(Boolean);
+}
+
+const isFailedSend = (log) => log.direction === "Outbound" && (log.channel === "Email" || log.channel === "SMS") && log.delivery_status === "failed";
+
 /* ── Log form ── */
-function LogForm({ clientId, client, onSave, onCancel }) {
+function LogForm({ clientId, client, onSave, onCancel, resendOf = null }) {
   const [form, setForm] = useState({
-    channel: "Email",
+    channel: resendOf?.channel || "Email",
     direction: "Outbound",
-    subject: "",
-    body: "",
-    contact_name: "",
+    subject: resendOf ? (resendOf.channel === "SMS" ? "" : resendOf.subject || "") : "",
+    body: resendOf?.body || "",
+    contact_name: resendOf?.contact_name || "",
     sent_at: new Date().toISOString().slice(0, 16),
     related_entity_type: "None",
     related_entity_id: "",
     source: "Manual",
     recipient: "",
   });
-  const [recipients, setRecipients] = useState([]);
+  const [recipients, setRecipients] = useState(() => resendOf ? recipientsOf(resendOf) : []);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
-  const [attachments, setAttachments] = useState([]);
+  const [attachments, setAttachments] = useState(() => (resendOf?.attachment_urls || []).map((url) => ({ url, name: decodeURIComponent(String(url).split("/").pop()?.split("?")[0] || "attachment") })));
+  // When resending, keep the failed message's recipients (to correct them) instead of the client's defaults.
+  const keepRecipients = useRef(!!resendOf && recipientsOf(resendOf).length > 0);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   // Pre-fill recipients from the client record when the channel changes (or the client loads).
   // Mobile and phone are often the same number: list it once, or removing one chip removes both.
   useEffect(() => {
     if (!client) return;
+    if (keepRecipients.current) { keepRecipients.current = false; return; }
     const digits = (v) => String(v || "").replace(/\D/g, "").replace(/^44/, "0");
     if (form.channel === "Email") setRecipients(client.email ? [client.email.trim()] : []);
     else if (form.channel === "SMS") {
@@ -181,6 +192,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
           body: form.body || "",
           client_id: clientId,
           attachment_urls: attachments.map(a => a.url),
+          ...(resendOf ? { retry_of: resendOf.id } : {}),
           ...(inQuiet && sendNow ? { _skip_quiet_hours: true } : {}),
         });
       } else {
@@ -188,6 +200,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
           to: recipients,
           message: form.body || form.subject || "",
           client_id: clientId,
+          ...(resendOf ? { retry_of: resendOf.id } : {}),
           ...(inQuiet && sendNow ? { _skip_quiet_hours: true } : {}),
         });
       }
@@ -211,7 +224,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
   return (
     <div className="bg-card border border-border rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">Log Communication</h3>
+        <h3 className="text-sm font-semibold text-foreground">{resendOf ? `Resend failed ${resendOf.channel === "SMS" ? "text" : "email"}` : "Log Communication"}</h3>
         <button onClick={onCancel} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -347,6 +360,7 @@ export default function ClientCommsLogTab({ clientId, client }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [resendOf, setResendOf] = useState(null);
   const [quietNow, setQuietNow] = useState(null);
   useEffect(() => {
     const check = () => base44.functions.invoke("quietHoursStatus", {}).then((r) => setQuietNow(r?.data || null)).catch(() => {});
@@ -384,6 +398,30 @@ export default function ClientCommsLogTab({ clientId, client }) {
     // Delay load to avoid rate limiting alongside other ClientDetail fetches
     const t = setTimeout(() => { load(); }, 6000);
     return () => clearTimeout(t);
+  }, [clientId]);
+
+  // Live: new messages, delivery updates (Waiting → Delivered / Failed) and deletions appear without a refresh.
+  const [fresh, setFresh] = useState({});
+  useEffect(() => {
+    const byTime = (a, b) => new Date(b.sent_at || b.created_date || 0) - new Date(a.sent_at || a.created_date || 0);
+    const unsub = base44.entities.ClientCommsLog.subscribe((event) => {
+      const rec = event?.data;
+      const id = event?.id || rec?.id;
+      if (!id) return;
+      const mine = rec?.client_id === clientId || event?.old_data?.client_id === clientId;
+      setLogs((prev) => {
+        const had = prev.some((l) => l.id === id);
+        if (event.type === "delete" || (had && rec && rec.client_id !== clientId)) return prev.filter((l) => l.id !== id);
+        if (!mine || !rec) return prev;
+        if (had) return prev.map((l) => (l.id === id ? { ...l, ...rec, id } : l));
+        return [{ ...rec, id }, ...prev].sort(byTime);
+      });
+      if (event.type === "create" && rec?.client_id === clientId) {
+        setFresh((f) => ({ ...f, [id]: true }));
+        setTimeout(() => setFresh((f) => { const n = { ...f }; delete n[id]; return n; }), 6000);
+      }
+    });
+    return () => { try { unsub?.(); } catch { /* already closed */ } };
   }, [clientId]);
 
   const createTicketFromComms = async (log) => {
@@ -445,7 +483,8 @@ export default function ClientCommsLogTab({ clientId, client }) {
     }
   };
 
-  const filtered = channelFilter === "All" ? logs : logs.filter(l => l.channel === channelFilter);
+  const filtered = channelFilter === "All" ? logs : channelFilter === "Failed" ? logs.filter(l => isFailedSend(l) && !l.resent_at) : logs.filter(l => l.channel === channelFilter);
+  const failedCount = logs.filter(l => isFailedSend(l) && !l.resent_at).length;
 
   const fmt = (iso) => {
     if (!iso) return "";
@@ -466,6 +505,12 @@ export default function ClientCommsLogTab({ clientId, client }) {
               {ch}
             </button>
           ))}
+          {(failedCount > 0 || channelFilter === "Failed") && (
+            <button onClick={() => setChannelFilter(channelFilter === "Failed" ? "All" : "Failed")}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors flex items-center gap-1 ${channelFilter === "Failed" ? "bg-red-600 text-white border-red-600" : "bg-red-50 text-red-700 border-red-200 hover:border-red-400"}`}>
+              <AlertTriangle className="h-3 w-3" /> Failed ({failedCount})
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && isUnknownClient && logs.length > 0 && (
@@ -481,14 +526,17 @@ export default function ClientCommsLogTab({ clientId, client }) {
             </span>
           )}
           <AddVoicemailButton clientId={clientId} client={client} onAdded={() => load()} />
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => setShowForm(true)}>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => { setResendOf(null); setShowForm(true); }}>
             <Plus className="h-3.5 w-3.5" /> Log Communication
           </Button>
         </div>
       </div>
 
       {showForm && (
-        <LogForm clientId={clientId} client={client} onSave={() => { setShowForm(false); load(); }} onCancel={() => setShowForm(false)} />
+        <div id="comms-log-form">
+        <LogForm key={resendOf?.id || "new"} clientId={clientId} client={client} resendOf={resendOf}
+          onSave={() => { setShowForm(false); setResendOf(null); load(); }} onCancel={() => { setShowForm(false); setResendOf(null); }} />
+        </div>
       )}
 
       {loading && <div className="text-center py-10 text-muted-foreground text-sm">Loading...</div>}
@@ -513,7 +561,7 @@ export default function ClientCommsLogTab({ clientId, client }) {
             const canMakeTicket = log.channel === "Email" || log.channel === "SMS";
 
             return (
-              <div key={log.id} className="bg-card border border-border rounded-lg p-4 hover:bg-muted/30 transition-colors">
+              <div key={log.id} className={`bg-card border rounded-lg p-4 hover:bg-muted/30 transition-colors duration-1000 ${fresh[log.id] ? "border-blue-400 ring-2 ring-blue-400/30" : "border-border"}`}>
                 <div className="flex items-start gap-3">
                   <div className={`flex-shrink-0 w-8 h-8 rounded-lg border flex items-center justify-center ${color}`}>
                     <Icon className="h-4 w-4" />
@@ -525,12 +573,18 @@ export default function ClientCommsLogTab({ clientId, client }) {
                         {log.direction}
                       </span>
                       <span className="text-xs font-semibold text-foreground">{log.channel}</span>
-                      {log.channel === "SMS" && log.direction === "Outbound" && log.delivery_status && (
+                      {(log.channel === "SMS" || log.channel === "Email") && log.direction === "Outbound" && log.delivery_status && log.delivery_status !== "failed" && (
                         <span title={log.delivery_status === "failed" ? log.delivery_error : log.delivery_status === "waiting" ? "Handed to the business mobile; it changes once the phone sends it" : ""}
                           className={`text-[11px] px-1.5 py-0.5 rounded border ${log.delivery_status === "delivered" || log.delivery_status === "sent" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : log.delivery_status === "failed" ? "bg-red-50 text-red-700 border-red-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
                           {{ waiting: "Waiting for the phone", sent: "Sent", delivered: "Delivered", failed: "Failed" }[log.delivery_status]}
                         </span>
                       )}
+                      {isFailedSend(log) && (
+                        <span className={`text-[11px] px-1.5 py-0.5 rounded border ${log.resent_at ? "bg-slate-100 text-slate-600 border-slate-300" : "bg-red-50 text-red-700 border-red-200"}`}>
+                          {log.resent_at ? "Failed · resent" : "Failed"}
+                        </span>
+                      )}
+                      {log.retry_of && <span className="text-[11px] px-1.5 py-0.5 rounded border bg-blue-50 text-blue-700 border-blue-200">Resend</span>}
                       {log.source === "Manual" && log.direction === "Outbound" && (log.channel === "SMS" || log.channel === "Email") && (
                         <span title="Added with Save Log: this was recorded as a note and never sent to the client" className="text-[11px] px-1.5 py-0.5 rounded border bg-slate-100 text-slate-600 border-slate-300">Logged only, not sent</span>
                       )}
@@ -543,6 +597,22 @@ export default function ClientCommsLogTab({ clientId, client }) {
                       <span className="text-xs text-muted-foreground ml-auto">{fmt(log.sent_at)}</span>
                     </div>
                     {log.subject && <p className="text-sm font-medium text-foreground mt-1">{log.subject}</p>}
+                    {log.recipient && (log.channel === "Email") && <p className="text-xs text-muted-foreground">To: {log.recipient}</p>}
+                    {isFailedSend(log) && (
+                      <div className={`mt-1.5 rounded-md border px-2.5 py-1.5 text-xs flex items-start gap-2 ${log.resent_at ? "border-border text-muted-foreground" : "border-red-200 bg-red-50 text-red-700"}`}>
+                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                        <span className="flex-1">
+                          {log.resent_at ? `Resent ${fmt(log.resent_at)}${log.resent_by ? ` by ${log.resent_by}` : ""}. ` : "Not delivered. "}
+                          {log.delivery_error && <>Reason: {log.delivery_error}</>}
+                        </span>
+                        {!log.resent_at && (
+                          <button onClick={() => { setResendOf(log); setShowForm(true); setTimeout(() => document.getElementById("comms-log-form")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); }}
+                            className="shrink-0 inline-flex items-center gap-1 font-medium text-red-700 hover:underline">
+                            <RotateCw className="h-3 w-3" /> Resend
+                          </button>
+                        )}
+                      </div>
+                    )}
                     {log.body && (
                       <div className="mt-0.5">
                         <p className={`text-sm text-muted-foreground whitespace-pre-wrap ${!isExpanded && bodyLong ? "line-clamp-3" : ""}`}>
@@ -592,6 +662,12 @@ export default function ClientCommsLogTab({ clientId, client }) {
                           <button onClick={() => setReassigningId(log.id)}
                             className="text-xs text-blue-600 hover:underline flex items-center gap-1">
                             <UserPlus className="h-3 w-3" /> Reassign
+                          </button>
+                        )}
+                        {isFailedSend(log) && (
+                          <button onClick={() => { setResendOf(log); setShowForm(true); setTimeout(() => document.getElementById("comms-log-form")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); }}
+                            className="text-xs text-red-600 hover:underline flex items-center gap-1">
+                            <RotateCw className="h-3 w-3" /> {log.resent_at ? "Resend again" : "Resend"}
                           </button>
                         )}
                         <button onClick={() => { setEditingId(log.id); setReassigningId(null); }}

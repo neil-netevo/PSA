@@ -28,6 +28,7 @@ import {
   removeMonitoringRule, setMonitoringRule, setTenantPolicy, STARTER_LABEL, tenantPolicyRule,
 } from '../../shared/netlockPolicies.ts';
 import { companyFor } from '../../shared/company.ts';
+import { prospectIdSet } from '../../shared/prospects.ts';
 import { publicBase } from '../../shared/campaign.ts';
 
 const STAFF = ['admin', 'manager', 'technician', 'sales'];
@@ -559,7 +560,10 @@ Deno.serve(async (req) => {
   // Daily: flag renewals coming up, and carry out ends / changes booked for the renewal date.
   const dailyRenewals = async () => {
     const t = today();
-    const live = (await db.ClientService.list('-created_date', 1000)).filter((s: any) => s.status !== 'ended' && s.renewal_date);
+    const all = (await db.ClientService.list('-created_date', 1000)).filter((s: any) => s.status !== 'ended' && s.renewal_date);
+    // No renewal alerts for prospects (a plan set up ahead of winning them).
+    const prospects = await prospectIdSet(db, all.map((s: any) => s.client_id));
+    const live = all.filter((s: any) => !prospects.has(s.client_id));
     const out: any[] = [];
     const newlyDue: string[] = [];
     for (const svc of live) {

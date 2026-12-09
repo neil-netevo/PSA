@@ -10,6 +10,7 @@ import { isScannerClick } from './campaign.ts';
 export type Slot = { days: number[]; time: string }; // days: 0 = Sunday … 6 = Saturday; time 'HH:MM'
 export type SendTimesConfig = {
   email_daily_cap: number;        // campaign emails a day (0 = no limit)
+  client_gap_days: number;        // days between two marketing emails to the same client (0 = no limit)
   personal: boolean;              // use each client's own reading time when we know it
   window_from: string;            // personal times are kept inside this window
   window_until: string;
@@ -20,6 +21,7 @@ export type SendTimesConfig = {
 
 export const DEFAULT_SEND_TIMES: SendTimesConfig = {
   email_daily_cap: 150,
+  client_gap_days: 7,
   personal: true,
   window_from: '07:30',
   window_until: '20:30',
@@ -44,8 +46,10 @@ const cleanSlots = (v: any, fallback: Slot[]): Slot[] => {
 export function normaliseSendTimes(v: any): SendTimesConfig {
   const d = DEFAULT_SEND_TIMES;
   const cap = Math.floor(Number(v?.email_daily_cap));
+  const gapDays = Math.floor(Number(v?.client_gap_days));
   return {
     email_daily_cap: Number.isFinite(cap) && cap >= 0 ? Math.min(cap, 100000) : d.email_daily_cap,
+    client_gap_days: Number.isFinite(gapDays) && gapDays >= 0 ? Math.min(gapDays, 60) : d.client_gap_days,
     personal: v?.personal === undefined ? d.personal : v.personal !== false,
     window_from: isTime(v?.window_from) ? v.window_from : d.window_from,
     window_until: isTime(v?.window_until) ? v.window_until : d.window_until,
@@ -120,7 +124,7 @@ const KIND_DAYS = { business: [1, 2, 3, 4, 5], home: [0, 1, 2, 3, 4, 5, 6] };
 // ── What we've learned from opens and clicks ──────────────────────────────
 // Opens in the first few minutes after sending are often a mail app fetching the email (Apple Mail
 // does this for privacy), not a person reading it, so they don't count towards a reading time.
-const PREFETCH_MS = 3 * 60_000;
+export const PREFETCH_MS = 3 * 60_000;
 // …and link clicks in the first two minutes are security scanners (isScannerClick).
 
 /** Each client's usual reading time (UK, 'HH:MM'), from 2+ real opens or clicks on 2+ emails. */
@@ -211,8 +215,43 @@ export type EmailPlan = {
   slots: { at: string; client_ids: string[]; personal: number }[];
   personal: number;          // clients going at their own reading time
   pushed: number;            // clients moved to a later day by the daily cap
+  spaced: number;            // clients moved later so they don't get two marketing emails too close together
+  gap_days: number;
   cap: number;
 };
+
+/** Ids of marketing campaign templates (newsletters, offers); ticket follow-ups aren't marketing. */
+export async function marketingTemplateIds(sr: any): Promise<Set<string>> {
+  const t = await sr.entities.CampaignTemplate.filter({ is_marketing: true }, '-created_date', 2000).catch(() => []);
+  return new Set(t.map((x: any) => x.id));
+}
+
+/**
+ * Each client's latest marketing email, sent or booked: sent ones from CampaignSend, booked ones
+ * from the send queue. Used to keep a gap between two marketing emails to the same person.
+ */
+export async function lastMarketingContact(sr: any, clientIds: string[], exceptTemplate?: string): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!clientIds.length) return out;
+  const mk = await marketingTemplateIds(sr);
+  const ids = new Set(clientIds);
+  const since = new Date(Date.now() - 62 * DAY_MS).toISOString();
+  for (let i = 0; i < clientIds.length; i += 500) {
+    const rows = await sr.entities.CampaignSend.filter({ client_id: { $in: clientIds.slice(i, i + 500) }, created_date: { $gte: since } }, '-created_date', 20000).catch(() => []);
+    for (const r of rows) {
+      if (!mk.has(r.template_id) || r.template_id === exceptTemplate) continue;
+      if (!['sent', 'pending'].includes(r.status) && !(r.status && r.sent_at)) continue;
+      const t = Date.parse(r.sent_at || r.created_date);
+      if (Number.isFinite(t) && t > (out.get(r.client_id) || 0)) out.set(r.client_id, t);
+    }
+  }
+  for (const m of await scheduledCampaignMessages(sr)) {
+    if (!mk.has(m.payload?.template_id) || m.payload?.template_id === exceptTemplate) continue;
+    const t = Date.parse(m.send_after);
+    for (const id of m.payload?.client_ids || []) if (ids.has(id) && t > (out.get(id) || 0)) out.set(id, t);
+  }
+  return out;
+}
 
 /** Campaign emails already sent or booked per UK day, from today on. */
 export async function emailsPerDay(sr: any): Promise<Map<string, number>> {
@@ -237,7 +276,7 @@ export async function scheduledCampaignMessages(sr: any) {
  * When each client should get the email. mode 'now' sends at once (the cap may still push some to
  * later days), 'at' at a chosen time, 'best' at each client's own time or their group's next slot.
  */
-export async function planEmail(sr: any, clients: any[], mode: 'now' | 'at' | 'best', at?: Date): Promise<EmailPlan> {
+export async function planEmail(sr: any, clients: any[], mode: 'now' | 'at' | 'best', at?: Date, opts: { marketing?: boolean; template_id?: string } = {}): Promise<EmailPlan> {
   const cfg = await loadSendTimes(sr);
   const now = new Date();
   const lead = new Date(now.getTime() + 10 * 60_000);
@@ -250,7 +289,23 @@ export async function planEmail(sr: any, clients: any[], mode: 'now' | 'at' | 'b
     else if (own.has(c.id)) { t = nextAt(own.get(c.id)!, KIND_DAYS[kind], lead); personal = true; }
     else t = nextSlot(kind === 'business' ? cfg.business : cfg.home, lead);
     return { id: c.id, kind, t, personal };
-  }).sort((a, b) => a.t.getTime() - b.t.getTime());
+  });
+
+  // Nobody gets two marketing emails within the gap: move them to their next slot after it.
+  let spaced = 0;
+  const gapDays = opts.marketing ? cfg.client_gap_days : 0;
+  if (gapDays) {
+    const last = await lastMarketingContact(sr, clients.map((c) => c.id), opts.template_id);
+    for (const w of want) {
+      const prev = last.get(w.id);
+      if (!prev) continue;
+      const earliest = new Date(prev + gapDays * DAY_MS);
+      if (w.t >= earliest) continue;
+      w.t = w.personal && own.has(w.id) ? nextAt(own.get(w.id)!, KIND_DAYS[w.kind], earliest) : nextSlot(w.kind === 'business' ? cfg.business : cfg.home, earliest);
+      spaced++;
+    }
+  }
+  want.sort((a, b) => a.t.getTime() - b.t.getTime());
 
   const cap = cfg.email_daily_cap;
   const used = cap ? await emailsPerDay(sr) : new Map<string, number>();
@@ -276,7 +331,7 @@ export async function planEmail(sr: any, clients: any[], mode: 'now' | 'at' | 'b
     s.client_ids.push(w.id); if (w.personal) s.personal++;
     slots.set(key, s);
   }
-  return { slots: [...slots.values()].sort((a, b) => a.at.localeCompare(b.at)), personal: want.filter((w) => w.personal).length, pushed, cap };
+  return { slots: [...slots.values()].sort((a, b) => a.at.localeCompare(b.at)), personal: want.filter((w) => w.personal).length, pushed, spaced, gap_days: gapDays, cap };
 }
 
 // ── Facebook ───────────────────────────────────────────────────────────────

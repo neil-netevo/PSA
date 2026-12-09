@@ -5,9 +5,14 @@ import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, TrendingUp, Users, AlertTriangle, CheckCircle, UserPlus, FileText, ClipboardList, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/AuthContext";
+import CeSubmissionDetail from "@/components/healthcheck/CeSubmissionDetail";
+import PriceListModal from "@/components/healthcheck/PriceListModal";
 
-const bandColor = { Good: "text-green-400", Fair: "text-amber-400", "At Risk": "text-red-400" };
-const bandBg = { Good: "bg-green-400/10 border-green-400/30 text-green-400", Fair: "bg-amber-400/10 border-amber-400/30 text-amber-400", "At Risk": "bg-red-400/10 border-red-400/30 text-red-400" };
+const bandColor = { Good: "text-green-400", Fair: "text-amber-400", "At Risk": "text-red-400", "Likely to pass": "text-green-400", Close: "text-amber-400", "Not ready yet": "text-red-400" };
+const bandBg = { Good: "bg-green-400/10 border-green-400/30 text-green-400", Fair: "bg-amber-400/10 border-amber-400/30 text-amber-400", "At Risk": "bg-red-400/10 border-red-400/30 text-red-400",
+  "Likely to pass": "bg-green-400/10 border-green-400/30 text-green-400", Close: "bg-amber-400/10 border-amber-400/30 text-amber-400", "Not ready yet": "bg-red-400/10 border-red-400/30 text-red-400" };
+const isCe = (s) => s.check_type === "cyber-essentials";
 
 // Recommendations that map to suggested services for a quote
 const QUOTE_SERVICE_MAP = {
@@ -34,37 +39,51 @@ export default function ITHealthCheckAdmin() {
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [kind, setKind] = useState("all"); // all | it | ce
+  const [prices, setPrices] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
-    base44.entities.ITHealthCheck.list("-submitted_at", 200).then((data) => {
+    base44.entities.ITHealthCheck.list("-submitted_at", 200).then(async (data) => {
       setSubmissions(data);
       setLoading(false);
+      // ?id=… opens one submission (links from pipeline tasks).
+      const id = new URLSearchParams(window.location.search).get("id");
+      if (id) setSelected(data.find(s => s.id === id) || (await base44.entities.ITHealthCheck.filter({ id }))[0] || null);
     });
   }, []);
 
-  const avg = submissions.length
-    ? Math.round(submissions.reduce((s, x) => s + (x.score || 0), 0) / submissions.length)
-    : 0;
-  const atRisk = submissions.filter((s) => s.rating === "At Risk").length;
-  const good = submissions.filter((s) => s.rating === "Good").length;
+  const all = submissions;
+  const shown = kind === "all" ? all : all.filter(s => (kind === "ce") === isCe(s));
+  const itOnes = shown.filter(s => !isCe(s));
+  const avg = itOnes.length ? Math.round(itOnes.reduce((s, x) => s + (x.score || 0), 0) / itOnes.length) : 0;
+  const atRisk = shown.filter((s) => s.rating === "At Risk" || s.rating === "Not ready yet").length;
+  const good = shown.filter((s) => s.rating === "Good" || s.rating === "Likely to pass").length;
 
   if (selected) {
-    return <SubmissionDetail submission={selected} onBack={() => setSelected(null)} />;
+    return isCe(selected) ? <CeSubmissionDetail submission={selected} onBack={() => setSelected(null)} /> : <SubmissionDetail submission={selected} onBack={() => setSelected(null)} />;
   }
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground">IT Health Check — Submissions</h1>
-        <p className="text-muted-foreground text-sm mt-1">All public health check submissions, sorted by newest first.</p>
+        <h1 className="text-2xl font-bold text-foreground">Health Check — Submissions</h1>
+        <p className="text-muted-foreground text-sm mt-1">Public IT Health Check (/it-health-check) and Cyber Essentials Readiness Check (/cyber-essentials-check) submissions, newest first.</p>
+        <div className="flex items-center gap-1 mt-3 flex-wrap">
+          {[["all", "All"], ["it", "IT Health Check"], ["ce", "Cyber Essentials"]].map(([k, l]) => (
+            <button key={k} onClick={() => setKind(k)} className={`text-xs px-2.5 py-1 rounded ${kind === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{l}</button>
+          ))}
+          {["admin", "manager"].includes(user?.role) && <Button size="sm" variant="outline" className="h-7 text-xs ml-auto" onClick={() => setPrices(true)}>Cyber Essentials quote prices</Button>}
+        </div>
+        {prices && <PriceListModal onClose={() => setPrices(false)} />}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {[
-          { label: "Total Leads", value: submissions.length, icon: <Users className="h-4 w-4" />, color: "text-primary" },
-          { label: "Avg Score", value: `${avg}/50`, icon: <TrendingUp className="h-4 w-4" />, color: "text-blue-500" },
-          { label: "At Risk", value: atRisk, icon: <AlertTriangle className="h-4 w-4" />, color: "text-red-500" },
-          { label: "Good", value: good, icon: <CheckCircle className="h-4 w-4" />, color: "text-green-500" },
+          { label: "Total Leads", value: shown.length, icon: <Users className="h-4 w-4" />, color: "text-primary" },
+          { label: "Avg IT score", value: itOnes.length ? `${avg}/50` : "—", icon: <TrendingUp className="h-4 w-4" />, color: "text-blue-500" },
+          { label: "At Risk / Not ready", value: atRisk, icon: <AlertTriangle className="h-4 w-4" />, color: "text-red-500" },
+          { label: "Good / Likely to pass", value: good, icon: <CheckCircle className="h-4 w-4" />, color: "text-green-500" },
         ].map((s) => (
           <div key={s.label} className="bg-card border border-border rounded-xl p-4">
             <div className={`${s.color} mb-2`}>{s.icon}</div>
@@ -78,7 +97,7 @@ export default function ITHealthCheckAdmin() {
         <div className="flex items-center justify-center h-32">
           <div className="animate-spin h-6 w-6 border-b-2 border-primary rounded-full" />
         </div>
-      ) : submissions.length === 0 ? (
+      ) : shown.length === 0 ? (
         <div className="bg-card border border-border rounded-xl p-12 text-center">
           <p className="text-muted-foreground">No submissions yet. Share your health check link to get started.</p>
           <p className="text-xs text-muted-foreground mt-2 font-mono">/it-health-check</p>
@@ -89,6 +108,7 @@ export default function ITHealthCheckAdmin() {
             <thead className="bg-muted border-b border-border">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Check</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Company</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Contact</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Email</th>
@@ -98,18 +118,19 @@ export default function ITHealthCheckAdmin() {
               </tr>
             </thead>
             <tbody>
-              {submissions.map((s) => (
+              {shown.map((s) => (
                 <tr key={s.id} className="border-b border-border hover:bg-muted/40 cursor-pointer transition-colors" onClick={() => setSelected(s)}>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     {s.submitted_at ? new Date(s.submitted_at).toLocaleString("en-GB") : new Date(s.created_date).toLocaleString("en-GB")}
                   </td>
+                  <td className="px-4 py-3 text-xs">{isCe(s) ? <span className="text-cyan-600 font-medium">Cyber Essentials</span> : "IT Health Check"}</td>
                   <td className="px-4 py-3 font-medium text-foreground">{s.company_name}</td>
                   <td className="px-4 py-3 text-sm">{s.contact_name}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{s.email}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{s.phone || "—"}</td>
                   <td className="px-4 py-3 font-bold text-sm">
                     <span className={bandColor[s.rating] || "text-foreground"}>{s.score}</span>
-                    <span className="text-muted-foreground font-normal">/50</span>
+                    <span className="text-muted-foreground font-normal">/{s.max_score || (isCe(s) ? 26 : 50)}</span>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`text-xs px-2 py-1 rounded-full border font-medium ${bandBg[s.rating] || ""}`}>{s.rating}</span>
@@ -166,6 +187,10 @@ function SubmissionDetail({ submission, onBack }) {
           mobile: phone || "",
           client_type: "Prospect",
           status: "Prospect",
+          client_category: "Business",
+          legal_form: "Unknown",
+          lead_source: "Health Check",
+          sales_stage: "Engaged",
           notes: `Lead from IT Health Check. Score: ${score}/50 — ${rating}`,
         });
         await base44.entities.ITHealthCheck.update(submission.id, { linked_client_id: client.id });

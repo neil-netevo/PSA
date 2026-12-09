@@ -96,6 +96,7 @@ export async function notifyClientOfAppointment(
 </div>`;
 
   const out: { email: string | null; sms: string | null } = { email: null, sms: null };
+  let smsTrack: Record<string, unknown> = {};
   if ((channel === 'email' || channel === 'both') && client.email) {
     const to = (String(client.email).match(/[^\s<>;,]+@[^\s<>;,]+/) || [])[0];
     if (to) {
@@ -107,14 +108,21 @@ export async function notifyClientOfAppointment(
     try {
       const r = await sendSms(client.mobile, sms);
       out.sms = r.results[0]?.ok ? 'sent' : `failed: ${r.results[0]?.error || 'no SMS provider'}`;
-    } catch (e) { out.sms = `failed: ${(e as Error).message}`; }
+      // Delivery reports from the phone update this log entry, so a failed reminder shows (and can be resent).
+      smsTrack = r.results[0]?.ok
+        ? { sms_message_id: r.results[0]?.id || null, delivery_status: r.provider === 'phone' ? 'waiting' : 'sent' }
+        : { delivery_status: 'failed', delivery_error: String(r.results[0]?.error || 'No SMS provider').slice(0, 500) };
+    } catch (e) {
+      out.sms = `failed: ${(e as Error).message}`;
+      smsTrack = { delivery_status: 'failed', delivery_error: (e as Error).message.slice(0, 500) };
+    }
   }
 
   if (out.email === 'sent' || out.sms === 'sent') {
     await db.entities.Appointment.update(appt.id, { client_last_messaged_at: new Date().toISOString() }).catch(() => {});
   }
   // One log entry per channel that went out.
-  for (const [ch, ok] of [['Email', out.email === 'sent'], ['SMS', out.sms === 'sent']] as const) {
+  for (const [ch, ok] of [['Email', out.email === 'sent'], ['SMS', out.sms === 'sent' || !!out.sms?.startsWith('failed')]] as const) {
     if (!ok) continue;
     await db.entities.ClientCommsLog.create({
       client_id: appt.client_id,
@@ -127,6 +135,7 @@ export async function notifyClientOfAppointment(
       source: ch === 'SMS' ? 'Auto - SMS' : 'Auto - Email',
       related_entity_type: 'Appointment',
       related_entity_id: appt.id,
+      ...(ch === 'SMS' ? { recipient: String(client.mobile), ...smsTrack } : {}),
     }).catch(() => {});
   }
   return out;

@@ -1,0 +1,41 @@
+{
+  "name": "Lead Finder - Monday Task",
+  "description": "Mondays 07:00 UK: CRM task 'Approve this week's targets' with the Hot and Warm companies waiting.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "recurring",
+      "cron_expression": "0 7 * * 1",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "events": [],
+      "timezone": "Europe/London",
+      "one_time_date": null,
+      "ends_type": "never"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "lead_finder_monday_task",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "leadFinder",
+            "args": {
+              "action": "monday_task"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const { to: providedTo, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours, bulk } = await req.json();
+  const { to: providedTo, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours, bulk, retry_of } = await req.json();
   // Normalise to an array of recipient numbers (string or string[] accepted)
   let to = Array.isArray(providedTo) ? providedTo.filter(Boolean) : providedTo;
 
@@ -186,7 +186,7 @@ Deno.serve(async (req) => {
           channel: "sms",
           send_after: sendAfter.toISOString(),
           status: "pending",
-          payload: { to, message: finalMessage, ticket_id, note_id, client_id, invoice_id, bulk },
+          payload: { to, message: finalMessage, ticket_id, note_id, client_id, invoice_id, bulk, retry_of },
           queued_by: user?.email || 'system'
         });
         // Audit log — queued during quiet hours
@@ -208,46 +208,48 @@ Deno.serve(async (req) => {
   const { provider, results } = await sendSms(toList, finalMessage, { bulk: !!bulk });
   const sids = results.filter((r) => r.ok).map((r) => r.id || '');
   const errors = results.filter((r) => !r.ok).map((r) => `${r.to}: ${r.error}`);
-  if (sids.length === 0) return Response.json({ success: false, error: errors.join("; ") || "SMS failed" });
 
-  // Remember the gateway's message id so delivery / failure reports can update the note.
-  if (note_id && sids[0]) {
-    await base44.asServiceRole.entities.TicketNote.update(note_id, { sms_message_id: sids[0], sms_provider: provider }).catch(() => {});
-  }
-
-  // Auto-log to ClientCommsLog
-  const logClientId = client_id || null;
-  const doLog = async (cid) => {
+  // Every send, good or bad, goes on the client's Communication log so a failed one can be resent from there.
+  const logSms = async (extra: Record<string, unknown>) => {
     try {
+      let cid = client_id;
+      if (!cid && ticket_id) cid = (await base44.asServiceRole.entities.Ticket.get(ticket_id).catch(() => null))?.client_id;
+      if (!cid) return;
       await base44.asServiceRole.entities.ClientCommsLog.create({
         client_id: cid,
         channel: "SMS",
         direction: "Outbound",
         subject: `SMS to ${toList.join(", ")}`,
         body: finalMessage || "",
+        recipient: toList.join(", "),
         sent_at: new Date().toISOString(),
         related_entity_type: ticket_id ? "Ticket" : "None",
         related_entity_id: ticket_id || "",
         sent_by: user?.full_name || user?.email || 'system',
         source: "Auto - SMS",
-        // The business mobile sends it when it next collects texts; delivery reports update this.
-        sms_message_id: sids[0] || null, delivery_status: provider === 'phone' ? 'waiting' : 'sent',
+        ...(retry_of ? { retry_of } : {}),
+        ...extra,
       });
     } catch (e) {
-      console.warn("Failed to log comms:", e.message);
+      console.warn("Failed to log comms:", (e as Error).message);
     }
   };
 
-  if (logClientId) {
-    await doLog(logClientId);
-  } else if (ticket_id) {
-    try {
-      const ticket = await base44.asServiceRole.entities.Ticket.get(ticket_id);
-      const cid = ticket?.client_id;
-      if (cid) await doLog(cid);
-    } catch (e) {
-      console.warn("Failed to resolve ticket client:", e.message);
-    }
+  if (sids.length === 0) {
+    const error = errors.join("; ") || "SMS failed";
+    await logSms({ delivery_status: "failed", delivery_error: error.slice(0, 500) });
+    return Response.json({ success: false, error });
+  }
+
+  // Remember the gateway's message id so delivery / failure reports can update the note.
+  if (note_id && sids[0]) {
+    await base44.asServiceRole.entities.TicketNote.update(note_id, { sms_message_id: sids[0], sms_provider: provider }).catch(() => {});
+  }
+
+  // The business mobile sends it when it next collects texts; delivery reports update this.
+  await logSms({ sms_message_id: sids[0] || null, delivery_status: provider === 'phone' ? 'waiting' : 'sent' });
+  if (retry_of) {
+    await base44.asServiceRole.entities.ClientCommsLog.update(retry_of, { resent_at: new Date().toISOString(), resent_by: user?.full_name || user?.email || 'system' }).catch(() => {});
   }
 
   // Audit log — SMS sent

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { formatDate } from "@/lib/utils";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { companyScopeFilter } from "@/components/clickit/CompanyScopeSwitch";
 import { fetchAll, fetchAllFilter } from "@/lib/fetchAll";
 
 export default function CancelledInvoicesReport() {
@@ -17,7 +18,7 @@ export default function CancelledInvoicesReport() {
       fetchAllFilter("Invoice", { status: "Cancelled" }, "-invoice_date"),
       fetchAll("Client", "company_name"),
     ]).then(([invs, cls]) => {
-      setInvoices(invs);
+      setInvoices(companyScopeFilter(invs));
       const map = {};
       for (const c of cls) map[c.id] = c.company_name;
       setClients(map);

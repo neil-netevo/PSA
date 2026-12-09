@@ -37,7 +37,7 @@ const r2 = (n) => parseFloat((Number(n) || 0).toFixed(2));
 
 // vatRate is 0 when the company isn't VAT registered: the "inc. VAT" figures then equal
 // the plain prices and the quote shows no VAT.
-function recalcTotals(sections, vatRate = 0) {
+export function recalcTotals(sections, vatRate = 0) {
   const k = 1 + vatRate / 100;
   const updated = sections.map(s => {
     const items = (s.items || []).map(i => ({
@@ -60,10 +60,12 @@ function recalcTotals(sections, vatRate = 0) {
   return { sections: updated, subtotal: r2(subtotal), vat_rate: vatRate, vat_amount, total };
 }
 
-export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff = false, approvedSections = [], approvedItems = {}, sectionNotes = {}, onSectionApprovalChange }) {
+export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff = false, approvedSections = [], approvedItems = {}, sectionNotes = {}, onSectionApprovalChange, pickerRequest = null }) {
   const [expanded, setExpanded] = useState({});
   const [editingItem, setEditingItem] = useState(null);
+  // { sectionId, tab }. sectionId "__new__" adds a new section with whatever is picked first.
   const [addingToSection, setAddingToSection] = useState(null);
+  useEffect(() => { if (pickerRequest) setAddingToSection({ sectionId: "__new__", tab: pickerRequest.tab || "db", title: pickerRequest.title }); }, [pickerRequest]);
 
   const q = quote;
   const sections = q.sections || [];
@@ -106,12 +108,18 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     setEditingItem(null);
   };
 
-  const handleAddItemToSection = (sectionId, newItem) => {
-    const newSections = sections.map(s =>
-      s.id !== sectionId ? s : { ...s, items: [...(s.items || []), newItem] }
-    );
-    const recalc = recalcTotals(newSections, rate);
-    onUpdate && onUpdate(recalc);
+  const handleAddItemToSection = (sectionId, newItems) => {
+    const list = Array.isArray(newItems) ? newItems : [newItems];
+    let newSections;
+    if (sectionId === "__new__") {
+      const id = `section_${Date.now()}`;
+      newSections = [...sections, { id, title: addingToSection?.title || "New Section", description: "", category: "hardware", layout: "lines", items: list }];
+      // Further adds from the same picker go into the section just made.
+      setAddingToSection(a => ({ ...a, sectionId: id }));
+    } else {
+      newSections = sections.map(s => s.id !== sectionId ? s : { ...s, items: [...(s.items || []), ...list] });
+    }
+    onUpdate && onUpdate(recalcTotals(newSections, rate));
   };
 
   const handleRemoveItem = (sectionId, itemId) => {
@@ -281,8 +289,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 {editing && (
                    <div className="mb-3 flex items-center gap-2 flex-wrap">
                      {isStaff && <Button size="sm" variant="outline" className="gap-2 text-xs"
-                       onClick={() => setAddingToSection(section.id)}>
-                       <Plus className="w-3.5 h-3.5" /> Add Product
+                       onClick={() => setAddingToSection({ sectionId: section.id, tab: "db" })}>
+                       <Plus className="w-3.5 h-3.5" /> Add items
                      </Button>}
                      <Button size="sm" variant={section.compact_mode ? "default" : "outline"} className="text-xs"
                         onClick={() => toggleCompactMode(section.id)}>
@@ -462,8 +470,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       )}
 
       {addingToSection && (
-        <ProductPickerForQuote vat={vat} rate={rate}
-          onAdd={(item) => handleAddItemToSection(addingToSection, item)}
+        <ProductPickerForQuote vat={vat} rate={rate} initialTab={addingToSection.tab}
+          onAdd={(items) => handleAddItemToSection(addingToSection.sectionId, items)}
           onClose={() => setAddingToSection(null)} />
       )}
     </div>

@@ -51,6 +51,12 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Mark the email failed on the client's Communication log, so it shows there with a Resend button.
+  if (kind !== 'complaint' && !(kind === 'soft')) {
+    const logs = await sr.entities.ClientCommsLog.filter({ email_message_id: emailId }).catch(() => []);
+    for (const l of logs) await sr.entities.ClientCommsLog.update(l.id, { delivery_status: 'failed', delivery_error: reason || 'Bounced' }).catch(() => {});
+  }
+
   // Every email (campaigns, invoices, tickets, quotes…): the address goes on the bounce list.
   const results: any[] = [];
   for (const addr of to.length ? to : [send?.recipient_email].filter(Boolean)) {

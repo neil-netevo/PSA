@@ -87,20 +87,87 @@ function clean(email: any, blocked: Map<string, any>, skipped: string[]) {
   return { ...email, to, ...(email.cc ? { cc: keep(email.cc) } : {}), ...(email.bcc ? { bcc: keep(email.bcc) } : {}) };
 }
 
+// ── Making every email look like a proper one to spam filters ────────────
+// Customers can't reach the staff host (it's behind Cloudflare Access), so pictures stored there
+// are pointed at the public portal instead; the HTML gets a full document wrapper; and a plain-text
+// copy is added, since HTML-only mail scores worse with Gmail and Outlook.
+const trimSlash = (v: string) => v.trim().replace(/\/$/, "");
+function hosts() {
+  const staff = trimSlash(Deno.env.get("APP_URL") || "");
+  const firstPublic = (Deno.env.get("PUBLIC_HOSTS") || "").split(",").map((x) => x.trim()).filter(Boolean)[0];
+  const pub = trimSlash(Deno.env.get("PUBLIC_APP_URL") || "") || (firstPublic ? `https://${firstPublic}` : "");
+  return { staff, pub };
+}
+const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", pound: "£", euro: "€", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", copy: "©" };
+export function htmlToText(html: string): string {
+  let t = String(html || "")
+    .replace(/<(style|script|head|title)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<div[^>]*display\s*:\s*none[^>]*>[\s\S]*?<\/div>/gi, "")       // hidden preview text
+    .replace(/<img[^>]*\bwidth="1"[^>]*>/gi, "")                                     // tracking pixel
+    .replace(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, inner) => {
+      const label = inner.replace(/<[^>]+>/g, "").trim();
+      const url = href.replace(/&amp;/g, "&");
+      if (/^(mailto:|tel:)/i.test(url)) return label || url.replace(/^(mailto:|tel:)/i, "");
+      if (!label) return "";
+      return label === url ? url : `${label} (${url})`;
+    })
+    .replace(/<img[^>]*>/gi, (m) => {                                                 // pictures: their alt text, but not small icons
+      const alt = m.match(/\balt="([^"]*)"/i)?.[1] || "";
+      const w = Number(m.match(/\bwidth="(\d+)"/i)?.[1] || 0);
+      return alt && (!w || w >= 40) ? `[${alt}]` : "";
+    })
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n - ")
+    .replace(/<\/(p|div|h[1-6]|tr|table|ul|ol|blockquote)>/gi, "\n\n")
+    .replace(/<\/td>/gi, "  ")
+    .replace(/<hr[^>]*>/gi, "\n----\n")
+    .replace(/<[^>]+>/g, "");
+  t = t.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === "#") { const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+    return ENT[e.toLowerCase()] ?? m;
+  });
+  return t.split("\n").map((l) => l.replace(/[ \t\u00a0]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function polish(email: any) {
+  if (!email || typeof email.html !== "string" || !email.html) return email;
+  let html = email.html;
+  const { staff, pub } = hosts();
+  if (staff && pub && staff !== pub) {
+    html = html.split(`${staff}/files/public/`).join(`${pub}/files/public/`);
+    // Customer pages (portal, quotes, ticket status) only open on the public host.
+    for (const page of ["portal", "view-quote", "ticket-status", "it-health-check", "cyber-essentials-check"]) {
+      html = html.split(`${staff}/${page}`).join(`${pub}/${page}`);
+    }
+  }
+  if (!/<html[\s>]/i.test(html)) {
+    const title = String(email.subject || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    html = `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head>`
+      + `<body style="margin:0;padding:16px;background:#ffffff;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2937">${html}</body></html>`;
+  }
+  const out = { ...email, html };
+  if (!email.text) out.text = htmlToText(html);
+  return out;
+}
+
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
   if (method !== "POST" || !RESEND.test(url)) return realFetch(input as any, init);
 
   const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
-  if (headers.get("x-psa-ignore-bounce") === "1") { headers.delete("x-psa-ignore-bounce"); return realFetch(input as any, { ...init, headers }); }
   let text: string;
   try { text = typeof init?.body === "string" ? init.body : input instanceof Request ? await input.clone().text() : ""; } catch { text = ""; }
   let payload: any;
   try { payload = JSON.parse(text); } catch { return realFetch(input as any, init); }
+  if (headers.get("x-psa-ignore-bounce") === "1") {
+    headers.delete("x-psa-ignore-bounce");
+    const polished = Array.isArray(payload) ? payload.map(polish) : polish(payload);
+    return realFetch(url, { ...init, method: "POST", headers, body: JSON.stringify(polished) });
+  }
 
   const batch = Array.isArray(payload);
-  const emails: any[] = batch ? payload : [payload];
+  const emails: any[] = (batch ? payload : [payload]).map(polish);
   const all = [...new Set(emails.flatMap((e) => [...list(e.to), ...list(e.cc), ...list(e.bcc)].map(addrOf)))];
   const blocked = await blockedOf(all);
   const skipped: string[] = [];

@@ -2,6 +2,7 @@
   "name": "Sale",
   "type": "object",
   "properties": {
+    "issuing_company": { "type": "string", "enum": ["clickit", "netevo"], "title": "Issued by (empty = by date: ClickIT before the brand cutover, Netevo after)" },
     "sale_number": {
       "type": "string",
       "title": "Sale #"

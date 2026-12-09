@@ -10,6 +10,8 @@ import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import InvoiceRowActions from "@/components/invoices/InvoiceRowActions";
+import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
 import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
 import ClientFormModal from "@/components/clients/ClientFormModal";
@@ -30,10 +32,15 @@ import ClientSecurityPanel from "@/components/security/ClientSecurityPanel";
 import ClientStatusEmailCard from "@/components/clients/ClientStatusEmailCard";
 import DetailCardGrid, { DetailCard } from "@/components/clients/DetailCardGrid";
 import ClientMarketingPanel from "@/components/marketing/ClientMarketingPanel";
+import ProspectSalesPanel from "@/components/clients/ProspectSalesPanel";
+import { hasSalesInfo, isProspect } from "@/lib/prospects";
 import ClientDocumentsPanel from "@/components/clients/ClientDocumentsPanel";
 import ClientVaultPanel from "@/components/vault/ClientVaultPanel";
 import What3WordsLink from "@/components/shared/What3WordsLink";
 import { customerFor, customerSinceDate } from "@/lib/customerSince";
+
+// Lists read top to bottom from the earliest appointment.
+const byEarliest = (list) => [...(list || [])].sort((a, b) => new Date(a.start_time || 0) - new Date(b.start_time || 0));
 
 export default function ClientDetail() {
   // Phones: section icons hidden, less-used actions behind "…".
@@ -48,6 +55,9 @@ export default function ClientDetail() {
   const [contacts, setContacts] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
+  const reloadInvoices = () => base44.entities.Invoice.filter({ client_id: id }, "-invoice_date", 50).then(setInvoices).catch(() => {});
+  const patchInvoice = (invId, fields) => setInvoices(prev => prev.map(i => i.id === invId ? { ...i, ...fields } : i));
   const [assets, setAssets] = useState([]);
   const [editForm, setEditForm] = useState(null);
   const [user, setUser] = useState(null);
@@ -129,7 +139,7 @@ export default function ClientDetail() {
   }[col]));
   const [clientServices, setClientServices] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_vault", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
+    const all = ["client_sales", "client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_vault", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
@@ -147,7 +157,7 @@ export default function ClientDetail() {
     return () => clearTimeout(t);
   }, []);
 
-  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_vault", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
+  const ALL_SECTIONS = ["client_sales", "client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_vault", "client_recurring", "client_contracts", "client_marketing", "client_documents", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -250,7 +260,7 @@ export default function ClientDetail() {
       setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
 
       // Appointments last — non-critical, fire and forget
-      base44.entities.Appointment.filter({ client_id: cid }, "-start_time", 50).then(setAppointments).catch(() => {});
+      base44.entities.Appointment.filter({ client_id: cid }, "-start_time", 50).then(r => setAppointments(byEarliest(r))).catch(() => {});
     };
 
     loadData();
@@ -269,7 +279,7 @@ export default function ClientDetail() {
   // Vault: same roles that can read SecureCredential (asset passwords) — see SecureCredential.jsonc rls.
   const canSeeVault = ["admin", "manager", "technician"].includes(user?.role);
   const [vaultCount, setVaultCount] = useState(null);
-  const visibleSections = ALL_SECTIONS.filter(s => (s !== "client_security" || hasSecurity) && (s !== "client_vault" || canSeeVault));
+  const visibleSections = ALL_SECTIONS.filter(s => (s !== "client_security" || hasSecurity) && (s !== "client_vault" || canSeeVault) && (s !== "client_sales" || hasSalesInfo(client)));
 
   // Opened from Security Posture: /clients/:id#security scrolls to the Security section.
   useEffect(() => {
@@ -355,9 +365,9 @@ export default function ClientDetail() {
             <span className="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex-shrink-0">Archived</span>
           )}
           <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">{client.client_type}</span>
-          {customerSinceDate(client) && (
+          {!isProspect(client) && customerSinceDate(client) && (
             <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex-shrink-0"
-              title={`Customer since ${customerSinceDate(client).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}${client.customer_since_source && client.customer_since_source !== "entered" ? ` (${client.customer_since_source === "date added to the PSA" ? "the date they were added" : `worked out from their ${client.customer_since_source}`}; change it under Edit)` : ""}`}>
+              title={`Customer since ${customerSinceDate(client).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}${client.customer_since_source && client.customer_since_source !== "entered" ? ` (${client.customer_since_source === "date added to the PSA" ? "the date they were added" : client.customer_since_source === "won from prospect" ? "the day they were won" : `worked out from their ${client.customer_since_source}`}; change it under Edit)` : ""}`}>
               Customer {customerFor(client)}
             </span>
           )}
@@ -493,6 +503,7 @@ export default function ClientDetail() {
           if (!config) return null;
           if (sectionId === "client_security" && !hasSecurity) return null;
           if (sectionId === "client_vault" && !canSeeVault) return null;
+          if (sectionId === "client_sales" && !hasSalesInfo(client)) return null;
           const { icon: Icon, title, color, defaultOpen } = config;
 
           const clientReminders = client.custom_fields?.reminders || [];
@@ -523,6 +534,7 @@ export default function ClientDetail() {
             sectionId === "client_quotes" ? `${quotes.length} quote${quotes.length !== 1 ? "s" : ""}` :
             sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
             sectionId === "client_comms" ? "Communications log" :
+            sectionId === "client_sales" ? [client.sales_stage || (isProspect(client) ? "Targeted" : ""), client.lead_score != null && client.lead_score !== "" ? `score ${client.lead_score}` : ""].filter(Boolean).join(" · ") :
             sectionId === "client_documents" ? "Reports and saved documents" :
             sectionId === "client_marketing" ? (client.marketing_email_opt_out ? "Unsubscribed" : (client.email_opt_in || client.newsletter_opt_in) ? "Opted in" : "") :
             sectionId === "client_security" ? (() => {
@@ -651,11 +663,14 @@ export default function ClientDetail() {
                       onSave={() => {
                         setShowAppointmentModal(false);
                         setEditingAppointment(null);
-                        base44.entities.Appointment.filter({ client_id: client.id }, "-start_time", 50).then(setAppointments);
+                        base44.entities.Appointment.filter({ client_id: client.id }, "-start_time", 50).then(r => setAppointments(byEarliest(r)));
                       }}
                     />
                   )}
                 </>
+              )}
+              {sectionId === "client_sales" && (
+                <ProspectSalesPanel client={client} onChanged={() => base44.entities.Client.filter({ id: client.id }).then(r => r[0] && setClient(r[0])).catch(() => {})} />
               )}
               {sectionId === "client_marketing" && (
                 <ClientMarketingPanel client={client} onChanged={() => base44.entities.Client.filter({ id: client.id }).then(r => r[0] && setClient(r[0])).catch(() => {})} />
@@ -799,6 +814,7 @@ export default function ClientDetail() {
                               </th>
                             ))}
                             <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Emailed</th>
+                            <th className="px-2 py-3" />
                           </tr>
                           </thead>
                           <tbody>
@@ -818,6 +834,11 @@ export default function ClientDetail() {
                                 ) : (
                                   <span className="text-xs text-muted-foreground">—</span>
                                 )}
+                              </td>
+                              <td className="px-2 py-1.5" onClick={e => e.stopPropagation()}>
+                                <InvoiceRowActions inv={invoice} client={client} clients={client ? [client] : []}
+                                  statuses={invoiceStatuses.map(s => s.name)}
+                                  onPatch={patchInvoice} onReload={reloadInvoices} />
                               </td>
                             </tr>
                           ))}

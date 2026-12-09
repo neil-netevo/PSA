@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { showsVat } from "@/lib/vat";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { companyFor } from "@/lib/company";
+import { companyFor, companyKey } from "@/lib/company";
+import ClickitRecordBadge from "@/components/clickit/ClickitRecordBadge";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import TagInput from "@/components/shared/TagInput";
 import { formatDate } from "@/lib/utils";
 import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import InvoicePasswordModal from "@/components/invoices/InvoicePasswordModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import CardPaymentModal from "@/components/payments/CardPaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
@@ -140,6 +142,7 @@ export default function InvoiceDetail() {
   const navigate = useNavigate();
   const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
   const [invoice, setInvoice] = useState(null);
+  const [statusRequest, setStatusRequest] = useState(null);
   const invVat = invoice ? showsVat(invoice) : false;
   const [client, setClient] = useState(null);
   const [paymentTermOptions, setPaymentTermOptions] = useState([]);
@@ -494,8 +497,9 @@ export default function InvoiceDetail() {
           </div>
 
           {/* Row 2: Company name (full width) */}
-          <h1 className="text-sm font-semibold text-foreground leading-tight">
+          <h1 className="text-sm font-semibold text-foreground leading-tight flex items-center gap-2 flex-wrap">
             {client?.company_name || "Unknown Client"}
+            {companyKey(invoice) === "clickit" && <ClickitRecordBadge label="ClickIT invoice" />}
           </h1>
 
           {/* Row 3: Action buttons (less-used ones behind "…" on phones) */}
@@ -614,23 +618,37 @@ export default function InvoiceDetail() {
               >
                 {sectionId === "invoice_details" && (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <InvoicePasswordModal request={statusRequest} onClose={() => setStatusRequest(null)}
+                      onDone={(res) => {
+                        const fields = res?.applied?.[invoice.id] || { status: statusRequest.status };
+                        setInvoice(inv => ({ ...inv, ...fields }));
+                        setStatusRequest(null);
+                      }} />
                     <div>
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
-                      <select value={invoice.status} onChange={e => {
+                      <select value={invoice.status} title="Changing status asks for your password" onChange={e => {
                         const newStatus = e.target.value;
-                        const isNewWriteoff = newStatus.toLowerCase().trim().replace(/[-\s]+/g, "") === "writeoff";
-                        const isNewCancelled = newStatus === "Cancelled";
-                        setInvoice(inv => ({
-                          ...inv,
-                          status: newStatus,
-                          ...(isNewWriteoff ? { amount_paid: inv.total || 0 } : {}),
-                          ...(isNewCancelled ? { cancelled_at: new Date().toISOString().split("T")[0], cancelled_by: user?.full_name || user?.email || "Unknown" } : {})
-                        }));
+                        if (newStatus === invoice.status) return;
+                        setStatusRequest({ action: "status", status: newStatus, invoices: [invoice] });
                       }}
                         className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
                         {invoiceStatuses.map(s => (
                           <option key={s.id} value={s.name}>{s.name}</option>
                         ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Issued by</label>
+                      <select value={companyKey(invoice)} title="Which company's letterhead, bank details and email this invoice uses" onChange={async e => {
+                        const v = e.target.value;
+                        try {
+                          await base44.entities.Invoice.update(invoice.id, { issuing_company: v });
+                          setInvoice(inv => ({ ...inv, issuing_company: v }));
+                        } catch (err) { if (!err?.cancelled) alert(err.message); }
+                      }}
+                        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                        <option value="netevo">Netevo</option>
+                        <option value="clickit">ClickIT Group Ltd</option>
                       </select>
                     </div>
                     <div>

@@ -14,6 +14,10 @@ import { pct } from "@/lib/marketingConsent";
 import { runCampaignSend } from "@/lib/campaignSend";
 import ScheduledSends from "@/components/campaigns/ScheduledSends";
 import SendTimesTab from "@/components/campaigns/SendTimesTab";
+import CalendarTab from "@/components/campaigns/CalendarTab";
+import PromotionsTab from "@/components/campaigns/PromotionsTab";
+import SequencesTab from "@/components/campaigns/SequencesTab";
+import RepliesTab from "@/components/campaigns/RepliesTab";
 
 const STATUS_COLORS = {
   sent: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
@@ -29,6 +33,7 @@ const TYPE_COLORS = {
   "Trial Service Reminder": "bg-orange-500/15 text-orange-700 border-orange-500/30",
   "General Follow-up": "bg-slate-500/15 text-slate-700 border-slate-500/30",
   "Marketing": "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
+  "Prospect sequence": "bg-sky-500/15 text-sky-700 border-sky-500/30",
 };
 
 const fmtDate = (d) => d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -45,6 +50,7 @@ function totals(list) {
     clicked: tracked.filter(s => s.first_clicked_at).length,
     unsubscribed: sent.filter(s => s.unsubscribed_at).length,
     bounced: sent.filter(s => s.status === "bounced").length,
+    replied: sent.filter(s => s.replied_at).length,
     failed: list.filter(s => s.status === "failed").length,
   };
 }
@@ -209,7 +215,7 @@ export default function Campaigns() {
       )}
 
       <div className="flex border-b border-border gap-0 overflow-x-auto">
-        {[["results", "Results"], ["ideas", "Ideas"], ["posts", "Posts"], ["social", "Social"], ["templates", "Templates"], ["audiences", "Audiences"], ["timing", "Timing"], ["history", "Send History"]].map(([k, l]) => (
+        {[["results", "Results"], ["calendar", "Calendar"], ["ideas", "Ideas"], ["posts", "Posts"], ["social", "Social"], ["templates", "Templates"], ["promotions", "Promotions"], ["audiences", "Audiences"], ["sequences", "Sequences"], ["replies", "Replies"], ["timing", "Timing"], ["history", "Send History"]].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2.5 text-sm border-b-2 transition-colors font-medium whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {l}
@@ -227,7 +233,7 @@ export default function Campaigns() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  {["", "Sent", "Template", "Audience", "Emails", "Probably opened", "Clicked", "Unsubscribed", "Bounced"].map(h => (
+                  {["", "Sent", "Template", "Audience", "Emails", "Probably opened", "Clicked", "Replied", "Unsubscribed", "Bounced"].map(h => (
                     <th key={h} className="px-3 py-3 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -254,12 +260,13 @@ export default function Campaigns() {
                       </td>
                       <td className="px-3 py-2.5 text-xs">{t.tracked ? <Rate n={t.opened} of={t.tracked} /> : <span className="text-muted-foreground">not tracked</span>}</td>
                       <td className="px-3 py-2.5 text-xs">{t.tracked ? <Rate n={t.clicked} of={t.tracked} tone="text-emerald-600" /> : "—"}</td>
+                      <td className="px-3 py-2.5 text-xs"><Rate n={t.replied} of={t.sent} tone="text-emerald-700" /></td>
                       <td className="px-3 py-2.5 text-xs"><Rate n={t.unsubscribed} of={t.sent} /></td>
                       <td className="px-3 py-2.5 text-xs"><Rate n={t.bounced} of={t.sent} tone={t.bounced ? "text-red-600" : "text-foreground"} /></td>
                     </tr>,
                     open && (
                       <tr key={g.key + "-d"} className="border-b border-border bg-muted/20">
-                        <td colSpan={9} className="px-6 py-3">
+                        <td colSpan={10} className="px-6 py-3">
                           <div className="grid gap-1 max-h-72 overflow-y-auto">
                             {g.sends.map(s => (
                               <div key={s.id} className="flex items-center gap-3 text-xs">
@@ -268,6 +275,7 @@ export default function Campaigns() {
                                 <span className={`px-1.5 py-0.5 rounded border ${STATUS_COLORS[s.status] || ""}`}>{s.status}</span>
                                 {s.first_opened_at && <span className="text-muted-foreground">opened{s.open_count > 1 ? ` ×${s.open_count}` : ""}</span>}
                                 {s.first_clicked_at && <span className="text-emerald-700 truncate" title={s.last_clicked_url}>clicked{s.click_count > 1 ? ` ×${s.click_count}` : ""}</span>}
+                                {s.replied_at && <span className="text-emerald-700">replied</span>}
                                 {s.unsubscribed_at && <span className="text-red-600">unsubscribed</span>}
                                 {(s.status === "failed" || s.status === "bounced") && (s.error || s.bounce_reason) && <span className="text-muted-foreground truncate" title={s.error || s.bounce_reason}>{s.error || s.bounce_reason}</span>}
                               </div>
@@ -288,6 +296,10 @@ export default function Campaigns() {
       {!loading && tab === "posts" && <PostsTab />}
       {!loading && tab === "social" && <SocialTab />}
       {!loading && tab === "timing" && <SendTimesTab />}
+      {!loading && tab === "calendar" && <CalendarTab />}
+      {!loading && tab === "promotions" && <PromotionsTab />}
+      {!loading && tab === "sequences" && <SequencesTab templates={templates} audiences={audiences} />}
+      {!loading && tab === "replies" && <RepliesTab />}
 
       {/* Templates */}
       {!loading && tab === "templates" && (

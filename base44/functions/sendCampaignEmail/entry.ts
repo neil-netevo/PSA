@@ -4,7 +4,11 @@ import { checkQuietHours } from '../../shared/quietHours.ts';
 import { planEmail, scheduledCampaignMessages } from '../../shared/sendTimes.ts';
 import { companyFor } from '../../shared/company.ts';
 import { campaignBudget, limitNote } from '../../shared/emailLimits.ts';
-import { clientName, emailButtons, emailConsent, newToken, preferenceLink, publicBase, publicFileUrls } from '../../shared/campaign.ts';
+import { NETEVO_SIGNATURE_HTML } from '../../shared/emailSignature.ts';
+import { markPromoUsed, pickPromo, promoHtml, stripSignOff } from '../../shared/campaignPromo.ts';
+import { clientName, emailButtons, emailConsent, newToken, pastCustomerIds, preferenceLink, publicBase, publicFileUrls } from '../../shared/campaign.ts';
+import { replyToAddress } from '../../shared/sequences.ts';
+import { dropEmptyParagraphs, isProspectTemplate, prospectFooter, prospectVars, SAMPLE_PROSPECT } from '../../shared/prospectEmail.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 // Marketing can go from its own address/subdomain so it can't hurt support-email delivery.
@@ -21,6 +25,16 @@ function isQuotaError(e: any) {
 function replacePlaceholders(text: string, vars: Record<string, string>) {
   return String(text || '').replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? '');
 }
+// Marketing campaigns (IT news posts, opt-in requests) are labelled so people recognise them.
+const NEWS_PREFIX = 'Netevo | IT News | ';
+const newsSubject = (subject: string, template: any) =>
+  template?.is_marketing === true && !isProspectTemplate(template) && !subject.startsWith(NEWS_PREFIX.trim()) ? NEWS_PREFIX + subject : subject;
+/** Signature, then why they're getting it and how to stop. */
+const campaignFooter = (company: string, unsubLink: string) =>
+  `<div style="margin-top:28px">${NETEVO_SIGNATURE_HTML}</div>`
+  + `<hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0 12px">`
+  + `<p style="font-size:12px;color:#6b7280;line-height:1.5">You're receiving this from ${esc(company)} because you're a customer.`
+  + ` <a href="${unsubLink}" style="color:#6b7280">Unsubscribe from marketing emails</a>.</p>`;
 const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Swap every http(s) link for a tracked redirect; returns new html and the original links (indexed). */
@@ -36,7 +50,9 @@ function trackLinks(html: string, token: string, skip: string[]) {
   return { html: out, links };
 }
 
-type SendOpts = { ticket_id?: string; trigger_type?: string; audience_id?: string; audience_name?: string; batch_id?: string; soft_opt_in?: boolean; is_customer?: boolean };
+type SendOpts = { ticket_id?: string; trigger_type?: string; audience_id?: string; audience_name?: string; batch_id?: string; soft_opt_in?: boolean; is_customer?: boolean;
+  sequence_id?: string; enrollment_id?: string; step_index?: number };
+const seqFields = (o: SendOpts) => (o.enrollment_id ? { sequence_id: o.sequence_id || null, enrollment_id: o.enrollment_id, step_index: o.step_index ?? null } : {});
 
 async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpts) {
   const name = clientName(client);
@@ -46,7 +62,7 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpt
   let basis: string | null = null;
   if (template.is_marketing === true) {
     const c = emailConsent(client, { softOptIn: o.soft_opt_in, isCustomer: o.is_customer });
-    if (!c.ok) return { client_id: client.id, success: false, skipped: true, error: { no_email: 'No valid email', unsubscribed: 'Unsubscribed', bounced: 'Email bounced', no_consent: 'No marketing consent' }[c.reason!] };
+    if (!c.ok) return { client_id: client.id, success: false, skipped: true, error: c.label };
     basis = c.basis!;
   }
 
@@ -62,6 +78,8 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpt
     website: OUR.website_url || '', review_link: OUR.company_google_review_link || '',
     unsubscribe_link: unsubLink, optin_link: optinLink,
   };
+  const prospect = isProspectTemplate(template);
+  if (prospect) Object.assign(vars, prospectVars(client, publicBase()));
 
   if (o.ticket_id) {
     const ticket = (await sr.entities.Ticket.filter({ id: o.ticket_id }))[0];
@@ -80,18 +98,20 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpt
     }
   }
 
-  const subject = replacePlaceholders(template.subject, vars);
-  let bodyHtml = replacePlaceholders(template.body_html, vars);
+  const subject = newsSubject(replacePlaceholders(template.subject, vars), template);
+  let bodyHtml = replacePlaceholders(stripSignOff(template.body_html), vars);
+  if (prospect) bodyHtml = dropEmptyParagraphs(bodyHtml);
   bodyHtml += emailButtons((template.button_links || []).map((b: any) => ({ ...b, url: replacePlaceholders(b.url, vars) })));
+  // Marketing emails end with one of our services, a different one each time for each client.
+  const promo = template.is_marketing === true && !prospect ? await pickPromo(sr, client) : null;
+  bodyHtml += promoHtml(promo, (t) => replacePlaceholders(t, vars));
 
   // Customers can't reach the staff host, so uploaded images must come from the portal.
   bodyHtml = publicFileUrls(bodyHtml);
   // Tracked links + open pixel + unsubscribe footer.
   const tracked = trackLinks(bodyHtml, token, [`${publicBase()}/functions/campaignPreferences`]);
   bodyHtml = tracked.html
-    + `<hr style="border:none;border-top:1px solid #e5e7eb;margin:28px 0 12px">`
-    + `<p style="font-size:12px;color:#6b7280;line-height:1.5">You're receiving this from ${esc(OUR.company_trading_name || '')} because you're a customer.`
-    + ` <a href="${unsubLink}" style="color:#6b7280">Unsubscribe from marketing emails</a>.</p>`
+    + (prospect ? prospectFooter(OUR, NETEVO_SIGNATURE_HTML, unsubLink) : campaignFooter(OUR.company_trading_name || 'Netevo', unsubLink))
     + `<img src="${publicBase()}/functions/campaignTrack?t=${token}&o=1" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">`;
 
   const sendLog = await sr.entities.CampaignSend.create({
@@ -99,20 +119,23 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpt
     recipient_email: email, recipient_name: name, subject, status: 'pending',
     trigger_type: o.trigger_type || 'manual', ticket_id: o.ticket_id || null,
     audience_id: o.audience_id || null, audience_name: o.audience_name || null, batch_id: o.batch_id || null,
-    tracking_token: token, links: tracked.links, post_id: template.post_id || null, consent_basis: basis, open_count: 0, click_count: 0,
-    soft_opt_in: !!o.soft_opt_in,
+    tracking_token: token, links: tracked.links, post_id: template.post_id || null, promo_id: promo?.id || null, consent_basis: basis, open_count: 0, click_count: 0,
+    soft_opt_in: !!o.soft_opt_in, ...seqFields(o),
   });
 
   try {
     const r: any = await resend.emails.send({
       from: `${OUR.company_trading_name || 'Netevo'} <${FROM_EMAIL}>`,
       to: email, subject, html: bodyHtml,
+      // Replies come back to the PSA inbox with this send's token, so they can be matched (sequences stop on a reply).
+      ...(template.is_marketing === true && replyToAddress(token) ? { replyTo: replyToAddress(token) } : {}),
       headers: { 'List-Unsubscribe': `<${unsubLink}&one=1>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click', ...(o.ticket_id ? { 'X-PSA-Urgent': '1' } : {}) },  // ticket updates: never held back
     });
     if (r?.error) throw Object.assign(new Error(r.error.message || String(r.error)), { name: r.error.name || 'Error' });
     // Spaced out from another email to the same person: it's delivered later (server/lib/emailguard.ts).
     const deliverAt = (globalThis as any).__psaEmailScheduled?.get(r?.data?.id) || new Date().toISOString();
     await sr.entities.CampaignSend.update(sendLog.id, { status: 'sent', sent_at: deliverAt, resend_id: r?.data?.id || null });
+    await markPromoUsed(sr, promo);
     sr.entities.ClientCommsLog.create({
       client_id: client.id, channel: 'Email', direction: 'Outbound', subject,
       body: bodyHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').substring(0, 500),
@@ -132,7 +155,7 @@ async function logUnsent(sr: any, template: any, client: any, o: SendOpts, note 
     template_id: template.id, template_name: template.name, client_id: client.id, client_name: name,
     recipient_email: String(client.email || '').trim() || '(none)', recipient_name: name, status: 'failed', error: note,
     trigger_type: o.trigger_type || 'manual', audience_id: o.audience_id || null, audience_name: o.audience_name || null,
-    batch_id: o.batch_id || null, post_id: template.post_id || null, soft_opt_in: !!o.soft_opt_in, open_count: 0, click_count: 0,
+    batch_id: o.batch_id || null, post_id: template.post_id || null, soft_opt_in: !!o.soft_opt_in, open_count: 0, click_count: 0, ...seqFields(o),
   });
 }
 
@@ -200,26 +223,23 @@ Deno.serve(async (req) => {
     const block = await postBlock(sr, template);
     if (block) return Response.json({ success: false, error: block, results: ids.map((id) => ({ client_id: id, success: false, error: block })) });
     const { audience_id, audience_name, batch_id, soft_opt_in } = body;
+    // A sequence step (one client): its send is tied to the enrolment.
+    const seq = body.enrollment_id ? { sequence_id: String(body.sequence_id || ''), enrollment_id: String(body.enrollment_id), step_index: Number(body.step_index) } : {};
     const retry = body.retry === true;
     // Scheduled batches also never re-send to someone already reached (in case the queue runs twice).
     const dedupe = retry || body.scheduled === true;
     const qh = await checkQuietHours(sr, 'email', 'sendCampaignEmail',
-      { action, template_id, client_ids: ids, audience_id, audience_name, batch_id, soft_opt_in, trigger_type, retry, scheduled: body.scheduled === true, _service_invoke: true }, user?.email || 'system', _skip_quiet_hours);
+      { action, template_id, client_ids: ids, audience_id, audience_name, batch_id, soft_opt_in, trigger_type, retry, scheduled: body.scheduled === true, _service_invoke: true, ...seq }, user?.email || 'system', _skip_quiet_hours);
     if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after, results: [] });
     const clients = ids.length ? await sr.entities.Client.filter({ id: { $in: ids } }) : [];
-    // Soft opt-in only covers people who have bought from us: check for a ticket or invoice.
-    const customers = new Set<string>();
-    if (soft_opt_in && ids.length) {
-      const [t, inv] = await Promise.all([
-        sr.entities.Ticket.filter({ client_id: { $in: ids } }, '-created_date', 5000).catch(() => []),
-        sr.entities.Invoice.filter({ client_id: { $in: ids } }, '-created_date', 5000).catch(() => []),
-      ]);
-      for (const r of [...t, ...inv]) customers.add(r.client_id);
-    }
+    // Soft opt-in only covers people who have bought from or been quoted by us (ticket, invoice or sent quote).
+    const customers = soft_opt_in && ids.length ? await pastCustomerIds(sr, ids) : new Set<string>();
     // A retry never re-sends to someone this template already reached.
     const reached = new Set<string>();
     if (dedupe && ids.length) {
-      const prior = await sr.entities.CampaignSend.filter({ template_id, client_id: { $in: ids }, status: { $in: ['sent', 'bounced', 'complained', 'pending'] } }, '-created_date', 5000).catch(() => []);
+      // A sequence step only counts as reached by its own earlier send (the same template may have gone out in a campaign).
+      const prior = await sr.entities.CampaignSend.filter({ template_id, client_id: { $in: ids }, status: { $in: ['sent', 'bounced', 'complained', 'pending'] },
+        ...((seq as any).enrollment_id ? { enrollment_id: (seq as any).enrollment_id, step_index: (seq as any).step_index } : {}) }, '-created_date', 5000).catch(() => []);
       for (const p of prior) reached.add(p.client_id);
     }
     const results: any[] = [];
@@ -230,7 +250,7 @@ Deno.serve(async (req) => {
     const gap = Math.ceil(1000 / budget.limits.rate_per_second);
     let note = QUOTA_NOTE;
     for (const c of clients) {
-      const o = { trigger_type, audience_id, audience_name, batch_id, soft_opt_in: !!soft_opt_in, is_customer: customers.has(c.id) };
+      const o = { trigger_type, audience_id, audience_name, batch_id, soft_opt_in: !!soft_opt_in, is_customer: customers.has(c.id), ...seq };
       if (!quotaStopped && left <= 0 && !reached.has(c.id)) { quotaStopped = true; note = limitNote(budget.reason); }
       if (quotaStopped) {
         if (!retry) await logUnsent(sr, template, c, o, note); // a retry keeps the earlier failed row instead
@@ -261,11 +281,11 @@ Deno.serve(async (req) => {
     if (mode === 'at' && at!.getTime() > Date.now() + 60 * 86400_000) return Response.json({ success: false, error: 'Pick a time in the next 60 days' });
     const clients: any[] = [];
     for (let i = 0; i < ids.length; i += 500) clients.push(...await sr.entities.Client.filter({ id: { $in: ids.slice(i, i + 500) } }, '-created_date', 500));
-    const plan = await planEmail(sr, clients, mode, at);
+    const plan = await planEmail(sr, clients, mode, at, { marketing: template.is_marketing === true, template_id });
     const summary = plan.slots.map((s) => ({ at: s.at, count: s.client_ids.length, personal: s.personal }));
     if (action === 'plan') {
       const b = await campaignBudget(sr).catch(() => null);
-      return Response.json({ success: true, mode, slots: summary, personal: plan.personal, pushed: plan.pushed, cap: plan.cap, total: clients.length,
+      return Response.json({ success: true, mode, slots: summary, personal: plan.personal, pushed: plan.pushed, spaced: plan.spaced, gap_days: plan.gap_days, cap: plan.cap, total: clients.length,
         budget: b ? { campaign_left: b.campaign_left, reason: b.reason, used: b.usage.count, allowance: b.limits.monthly_allowance } : null });
     }
     if (!['admin', 'manager', 'sales'].includes(user?.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
@@ -289,7 +309,7 @@ Deno.serve(async (req) => {
         rows++;
       }
     }
-    return Response.json({ success: true, scheduled: true, batch_id, slots: summary, personal: plan.personal, pushed: plan.pushed, cap: plan.cap, queue_rows: rows });
+    return Response.json({ success: true, scheduled: true, batch_id, slots: summary, personal: plan.personal, pushed: plan.pushed, spaced: plan.spaced, gap_days: plan.gap_days, cap: plan.cap, queue_rows: rows });
   }
 
   // ── Send-outs waiting on the queue, by batch ─────────────────────────────
@@ -328,6 +348,12 @@ Deno.serve(async (req) => {
     return Response.json({ success: true, logged: clients.length });
   }
 
+  // ── How a promotion will look in an email (Promotions tab preview) ─────────
+  if (action === 'promo_preview') {
+    const vars: Record<string, string> = { our_company: OUR.company_trading_name || 'Netevo', phone: OUR.company_phone || '', website: OUR.website_url || '', first_name: 'there' };
+    return Response.json({ success: true, html: promoHtml(body.promo || {}, (t) => replacePlaceholders(t, vars)) });
+  }
+
   // ── Test send to a staff member: no tracking, no records ─────────────────
   if (action === 'send_test') {
     const [template] = await sr.entities.CampaignTemplate.filter({ id: template_id });
@@ -338,11 +364,20 @@ Deno.serve(async (req) => {
     const vars: Record<string, string> = { first_name: first, client_first_name: first, client_name: body.name || first, company_name: body.name || first,
       our_company: OUR.company_trading_name, phone: OUR.company_phone || '', website: OUR.website_url || '', review_link: OUR.company_google_review_link || '',
       unsubscribe_link: '#', optin_link: '#' };
-    let html = replacePlaceholders(template.body_html, vars);
+    const prospect = isProspectTemplate(template);
+    if (prospect) Object.assign(vars, prospectVars({ ...SAMPLE_PROSPECT, first_name: first }, publicBase()));
+    let html = replacePlaceholders(stripSignOff(template.body_html), vars);
+    if (prospect) html = dropEmptyParagraphs(html);
     html += emailButtons((template.button_links || []).map((b: any) => ({ ...b, url: replacePlaceholders(b.url, vars) })));
-    html = `<p style="background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:6px;font-size:13px">Test email. Real sends add tracked links and an unsubscribe footer.</p>` + publicFileUrls(html);
+    // Shows the promo next in line; a test doesn't count as showing it.
+    const testPromo = template.is_marketing === true && !prospect
+      ? (body.promo_id ? (await sr.entities.CampaignPromo.filter({ id: body.promo_id }))[0] : await pickPromo(sr, null))
+      : null;
+    html += promoHtml(testPromo, (t) => replacePlaceholders(t, vars));
+    html = `<p style="background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:6px;font-size:13px">Test email. Real sends track links; the unsubscribe link below is inactive.</p>` + publicFileUrls(html)
+      + (prospect ? prospectFooter(OUR, NETEVO_SIGNATURE_HTML, '#') : campaignFooter(OUR.company_trading_name || 'Netevo', '#'));
     try {
-      const r: any = await resend.emails.send({ from: `${OUR.company_trading_name || 'Netevo'} <${FROM_EMAIL}>`, to, subject: `[Test] ${replacePlaceholders(template.subject, vars)}`, html });
+      const r: any = await resend.emails.send({ from: `${OUR.company_trading_name || 'Netevo'} <${FROM_EMAIL}>`, to, subject: `[Test] ${newsSubject(replacePlaceholders(template.subject, vars), template)}`, html });
       if (r?.error) throw new Error(r.error.message || String(r.error));
       return Response.json({ success: true, to });
     } catch (e) {

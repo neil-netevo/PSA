@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Printer, Mail, Eye, X, Loader2 } from "lucide-react";
 import EmailAttachments from "@/components/shared/EmailAttachments";
+import CompanyScopeSwitch, { useCompanyScope } from "@/components/clickit/CompanyScopeSwitch";
 
 export default function StatementActionModal({ client, onClose }) {
   const [loading, setLoading] = useState(false);
@@ -12,6 +13,7 @@ export default function StatementActionModal({ client, onClose }) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [attachments, setAttachments] = useState([]);
+  const { scope, setScope } = useCompanyScope();
 
   // Pre-fill with accounts contact email if set
   useEffect(() => {
@@ -26,7 +28,7 @@ export default function StatementActionModal({ client, onClose }) {
 
   const generate = async () => {
     setLoading(true);
-    const res = await base44.functions.invoke("generateInvoiceStatement", { client_id: client.id });
+    const res = await base44.functions.invoke("generateInvoiceStatement", { client_id: client.id, company: scope });
     setLoading(false);
     return res.data.html;
   };
@@ -51,6 +53,7 @@ export default function StatementActionModal({ client, onClose }) {
     setSending(true);
     await base44.functions.invoke("sendStatementEmail", {
       client_id: client.id,
+      company: scope,
       email_to: emailTo,
       attachment_urls: attachments.map(a => a.url),
     });
@@ -65,6 +68,11 @@ export default function StatementActionModal({ client, onClose }) {
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-foreground">Statement — {client.company_name}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">{scope === "clickit" ? "ClickIT invoices, ClickIT letterhead" : scope === "netevo" ? "Netevo invoices, Netevo letterhead" : "All invoices, Netevo letterhead"}</span>
+          <CompanyScopeSwitch scope={scope} setScope={setScope} />
         </div>
 
         {!emailMode ? (

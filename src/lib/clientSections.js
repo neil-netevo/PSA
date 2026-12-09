@@ -1,9 +1,10 @@
 import {
   Bell, User, MessageSquare, Ticket, FileText, Receipt,
-  Monitor, RefreshCw, CalendarDays, ScrollText, Building, ShieldCheck, Megaphone, Layers, FolderOpen, KeyRound,
+  Monitor, RefreshCw, CalendarDays, ScrollText, Building, ShieldCheck, Megaphone, Layers, FolderOpen, KeyRound, Target,
 } from "lucide-react";
 
 export const CLIENT_SECTION_DEFINITIONS = [
+  { id: "client_sales", title: "Sales", description: "Prospect details, sales stage, Mark as won / Lost", icon: Target, color: "text-violet-600", defaultOpen: true },
   { id: "client_reminders", title: "Reminders", description: "Follow-up reminders for this client", icon: Bell, color: "text-yellow-500", defaultOpen: false },
   { id: "client_contacts", title: "Contacts", description: "Client contact persons", icon: User, color: "text-blue-500", defaultOpen: false },
   { id: "client_comms", title: "Communications", description: "Communication log", icon: MessageSquare, color: "text-cyan-500", defaultOpen: false },

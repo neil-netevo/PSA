@@ -1,15 +1,15 @@
 {
   "name": "Process Scheduled Reports",
-  "description": "",
+  "description": "Every 15 minutes: sends each active report schedule once on its due day, at or after its send time (UK).",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "0 8 * * *",
+      "cron_expression": "*/15 * * * *",
       "one_time_date": null,
-      "timezone": "UTC",
+      "timezone": "Europe/London",
       "interval_value": null,
       "interval_unit": null,
       "interval_anchor": null,

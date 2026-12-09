@@ -1,0 +1,20 @@
+{
+  "name": "SalesStageChange",
+  "type": "object",
+  "properties": {
+    "client_id": { "type": "string", "title": "Client" },
+    "from_stage": { "type": "string", "title": "From" },
+    "to_stage": { "type": "string", "title": "To" },
+    "changed_at": { "type": "string", "format": "date-time", "title": "Changed at" },
+    "changed_by": { "type": "string", "title": "Changed by", "description": "Email of the person, or 'system'" },
+    "lost_reason": { "type": "string", "title": "Lost reason" },
+    "source": { "type": "string", "title": "Source", "description": "Where the change came from: client record, CRM task, health check, import, …" }
+  },
+  "required": ["client_id", "to_stage", "changed_at"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales", "technician"] } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

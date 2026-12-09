@@ -8,7 +8,8 @@
       "enum": [
         "managed_client",
         "aged_debtors",
-        "security_backup"
+        "security_backup",
+        "sales_weekly"
       ]
     },
     "name": {
@@ -28,6 +29,11 @@
         "monthly"
       ],
       "default": "monthly"
+    },
+    "send_time": {
+      "type": "string",
+      "title": "Send time (UK, HH:MM)",
+      "default": "08:00"
     },
     "day_of_week": {
       "type": "number",

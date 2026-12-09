@@ -1,0 +1,41 @@
+{
+  "name": "Lead Finder - Refresh",
+  "description": "Hourly: imports the Companies House bulk file when a new month's file is out, rescores and reopens 12-month rejections once a day, and checks each company's filing history weekly (new director or owner, moved premises, accounts) within the API rate limit.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "recurring",
+      "cron_expression": "5 * * * *",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "events": [],
+      "timezone": "Europe/London",
+      "one_time_date": null,
+      "ends_type": "never"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "lead_finder_refresh",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "leadFinder",
+            "args": {
+              "action": "tick"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

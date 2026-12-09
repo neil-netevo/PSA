@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const { to: providedTo, subject, body, ticket_id, client_id, invoice_id, attachment_urls, _skip_quiet_hours } = await req.json();
+  const { to: providedTo, subject, body, ticket_id, client_id, invoice_id, attachment_urls, _skip_quiet_hours, retry_of } = await req.json();
 
   // Quiet hours (Settings → Quiet Hours): ticket emails written then wait until the quiet time ends.
   // When it's sent later it comes back without a user, so the addresses are checked against the
@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
           channel: "email",
           send_after: sendAfter.toISOString(),
           status: "pending",
-          payload: { to, subject: finalSubject, body: finalBody, ticket_id, client_id, invoice_id, attachment_urls },
+          payload: { to, subject: finalSubject, body: finalBody, ticket_id, client_id, invoice_id, attachment_urls, retry_of },
           queued_by: user?.email || 'system'
         });
         // Audit log — queued during quiet hours
@@ -256,55 +256,46 @@ Deno.serve(async (req) => {
     body: JSON.stringify({ ...(emailPayload), headers: { ...((emailPayload).headers || {}), 'X-PSA-Urgent': '1' } })
   });
 
-  if (!res.ok) {
-    const err = await res.text();
-    return Response.json({ success: false, error: err });
-  }
-
-  const data = await res.json();
-
-  // Auto-log to ClientCommsLog if client_id provided
-  if (client_id) {
-    const resolvedClientId = client_id;
-    // If ticket_id but no client_id, try to resolve from ticket
+  // Every send, good or bad, goes on the client's Communication log so a failed one can be resent from there.
+  const logEmail = async (extra: Record<string, unknown>) => {
     try {
-      await base44.asServiceRole.entities.ClientCommsLog.create({
-        client_id: resolvedClientId,
+      let cid = client_id;
+      if (!cid && ticket_id) cid = (await base44.asServiceRole.entities.Ticket.get(ticket_id).catch(() => null))?.client_id;
+      if (!cid) return null;
+      return await base44.asServiceRole.entities.ClientCommsLog.create({
+        client_id: cid,
         channel: "Email",
         direction: "Outbound",
         subject: finalSubject,
         body: finalBody || "",
+        recipient: toList.join(", "),
+        ...(attachment_urls?.length ? { attachment_urls } : {}),
         sent_at: new Date().toISOString(),
         related_entity_type: ticket_id ? "Ticket" : "None",
         related_entity_id: ticket_id || "",
-        sent_by: user.full_name || user.email,
+        sent_by: user?.full_name || user?.email || "system",
         source: "Auto - Email",
+        ...(retry_of ? { retry_of } : {}),
+        ...extra,
       });
     } catch (e) {
-      console.warn("Failed to log comms:", e.message);
+      console.warn("Failed to log comms:", (e as Error).message);
+      return null;
     }
-  } else if (ticket_id) {
-    // Resolve client_id from ticket
-    try {
-      const ticket = await base44.asServiceRole.entities.Ticket.get(ticket_id);
-      const cid = ticket?.client_id;
-      if (cid) {
-        await base44.asServiceRole.entities.ClientCommsLog.create({
-          client_id: cid,
-          channel: "Email",
-          direction: "Outbound",
-          subject: finalSubject,
-          body: finalBody || "",
-          sent_at: new Date().toISOString(),
-          related_entity_type: "Ticket",
-          related_entity_id: ticket_id,
-          sent_by: user.full_name || user.email,
-          source: "Auto - Email",
-        });
-      }
-    } catch (e) {
-      console.warn("Failed to log comms:", e.message);
-    }
+  };
+
+  if (!res.ok) {
+    const raw = await res.text();
+    let msg = raw;
+    try { const j = JSON.parse(raw); msg = j.message || j.error || raw; } catch { /* plain text */ }
+    await logEmail({ delivery_status: "failed", delivery_error: String(msg).slice(0, 500) });
+    return Response.json({ success: false, error: msg });
+  }
+
+  const data = await res.json();
+  await logEmail({ delivery_status: "sent", email_message_id: data?.id || null, delivered_at: new Date().toISOString() });
+  if (retry_of) {
+    await base44.asServiceRole.entities.ClientCommsLog.update(retry_of, { resent_at: new Date().toISOString(), resent_by: user?.full_name || user?.email || "system" }).catch(() => {});
   }
 
   // Audit log — email sent

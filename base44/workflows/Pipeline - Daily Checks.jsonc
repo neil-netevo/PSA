@@ -1,0 +1,41 @@
+{
+  "name": "Pipeline - Daily Checks",
+  "description": "Every day at 07:00 UK: follow-up tasks for prospects Engaged or at Proposal sent for 10 working days, renewal-window calls 90 days before the IT provider renews, and Lost-on-timing prospects moved back to Targeted for the nurture newsletter after 6 months.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "recurring",
+      "cron_expression": "0 7 * * *",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "events": [],
+      "timezone": "Europe/London",
+      "one_time_date": null,
+      "ends_type": "never"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "pipeline_daily_checks",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "prospects",
+            "args": {
+              "action": "daily_checks"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

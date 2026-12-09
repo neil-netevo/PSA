@@ -15,14 +15,28 @@ async function recordDeliveryStatus(base44, event, p) {
     }
   }
   const [note] = await base44.asServiceRole.entities.TicketNote.filter({ sms_message_id: id }).catch(() => []);
-  if (!note) return;
+  // "Generic failure" from Android almost always means no credit or no signal on the business mobile.
+  const why = (p.reason || 'The phone could not send this text.') + (/GENERIC_FAILURE|NO_SERVICE|RADIO_OFF/i.test(p.reason || '') ? ' This usually means the business mobile has no credit or no signal.' : '');
+  if (!note) {
+    // Not a ticket text (Communication log, appointment reminders…): still tell staff, linking to the client.
+    if (event === 'sms:failed') {
+      const [log] = await base44.asServiceRole.entities.ClientCommsLog.filter({ sms_message_id: id }).catch(() => []);
+      const users = await base44.asServiceRole.entities.User.list().catch(() => []);
+      await Promise.all(users.filter((u) => ['admin', 'manager', 'technician'].includes(u.role)).map((u) =>
+        base44.asServiceRole.entities.Notification.create({
+          user_email: u.email, type: 'sms_failed', title: `SMS to ${p.recipient || 'customer'} failed`,
+          message: why, link: log?.client_id ? `/clients/${log.client_id}` : '/settings?tab=cli', is_read: false,
+        }).catch(() => {}))).catch(() => {});
+    }
+    return;
+  }
   if (event === 'sms:failed') {
     await base44.asServiceRole.entities.TicketNote.update(note.id, { send_status: 'failed', send_error: `Phone could not send: ${p.reason || 'unknown reason'}` }).catch(() => {});
     const users = await base44.asServiceRole.entities.User.list().catch(() => []);
     await Promise.all(users.filter((u) => ['admin', 'manager', 'technician'].includes(u.role)).map((u) =>
       base44.asServiceRole.entities.Notification.create({
         user_email: u.email, type: 'sms_failed', title: `SMS to ${p.recipient || 'customer'} failed`,
-        message: p.reason || 'The phone could not send this text.', link: `/tickets/${note.ticket_id}`, is_read: false,
+        message: why, link: `/tickets/${note.ticket_id}`, is_read: false,
       }).catch(() => {}))).catch(() => {});
   } else if (event === 'sms:delivered') {
     await base44.asServiceRole.entities.TicketNote.update(note.id, { send_status: 'delivered', send_error: null }).catch(() => {});
@@ -150,6 +164,8 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
     });
 
     const users = await base44.asServiceRole.entities.User.list();
+    // The network (EE "150" etc.) saying the business mobile is out of credit: make that unmissable.
+    const creditWarning = /^(150|EE|O2|Vodafone|Three|giffgaff)$/i.test(String(from).trim()) && /top ?up|balance is £0|£0\.00|credit|plan to (start|renew)/i.test(body);
     const ticketList = openTickets.map(t => `#${t.ticket_number}`).join(', ');
     const ticketNote = openTickets.length > 1
       ? ` (Open tickets: ${ticketList} — please assign manually)`
@@ -158,8 +174,10 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
       base44.asServiceRole.entities.Notification.create({
         user_email: u.email,
         type: "inbound_sms",
-        title: client.company_name === 'Unknown Client' ? `New SMS from Unknown ${from}` : `New SMS from ${client.company_name}`,
-        message: body.substring(0, 100) + (body.length > 100 ? "..." : "") + ticketNote,
+        title: creditWarning ? '⚠️ Business mobile needs topping up' : client.company_name === 'Unknown Client' ? `New SMS from Unknown ${from}` : `New SMS from ${client.company_name}`,
+        message: creditWarning
+          ? `Texts from the PSA will fail until the phone has credit. ${from} says: ${body.substring(0, 160)}${body.length > 160 ? "..." : ""}`
+          : body.substring(0, 100) + (body.length > 100 ? "..." : "") + ticketNote,
         link: `/clients/${client.id}`,
         is_read: false,
       }).catch(() => {})

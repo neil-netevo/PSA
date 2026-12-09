@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X, Save, Loader2, MapPin, Calendar, Clock, User, Ticket, Lock, Bell, Car, AlertTriangle } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import AppointmentTimePicker, { toLocalStr } from "@/components/appointments/AppointmentTimePicker";
 
 const TYPE_COLORS = {
   "Residential Site": "bg-green-100 text-green-800 border-green-300",
@@ -36,7 +37,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
     if (!start) return "";
     const d = new Date(start);
     d.setHours(d.getHours() + 1);
-    return d.toISOString().slice(0, 16);
+    return toLocalStr(d);
   };
 
   const defaultStartLocal = defaultStart ? toLocal(defaultStart) : toLocal(new Date().toISOString());
@@ -180,7 +181,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="bg-card border border-border rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
           <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
@@ -220,23 +221,12 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
             <Input value={form.title} onChange={e => set("title", e.target.value)} placeholder="Appointment title" className="bg-background" />
           </div>
 
-          {/* Start / End */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1"><Clock className="h-3 w-3" /> Start *</label>
-              <Input type="datetime-local" value={form.start_time} onChange={e => {
-                set("start_time", e.target.value);
-                if (!form.end_time || new Date(form.end_time) <= new Date(e.target.value)) {
-                  const d = new Date(e.target.value);
-                  d.setHours(d.getHours() + 1);
-                  set("end_time", d.toISOString().slice(0, 16));
-                }
-              }} className="bg-background text-sm" />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1"><Clock className="h-3 w-3" /> End *</label>
-              <Input type="datetime-local" value={form.end_time} onChange={e => set("end_time", e.target.value)} className="bg-background text-sm" />
-            </div>
+          {/* When */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1"><Clock className="h-3 w-3" /> When *</label>
+            <AppointmentTimePicker start={form.start_time} end={form.end_time}
+              assignedTo={form.assigned_to} excludeId={appointment?.id}
+              onChange={(s, e) => setForm(f => ({ ...f, start_time: s, end_time: e }))} />
           </div>
 
           {/* Reminder */}

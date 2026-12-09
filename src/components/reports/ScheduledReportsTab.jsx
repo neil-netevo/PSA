@@ -10,6 +10,7 @@ const REPORT_TYPES = [
   { value: "managed_client", label: "Managed Client Executive Report" },
   { value: "aged_debtors", label: "Aged Debtors Report" },
   { value: "security_backup", label: "Security & Backup Report" },
+  { value: "sales_weekly", label: "Sales weekly (pipeline, targets, conversion)" },
 ];
 
 const FREQUENCIES = [
@@ -58,6 +59,7 @@ const EMPTY_FORM = {
   frequency: "monthly",
   day_of_week: 1,
   day_of_month: 1,
+  send_time: "08:00",
   report_period: "lastmonth",
   send_to_emails: [],
   notify_in_app: true,
@@ -203,7 +205,7 @@ export default function ScheduledReportsTab() {
                   <td className="px-4 py-3 text-xs capitalize">
                     {s.frequency === "weekly" ? `Weekly (${DAYS_OF_WEEK[s.day_of_week ?? 1]})` :
                      s.frequency === "monthly" ? `Monthly (day ${s.day_of_month ?? 1})` :
-                     "Daily"}
+                     "Daily"}{` ${s.send_time || "08:00"}`}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{s.next_run_date || "—"}</td>
                   <td className="px-4 py-3 text-xs">
@@ -299,6 +301,10 @@ export default function ScheduledReportsTab() {
                 </select>
               </div>
             )}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1">Send time (UK)</label>
+              <Input type="time" value={form.send_time || "08:00"} onChange={e => setForm(f => ({ ...f, send_time: e.target.value }))} />
+            </div>
             {form.frequency === "monthly" && (
               <div>
                 <label className="text-xs font-medium text-muted-foreground block mb-1">Day of Month</label>

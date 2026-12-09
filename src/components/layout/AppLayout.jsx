@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, ArrowRight, Plus,
-  Loader2, Truck, GripVertical, CalendarDays, Mail, Brain, BookOpen, PackageSearch, Recycle, MonitorDown } from "lucide-react";
+  Loader2, Truck, GripVertical, CalendarDays, Mail, Brain, BookOpen, PackageSearch, Recycle, MonitorDown, Kanban, Radar } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
 import { fetchAllClients } from "@/lib/fetchAllClients";
@@ -26,6 +26,7 @@ import RightInfoPanel from "@/components/layout/RightInfoPanel";
 import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useCompany } from "@/lib/company";
+import ClickitUnlockHost from "@/components/clickit/ClickitUnlockHost";
 import { useClickToCall } from "@/lib/clickToCall";
 
 const defaultNavItems = [
@@ -51,6 +52,8 @@ const defaultNavItems = [
   ] },
   { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "parts_orders" },
   { path: "/crm", icon: PhoneCall, label: "CRM", moduleKey: "crm" },
+  { path: "/pipeline", icon: Kanban, label: "Pipeline", moduleKey: "crm", roles: ["admin", "manager", "sales"] },
+  { path: "/lead-finder", icon: Radar, label: "Lead Finder", moduleKey: "crm", roles: ["admin", "manager", "sales"] },
   { path: "/recurring", icon: RefreshCw, label: "Recurring", moduleKey: "recurring" },
   { path: "/reports", icon: BarChart2, label: "Reports", moduleKey: "reports" },
   { path: "/calendar", icon: CalendarDays, label: "Calendar", moduleKey: "calendar" },
@@ -255,6 +258,7 @@ export default function AppLayout() {
   // Filter nav items based on user permissions (null = show all)
   const canSee = (item) => {
     if (!modules.pathOn(item.path)) return false; // switched off in Settings → Modules
+    if (item.roles && currentUser && !item.roles.includes(currentUser.role)) return false;
     if (!item.moduleKey) return true; // always visible (e.g. Notifications)
     if (userPermissions === null) return true; // not loaded yet or no record = show all
     // Use explicit permission if set, otherwise deny access
@@ -802,6 +806,7 @@ export default function AppLayout() {
       <div className="print:hidden"><TicketWindowManager clients={clients} /></div>
       <div className="print:hidden"><CLIPopup clients={clients} /></div>
       <div className="print:hidden"><InternalChat currentUser={currentUser} chatPermission={chatEnabled} /></div>
+      <ClickitUnlockHost />
     </div>
   );
 }

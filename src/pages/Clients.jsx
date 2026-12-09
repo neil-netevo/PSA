@@ -10,6 +10,7 @@ import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Ar
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
+import ImportProspectsModal from "@/components/clients/ImportProspectsModal";
 import MergeClientsModal from "@/components/clients/MergeClientsModal";
 import AssignTenantModal from "@/components/clients/AssignTenantModal";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ export default function Clients() {
   const [filterCategory, setFilterCategory] = useState(_sf.filterCategory || "All");
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
+  const [showProspectImport, setShowProspectImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [showArchived, setShowArchived] = useState(_sf.showArchived || false);
   const [showMerge, setShowMerge] = useState(false);
@@ -166,7 +168,8 @@ export default function Clients() {
         const contact = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase();
         return (c.company_name?.toLowerCase().includes(q) || contact.includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
       })
-      .filter(c => filterType === "All" || c.client_type === filterType)
+      // "Prospect" covers both the client type and the sales status.
+      .filter(c => filterType === "All" || c.client_type === filterType || (filterType === "Prospect" && c.status === "Prospect"))
       .filter(c => filterCategory === "All" || c.client_category === filterCategory)
       .filter(c => !tagFilter || (c.tags || []).includes(tagFilter))
       .sort((a, b) => {
@@ -415,6 +418,7 @@ export default function Clients() {
           <Button variant="outline" size="sm" onClick={handleRemoveDuplicates} className="text-orange-500 border-orange-300 hover:bg-orange-50"><Trash2 className="h-4 w-4 mr-1" /> Deduplicate</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowProspectImport(true)} className="text-violet-700 border-violet-300 hover:bg-violet-50"><Upload className="h-4 w-4 mr-1" /> Import prospects</Button>
           <ColumnCustomizer columns={clientCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditClient(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Client
@@ -613,6 +617,9 @@ export default function Clients() {
         <MergeClientsModal clients={clients} onClose={() => setShowMerge(false)} onSave={() => { setShowMerge(false); load(); }} />
       )}
 
+      {showProspectImport && (
+        <ImportProspectsModal onClose={() => setShowProspectImport(false)} onDone={() => load()} />
+      )}
       {showImport && (
         <ImportCSVModal key={importKey} title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
           sampleRow={{ client_ref: "1001", company_name: "Acme Ltd", email: "info@acme.com", phone: "01234567890", client_type: "Break/Fix", status: "Active" }}

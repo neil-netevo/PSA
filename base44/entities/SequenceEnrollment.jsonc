@@ -1,0 +1,35 @@
+{
+  "name": "SequenceEnrollment",
+  "type": "object",
+  "properties": {
+    "sequence_id": { "type": "string", "title": "Sequence" },
+    "sequence_name": { "type": "string", "title": "Sequence name" },
+    "client_id": { "type": "string", "title": "Client" },
+    "client_name": { "type": "string", "title": "Client name" },
+    "status": { "type": "string", "title": "Status", "enum": ["Active", "Paused", "Completed", "Stopped"] },
+    "stop_reason": { "type": "string", "title": "Stop reason", "enum": ["Replied", "Unsubscribed", "Bounced", "Health Check", "Stage changed", "Status changed", "Manual", "Not contactable"] },
+    "stop_note": { "type": "string", "title": "Stop note" },
+    "step_index": { "type": "number", "title": "Next step (0-based)" },
+    "next_due_at": { "type": "string", "format": "date-time", "title": "Next step due" },
+    "waiting": { "type": "object", "title": "Email waiting on the send queue", "description": "{ step_index, message_id, queued_at, send_after }" },
+    "steps_done": { "type": "array", "items": { "type": "object" }, "title": "Steps done", "description": "{ index, kind, at, send_id?, task_id?, skipped? }" },
+    "enrolled_at": { "type": "string", "format": "date-time" },
+    "enrolled_by": { "type": "string" },
+    "enrolled_via": { "type": "string", "description": "tag, audience or manual" },
+    "was_prospect": { "type": "boolean", "description": "The client was a prospect when enrolled (a status change stops it)" },
+    "stage_at_enrol": { "type": "string" },
+    "last_email_at": { "type": "string", "format": "date-time" },
+    "engagement_alert_at": { "type": "string", "format": "date-time", "description": "When the opened-twice / clicked follow-up task was made (once per enrolment)" },
+    "replied_at": { "type": "string", "format": "date-time" },
+    "paused_at": { "type": "string", "format": "date-time" },
+    "ended_at": { "type": "string", "format": "date-time" },
+    "ended_by": { "type": "string" }
+  },
+  "required": ["sequence_id", "client_id", "status"],
+  "rls": {
+    "create": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales", "technician"] } },
+    "update": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "delete": { "user_condition": { "role": ["admin", "manager"] } }
+  }
+}

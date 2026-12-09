@@ -1,0 +1,61 @@
+{
+  "name": "CampaignPromo",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "title": "Name" },
+    "headline": { "type": "string", "title": "Headline" },
+    "body_html": { "type": "string", "title": "Paragraph (HTML)" },
+    "button_label": { "type": "string", "title": "Button text" },
+    "button_url": { "type": "string", "title": "Button link" },
+    "image_url": { "type": "string", "title": "Image" },
+    "photo_url": { "type": "string", "title": "Photo the image was made from" },
+    "photo_query": { "type": "string", "title": "Photo search words" },
+    "photo_branded": { "type": "boolean", "title": "Logo and name over the photo", "default": true },
+    "image_layout": { "type": "string", "title": "Image placement", "enum": ["none", "side", "top", "background"], "default": "none" },
+    "image_side": { "type": "string", "title": "Side image on the", "enum": ["left", "right"], "default": "right" },
+    "image_alt": { "type": "string", "title": "Image description" },
+    "audience": { "type": "string", "title": "Who sees it", "enum": ["all", "business", "home"], "default": "all" },
+    "is_active": { "type": "boolean", "title": "In rotation", "default": true },
+    "sort_order": { "type": "number", "title": "Order", "default": 0 },
+    "use_count": { "type": "number", "title": "Times shown", "default": 0 },
+    "last_used_at": { "type": "string", "format": "date-time", "title": "Last shown" }
+  },
+  "required": ["name", "body_html"],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager"
+        ]
+      }
+    }
+  }
+}

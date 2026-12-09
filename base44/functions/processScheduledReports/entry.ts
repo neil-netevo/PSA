@@ -1,10 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { companyFor, companyFrom } from '../../shared/company.ts';
+import { ukParts, ukDay } from '../../shared/sendTimes.ts';
+import { salesReport, salesReportHtml } from '../../shared/pipeline.ts';
 
 async function loadFinancialYearConfig(base44) {
   try {
     const settings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' });
-    const map = {};
+    const map: Record<string, any> = {};
     settings.forEach(s => { map[s.key] = s.value; });
     return {
       startMonth: parseInt(map.financial_year_start_month) || 3,
@@ -104,10 +106,14 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
+    // Runs every 15 minutes; each schedule goes once a day, at or after its send time (UK).
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
-    const todayDay = today.getDay(); // 0=Sun
-    const todayDate = today.getDate();
+    const uk = ukParts(today);
+    const todayStr = ukDay(today);
+    const todayDay = uk.dow; // 0=Sun
+    const todayDate = uk.d;
+    const nowHm = `${String(uk.h).padStart(2, '0')}:${String(uk.min).padStart(2, '0')}`;
+    const fyConfig = await loadFinancialYearConfig(base44);
 
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const forceId = body.force_id || null; // Run a specific schedule regardless of due date
@@ -133,12 +139,14 @@ Deno.serve(async (req) => {
           isDue = todayDate === (schedule.day_of_month ?? 1);
         }
         if (!isDue || schedule.last_run_date === todayStr) continue;
+        if (nowHm < (/^\d\d:\d\d$/.test(schedule.send_time || '') ? schedule.send_time : '08:00')) continue;
       }
 
       try {
         let subject = '';
         let body = '';
         let reportLabel = '';
+        let fullHtml = '';
 
         if (schedule.report_type === 'managed_client') {
           reportLabel = 'Managed Client Executive Report';
@@ -157,6 +165,11 @@ Deno.serve(async (req) => {
           reportLabel = 'Aged Debtors Report';
           subject = `${reportLabel} — ${todayStr}`;
           body = `Your scheduled Aged Debtors Report is ready for review (${todayStr}).<br><br>Please log in to the portal to view the current outstanding balances.`;
+        } else if (schedule.report_type === 'sales_weekly') {
+          reportLabel = 'Sales weekly';
+          const r = await salesReport(base44.asServiceRole.entities, today);
+          subject = `Sales weekly — ${todayStr} — won ${r.month_to_date.won} this month`;
+          fullHtml = salesReportHtml(r, (Deno.env.get('APP_URL') || '').replace(/\/$/, ''));
         } else if (schedule.report_type === 'security_backup') {
           reportLabel = 'Security & Backup Report';
           subject = `${reportLabel} — ${todayStr}`;
@@ -166,7 +179,7 @@ Deno.serve(async (req) => {
         // Send emails via Resend (supports external addresses)
         const emails = schedule.send_to_emails || [];
         for (const email of emails) {
-          await sendEmail(email, subject, `<p>${body}</p>`);
+          await sendEmail(email, subject, fullHtml || `<p>${body}</p>`);
         }
 
         // In-app notification (only when a user session is present)

@@ -31,7 +31,7 @@ function getClients() {
   return _clientCachePromise;
 }
 
-export default function ClientSearchPicker({ selectedClient, onSelect, placeholder = "Search clients by name, email or phone...", disabled = false }) {
+export default function ClientSearchPicker({ selectedClient, onSelect, placeholder = "Search clients by name, email or phone...", disabled = false, excludeProspects = false }) {
   const [clients, setClients] = useState(_clientCache || []);
   const [clientSearch, setClientSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -75,6 +75,7 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
     const q = debouncedSearch.toLowerCase();
     return clients.filter(c => {
       if (c.archived) return false;
+      if (excludeProspects && c.status === "Prospect") return false;
       return (
         (c.company_name || "").toLowerCase().includes(q) ||
         (c.first_name || "").toLowerCase().includes(q) ||
@@ -85,7 +86,7 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
         (c.mobile || "").toLowerCase().includes(q)
       );
     }).slice(0, 50);
-  }, [debouncedSearch, clients]);
+  }, [debouncedSearch, clients, excludeProspects]);
 
   const handleSelect = (client) => {
     setClientSearch(getClientDisplayName(client));

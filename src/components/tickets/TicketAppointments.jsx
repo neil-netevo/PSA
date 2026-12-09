@@ -4,6 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Calendar, Plus, Clock, MapPin, User, Pencil, Trash2, Loader2 } from "lucide-react";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 
+// Lists read top to bottom from the earliest appointment.
+const byEarliest = (list) => [...(list || [])].sort((a, b) => new Date(a.start_time || 0) - new Date(b.start_time || 0));
+
 const TYPE_COLORS = {
   "Residential Site": "bg-green-100 text-green-800 border-green-300 dark:bg-green-900/30 dark:text-green-300 dark:border-green-700",
   "Business Site": "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700",
@@ -37,7 +40,7 @@ export default function TicketAppointments({ ticket, client }) {
     // Load ALL appointments for the client — same pool as the client detail page,
     // so appointments added on either side appear in both places.
     base44.entities.Appointment.filter({ client_id: ticket.client_id }, "-start_time", 200)
-      .then(setAppointments)
+      .then(r => setAppointments(byEarliest(r)))
       .catch(() => setAppointments([]))
       .finally(() => setLoading(false));
   };

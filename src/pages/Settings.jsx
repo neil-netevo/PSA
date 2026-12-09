@@ -16,6 +16,8 @@ import DeviceDatabaseSettings from "@/components/settings/DeviceDatabaseSettings
 import PhoneGatewaySettings from "@/components/settings/PhoneGatewaySettings";
 import PushSettings from "@/components/settings/PushSettings";
 import TravelSettings from "@/components/settings/TravelSettings";
+import SalesTargetsSettings from "@/components/settings/SalesTargetsSettings";
+import LeadFinderSettings from "@/components/settings/LeadFinderSettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
 import CannedReplyManager from "@/components/settings/CannedReplyManager";
@@ -40,7 +42,7 @@ import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
 import { MODULES, useModules } from "@/lib/modules";
-import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Gauge, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car } from "lucide-react";
+import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Gauge, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -142,6 +144,8 @@ export default function Settings() {
     { group: "Service Desk", key: "sla", label: "SLA Policies", icon: CalendarClock },
     { group: "Service Desk", key: "booking_in", label: "Booking-In", icon: ClipboardCheck },
 
+    { group: "Sales & Billing", key: "sales_targets", label: "Sales Targets", icon: Target },
+    { group: "Sales & Billing", key: "lead_finder", label: "Lead Finder", icon: Search },
     { group: "Sales & Billing", key: "payment_methods", label: "Payment Methods", icon: CreditCard },
     { group: "Sales & Billing", key: "payment_terms", label: "Payment Terms", icon: CalendarClock },
     { group: "Sales & Billing", key: "product_types", label: "Product Types", icon: Package },
@@ -279,6 +283,14 @@ export default function Settings() {
 
         {tab === "security" && (
           <SecuritySettings />
+        )}
+
+        {tab === "sales_targets" && (
+          <SalesTargetsSettings />
+        )}
+
+        {tab === "lead_finder" && (
+          <LeadFinderSettings />
         )}
 
         {tab === "payment_methods" && (

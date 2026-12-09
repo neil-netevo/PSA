@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { companyFor } from '../../shared/company.ts';
+import { publicBase } from '../../shared/campaign.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -37,7 +38,8 @@ Deno.serve(async (req) => {
     const logoUrl = co.company_logo_url || '';
 
     const origin = req.headers.get('origin') || req.headers.get('referer') || '';
-    const baseUrl = origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : (Deno.env.get('PUBLIC_APP_URL') || Deno.env.get('APP_URL') || '').replace(/\/$/, '');
+    // Customers can only reach the public portal host, never the staff one.
+    const baseUrl = publicBase() || (origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : '');
     const scanUrl = booking.customer_email
       ? `${baseUrl}/portal?email=${encodeURIComponent(booking.customer_email)}`
       : `${baseUrl}/portal`;

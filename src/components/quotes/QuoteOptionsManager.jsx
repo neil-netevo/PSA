@@ -13,7 +13,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState({ name: "", description: "", section_ids: [], is_recommended: false, layout: 2 });
 
-  const calcOptionTotal = (sectionIds) => {
+  const calcOptionTotal = (sectionIds = []) => {
     return sectionIds.reduce((sum, sid) => {
       const section = sections.find(s => s.id === sid);
       return sum + quoteGross(section?.section_total, section?.section_total_inc_vat, vat, quote);
@@ -27,7 +27,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
 
   const handleEdit = (option) => {
     setEditingId(option.id);
-    setDraft({ ...option });
+    setDraft({ description: "", section_ids: [], is_recommended: false, layout: 2, ...option });
   };
 
   const handleSave = () => {
@@ -103,7 +103,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
         {options.map((option, index) => (
           <div key={option.id}>
             {editingId === option.id ? (
-              <OptionEditor draft={draft} sections={sections} setDraft={setDraft}
+              <OptionEditor draft={draft} sections={sections} setDraft={setDraft} vat={vat} quote={quote}
                 toggleSection={toggleSection} onSave={handleSave} onCancel={() => setEditingId(null)} />
             ) : (
               <div className="border border-slate-200 rounded-xl p-4">
@@ -120,7 +120,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
                     </div>
                     {option.description && <p className="text-xs text-slate-500 mt-1">{option.description}</p>}
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {option.section_ids.map(sid => {
+                      {(option.section_ids || []).map(sid => {
                         const sec = sections.find(s => s.id === sid);
                         return sec ? (
                           <span key={sid} className="text-xs bg-slate-100 text-slate-600 rounded-full px-2 py-0.5">
@@ -161,7 +161,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
 
       {editingId === "new" && (
         <div className="mt-3">
-          <OptionEditor draft={draft} sections={sections} setDraft={setDraft}
+          <OptionEditor draft={draft} sections={sections} setDraft={setDraft} vat={vat} quote={quote}
             toggleSection={toggleSection} onSave={handleSave} onCancel={() => setEditingId(null)} />
         </div>
       )}
@@ -169,7 +169,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
   );
 }
 
-function OptionEditor({ draft, sections, setDraft, toggleSection, onSave, onCancel }) {
+function OptionEditor({ draft, sections, setDraft, toggleSection, onSave, onCancel, vat, quote }) {
   return (
     <div className="border-2 border-primary/30 rounded-xl p-4 space-y-3 bg-slate-50">
       <div>

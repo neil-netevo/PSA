@@ -1,0 +1,34 @@
+{
+  "name": "Sequences - Engagement Alerts",
+  "description": "First time an enrolled client opens an email twice or clicks: a High priority call task for the next working day.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "CampaignEvent"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sequences_engagement_alerts",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sequences",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

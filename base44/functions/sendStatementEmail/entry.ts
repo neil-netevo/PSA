@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
-import { companyFor } from '../../shared/company.ts';
+import { companyFor, companyKey, loadCompanyProfiles } from '../../shared/company.ts';
 import { invoiceOutstanding, isVoidInvoice } from '../../shared/invoiceStatus.ts';
 
 Deno.serve(async (req) => {
@@ -14,13 +14,13 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const { client_id, email_to, attachment_urls, _skip_quiet_hours } = await req.json();
+    const { client_id, company, email_to, attachment_urls, _skip_quiet_hours } = await req.json();
     if (!client_id || !email_to) {
       return Response.json({ error: 'Missing client_id or email_to' }, { status: 400 });
     }
 
     // Quiet hours check — queue if outside working hours
-    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendStatementEmail', { client_id, email_to }, user?.email, _skip_quiet_hours);
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendStatementEmail', { client_id, company, email_to, attachment_urls }, user?.email, _skip_quiet_hours);
     if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
     // Generate the statement HTML by re-using the same logic inline
@@ -33,7 +33,14 @@ Deno.serve(async (req) => {
     if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
     const co = {};
-    Object.assign(co, await companyFor(base44));
+    // company: 'clickit' or 'netevo' lists only that company's invoices on its letterhead;
+    // anything else lists them all on the current company's letterhead.
+    const scope = company === 'clickit' || company === 'netevo' ? company : null;
+    Object.assign(co, await companyFor(base44, scope || undefined));
+    if (scope) {
+      const { cutover } = await loadCompanyProfiles(base44);
+      for (let i = invoices.length - 1; i >= 0; i--) if (companyKey(invoices[i], cutover) !== scope) invoices.splice(i, 1);
+    }
 
     const companyName = co.company_name || 'Your Company';
     const companyAddress = (co.company_address || '').replace(/\n/g, '<br>');

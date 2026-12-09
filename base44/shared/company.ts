@@ -85,9 +85,19 @@ export function documentDate(doc: any): string | null {
   return doc.invoice_date || doc.quote_date || doc.issue_date || doc.sale_date || doc.created_date || null;
 }
 
-export function pickCompany(p: Awaited<ReturnType<typeof loadCompanyProfiles>>, doc?: any): Company {
+/**
+ * Which company issued a document: its "Issued by" if set, else by date (ClickIT before the
+ * cutover). Pass 'clickit' or 'netevo' to choose one directly (e.g. for a statement).
+ */
+export function companyKey(doc: any, cutover: string): 'clickit' | 'netevo' {
+  if (doc === 'clickit' || doc === 'netevo') return doc;
+  if (doc?.issuing_company === 'clickit' || doc?.issuing_company === 'netevo') return doc.issuing_company;
   const d = documentDate(doc);
-  return d && String(d).slice(0, 10) < p.cutover ? p.legacy : p.current;
+  return d && String(d).slice(0, 10) < cutover ? 'clickit' : 'netevo';
+}
+
+export function pickCompany(p: Awaited<ReturnType<typeof loadCompanyProfiles>>, doc?: any): Company {
+  return companyKey(doc, p.cutover) === 'clickit' ? p.legacy : p.current;
 }
 
 /** Company details for a document, or the current company when doc is omitted. */

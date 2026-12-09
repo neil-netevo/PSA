@@ -1,0 +1,34 @@
+{
+  "name": "CampaignReply",
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "title": "Status", "enum": ["matched", "unmatched", "ignored"] },
+    "kind": { "type": "string", "title": "Kind", "enum": ["reply", "auto_reply", "unsubscribe", "manual"] },
+    "matched_by": { "type": "string", "title": "Matched by", "description": "token, sender, manual" },
+    "client_id": { "type": "string" },
+    "client_name": { "type": "string" },
+    "send_id": { "type": "string" },
+    "template_id": { "type": "string" },
+    "template_name": { "type": "string" },
+    "batch_id": { "type": "string" },
+    "sequence_id": { "type": "string" },
+    "enrollment_id": { "type": "string" },
+    "step_index": { "type": "number" },
+    "from": { "type": "string", "title": "From" },
+    "subject": { "type": "string", "title": "Subject" },
+    "snippet": { "type": "string", "title": "First 500 characters" },
+    "text": { "type": "string", "title": "Full text" },
+    "message_id": { "type": "string" },
+    "received_at": { "type": "string", "format": "date-time" },
+    "return_date": { "type": "string", "format": "date", "description": "Out-of-office: when they're back, if it said" },
+    "handled_by": { "type": "string" },
+    "task_id": { "type": "string" }
+  },
+  "required": ["status"],
+  "rls": {
+    "create": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales", "technician"] } },
+    "update": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "delete": { "user_condition": { "role": ["admin", "manager"] } }
+  }
+}

@@ -3,6 +3,7 @@ import { buildInvoicePdfBase64, fetchImageAsBase64 } from '../../shared/invoiceP
 import { companyFor } from '../../shared/company.ts';
 import { vatFor, lineRate } from '../../shared/vat.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { prospectIdSet } from '../../shared/prospects.ts';
 
 async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
@@ -151,9 +152,14 @@ Deno.serve(async (req) => {
 
   const results = [];
 
+  // Prospects (not yet customers) are never billed: leave their schedules alone until they're won.
+  const prospects = await prospectIdSet(base44.asServiceRole.entities, due.map(s => s.client_id));
+  for (const s of due.filter(s => prospects.has(s.client_id))) results.push({ id: s.id, name: s.name, action: 'skipped - client is a prospect' });
+  const billable = due.filter(s => !prospects.has(s.client_id));
+
   // VAT only when the company is VAT registered (Settings → Company → VAT).
   const vat = await vatFor(base44, { invoice_date: today });
-  for (const schedule of due) {
+  for (const schedule of billable) {
     // Deactivate if past end date
     if (schedule.end_date && today > schedule.end_date) {
       await base44.asServiceRole.entities.RecurringSchedule.update(schedule.id, { is_active: false });

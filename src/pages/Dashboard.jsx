@@ -392,7 +392,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <ActivityComparisonChart records={tickets} title="Tickets Created" color="blue" icon={Ticket} />
           <ActivityComparisonChart records={allInvoices} title="Invoices Issued" color="green" icon={FileText} />
-          <ActivityComparisonChart records={clients} title="New Clients" color="purple" icon={Users} />
+          <ActivityComparisonChart records={clients.filter(c => c.status !== "Prospect")} title="New Clients" color="purple" icon={Users} />
           <ActivityComparisonChart records={crmTasks} title="CRM Tasks Created" color="orange" icon={PhoneCall} />
           <ActivityComparisonChart records={partsOrders} title="Parts Orders" color="teal" icon={Package} />
           <ActivityComparisonChart records={allAlerts} title="RMM Alerts Triggered" color="red" icon={AlertTriangle} />
@@ -477,7 +477,7 @@ export default function Dashboard() {
               {[
                 { label: "Online Nodes", val: onlineNodes, total: nodes.length, color: "green" },
                 { label: "Open Alerts", val: alerts.length, total: Math.max(alerts.length, 10), color: "red" },
-                { label: "Active Clients", val: clients.filter(c => c.status === "Active").length, total: clients.length, color: "blue" },
+                { label: "Active Clients", val: clients.filter(c => c.status === "Active").length, total: clients.filter(c => c.status !== "Prospect").length, color: "blue" },
               ].map(({ label, val, total, color }) => (
                 <div key={label}>
                   <div className="flex justify-between text-xs text-muted-foreground mb-1">

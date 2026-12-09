@@ -99,6 +99,11 @@
       "title": "Auto-triggered",
       "default": false
     },
+    "auto_key": {
+      "type": "string",
+      "title": "Automatic task key",
+      "description": "Set on tasks the pipeline makes, so each trigger makes its task only once"
+    },
     "snooze_until": {
       "type": "string",
       "format": "date",

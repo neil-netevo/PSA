@@ -153,7 +153,31 @@ html.compact-ui main table thead th { line-height: 1.1; }
    app's theme (otherwise e.g. the calendar button on date fields is black on dark). */
 :root { color-scheme: light; }
 :root.dark { color-scheme: dark; }
-:root.dark .keep-light { color-scheme: light; }
+:root.dark .keep-light {
+  color-scheme: light;
+  /* Customer-facing previews stay white in dark mode, so their buttons, inputs and editors
+     use the light theme too (otherwise outline buttons render black on black). */
+  --background: 0 0% 100%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 217 91% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 20% 92%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 210 20% 92%;
+  --muted-foreground: 215 16% 47%;
+  --accent: 210 20% 92%;
+  --accent-foreground: 222 47% 11%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 214 32% 85%;
+  --input: 214 32% 85%;
+  --ring: 217 91% 50%;
+  color: hsl(var(--foreground));
+}
 
 /* ── Dark mode safety net ─────────────────────────────────────────────────────────────────
    Many screens use light-only colours (white panels, pale tinted boxes, dark slate text)

@@ -14,7 +14,8 @@
         "Repair Review Request",
         "Trial Service Reminder",
         "General Follow-up",
-        "Marketing"
+        "Marketing",
+        "Prospect sequence"
       ]
     },
     "subject": {

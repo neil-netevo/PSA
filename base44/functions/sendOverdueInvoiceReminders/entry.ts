@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
 
     for (const [clientId, invoices] of Object.entries(byClient)) {
       const client = clientMap[clientId];
-      if (!client) { skipped += invoices.length; continue; }
+      if (!client || client.status === 'Prospect') { skipped += invoices.length; continue; }
       const emailTo = client.email;
       if (!emailTo) { skipped += invoices.length; continue; }
 

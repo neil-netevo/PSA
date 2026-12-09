@@ -24,7 +24,10 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import PCPartPickerImportModal from "@/components/invoices/PCPartPickerImportModal";
-import { itemPrice, itemQty } from "@/utils/invoiceItem";
+import InvoiceRowActions from "@/components/invoices/InvoiceRowActions";
+import InvoicePasswordModal from "@/components/invoices/InvoicePasswordModal";
+import CompanyScopeSwitch, { useCompanyScope } from "@/components/clickit/CompanyScopeSwitch";
+import { companyKey } from "@/lib/company";
 
 export default function Invoices() {
   const fold = useMobileFold("invoices");
@@ -46,6 +49,7 @@ export default function Invoices() {
 
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
   const [statusFilter, setStatusFilter] = useState(_sf.statusFilter || "All");
+  const { scope: companyScope, setScope: setCompanyScope, match: companyMatch } = useCompanyScope();
   const [sortField, setSortField] = useState(_sf.sortField || "invoice_date");
   const [sortDir, setSortDir] = useState(_sf.sortDir || "desc");
   const [showModal, setShowModal] = useState(false);
@@ -87,7 +91,7 @@ export default function Invoices() {
   const [filterProduct, setFilterProduct] = useState(_sf.filterProduct || "");
 
   // Reset to page 1 when filters change
-  useEffect(() => { setPage(1); }, [statusFilter, filterPeriod, filterMethod, filterSearch, filterDateFrom, filterDateTo, filterAmountMin, filterAmountMax, filterProduct, tagFilter, clientFilter]);
+  useEffect(() => { setPage(1); }, [statusFilter, filterPeriod, filterMethod, filterSearch, filterDateFrom, filterDateTo, filterAmountMin, filterAmountMax, filterProduct, tagFilter, clientFilter, companyScope]);
 
   // Persist invoice filters
   useEffect(() => {
@@ -136,16 +140,11 @@ export default function Invoices() {
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = (filtered) => setSelected(s => s.length === filtered.length ? [] : filtered.map(i => i.id));
 
-  const bulkDelete = async () => {
-    if (!confirm(`Delete ${selected.length} invoices?`)) return;
-    await Promise.all(selected.map(id => base44.entities.Invoice.delete(id)));
-    setSelected([]); load();
-  };
-
-  const bulkUpdateStatus = async (status) => {
-    await Promise.all(selected.map(id => base44.entities.Invoice.update(id, { status })));
-    setSelected([]); load();
-  };
+  // Deleting or changing status asks for the person's password (InvoicePasswordModal).
+  const [pwRequest, setPwRequest] = useState(null);
+  const selectedInvoices = () => invoices.filter(i => selected.includes(i.id));
+  const bulkDelete = () => setPwRequest({ action: "delete", invoices: selectedInvoices() });
+  const bulkUpdateStatus = (status) => setPwRequest({ action: "status", status, invoices: selectedInvoices() });
 
   // --- Bulk payment operations ---
   const toggleSelectPayment = (key) => setSelectedPayments(s => s.includes(key) ? s.filter(x => x !== key) : [...s, key]);
@@ -414,6 +413,7 @@ export default function Invoices() {
 
 
   const filtered = invoices
+    .filter(i => companyMatch(i))
     .filter(i => !clientFilter || i.client_id === clientFilter)
     .filter(i => hiddenStatuses.length === 0 || !hiddenStatuses.some(s => s.toLowerCase().replace(/[-\s]/g, "") === (i.status || "").toLowerCase().replace(/[-\s]/g, "")))
     .filter(i => !tagFilter || (i.tags || []).some(t => t.toLowerCase() === tagFilter.toLowerCase()))
@@ -492,90 +492,9 @@ export default function Invoices() {
     return { label: inv.status, color: statusColors[inv.status] || "slate" };
   };
 
-  const printInvoice = async (inv) => {
-    const client = clientMap[inv.client_id];
-    const w = window.open("", "_blank");   // open first so the pop-up isn't blocked
-    const co = await companyFor(inv);
-    const e = escapeHtml;
-    w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
-      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333;position:relative}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}.company-info{font-size:12px;color:#666;line-height:1.4}.paid-stamp{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:120px;font-weight:bold;color:rgba(0,128,0,0.15);z-index:-1;white-space:nowrap;pointer-events:none}</style>
-    </head><body>${inv.status === "Paid" ? '<div class="paid-stamp">PAID</div>' : ''}
-      <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:30px">
-        <div style="flex:1">${co.company_logo_url ? `<img src="${e(co.company_logo_url)}" style="height:60px;margin-bottom:10px"/>` : ""}
-        <div class="company-info">${companyHeaderHtml(co)}</div></div>
-        <div style="text-align:right"><h1 style="margin:0;color:#2563eb">INVOICE</h1><h2 style="margin:5px 0;color:#2563eb">#${inv.invoice_number}</h2><p style="margin:5px 0">Date: ${formatDate(inv.invoice_date)}</p><p style="margin:5px 0">Due: ${formatDate(inv.due_date)}</p>${inv.client_po_ref ? `<p style="margin:5px 0"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}</div>
-      </div>
-      <div style="margin-bottom:20px;border-top:2px solid #333;padding-top:15px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
-      <table><tr><th>Description</th><th>Qty</th><th>Price</th>${showsVat(inv) ? "<th>VAT%</th>" : ""}<th>Total</th></tr>
-        ${(inv.items || []).map(item => {
-          const shortDesc = item.product_id ? getProductShortDesc(item.product_id) : null;
-          const fullDesc = item.name || item.description || "";
-          return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td><td>${itemQty(item)}</td><td>£${itemPrice(item).toFixed(2)}</td>${showsVat(inv) ? `<td>${item.vat_rate ?? 20}%</td>` : ""}<td>£${(itemPrice(item) * itemQty(item)).toFixed(2)}</td></tr>`;
-        }).join("")}
-      </table>
-      <div style="text-align:right;margin-top:20px">
-        <p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
-        ${showsVat(inv) ? `<p>VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>` : ""}
-        <p class="total">Total: £${(inv.total || 0).toFixed(2)}</p>
-        ${inv.amount_paid ? `<p>Paid: £${inv.amount_paid.toFixed(2)}</p><p>Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}
-      </div>
-      ${inv.notes ? `<div style="margin-top:30px;padding-top:20px;border-top:1px solid #ddd"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
-      <div style="margin-top:40px;padding-top:20px;border-top:2px solid #333;font-size:11px;line-height:1.6;color:#333">
-        <p style="margin:0 0 10px 0"><strong>DISCLAIMER:</strong><br>${co.invoice_disclaimer || "Cleared payment for all hardware is required prior to the placement of any orders."}</p>
-        ${(co.bank_name || co.bank_account_number || co.payment_link) ? `<p style="margin:0 0 10px 0"><strong>PAYMENT DETAILS:</strong><br>
-        ${co.bank_name ? `Bank Name: ${e(co.bank_name)}<br>` : ""}
-        ${co.bank_account_name ? `Account Name: ${e(co.bank_account_name)}<br>` : ""}
-        ${co.bank_account_number ? `Account Number: ${e(co.bank_account_number)}<br>` : ""}
-        ${co.bank_sort_code ? `Sort Code: ${e(co.bank_sort_code)}<br>` : ""}
-        ${co.bank_swift_bic ? `SWIFTBIC: ${e(co.bank_swift_bic)}<br>` : ""}
-        ${co.bank_iban ? `IBAN: ${e(co.bank_iban)}<br>` : ""}
-        ${co.bank_account_name ? `<br>Cheques made payable to ${e(co.bank_account_name)}<br>` : ""}
-        ${co.payment_link ? `or by Direct Debit using GoCardless service click on the link below to setup<br>
-        <a href="${e(co.payment_link)}" style="color:#2563eb">${e(co.payment_link)}</a><br>
-        You will then set up a direct debit agreement whereby we invoice via GoCardless then if you are happy with the invoice you agree to pay.` : ""}</p>` : ""}
-        <p style="margin:0 0 10px 0"><strong>Queries or Corrections:</strong><br>
-        ${co.invoice_queries_text || `Any queries or questions to be raised within 5 days of invoice - ${e(co.company_email)}<br>
-        All goods remain the property of ${e(co.company_name)} until payment has been received in full`}</p>
-      </div>
-    </body></html>`);
-    w.document.close(); w.print();
-  };
-
-  const emailInvoice = async (inv) => {
-    try {
-      const client = clientMap[inv.client_id];
-      if (!client?.email) { alert("Client has no email address"); return; }
-      
-      const formatUKDate = (dateStr) => {
-        if (!dateStr) return "Immediate";
-        const d = new Date(dateStr);
-        return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
-      };
-
-      // Let the backend generate the PDF inline — avoids upload + fetch roundtrip causing 502
-      const co = await companyFor(inv);
-      await base44.functions.invoke('sendInvoiceEmail', {
-        to: client.email,
-        from_name: co.company_trading_name,
-        subject: `Invoice #${inv.invoice_number} from ${co.company_trading_name}`,
-        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\n${co.company_trading_name}`,
-        invoice_id: inv.id,
-        client_id: inv.client_id
-      });
-      // Mark as emailed (separate from status) and set Sent if not already paid/partially paid
-      const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
-      if (!["Paid", "Partial"].includes(inv.status)) emailUpdate.status = "Sent";
-      await base44.entities.Invoice.update(inv.id, emailUpdate);
-      setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, ...emailUpdate } : i));
-      alert("Invoice email sent!");
-    } catch (error) {
-      console.error("Email error:", error);
-      alert("Failed to send email: " + (error.message || "Unknown error"));
-    }
-  };
-
   // Flatten all payments across all invoices for the "All Payments" view
   const allPayments = invoices
+    .filter(inv => companyMatch(inv))
     .filter(inv => !clientFilter || inv.client_id === clientFilter)
     .filter(inv => !filterProduct || (inv.items || []).some(item => {
       const prod = products.find(p => p.id === item.product_id);
@@ -652,6 +571,7 @@ export default function Invoices() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-primary" /> Invoices</h1>
+          <CompanyScopeSwitch scope={companyScope} setScope={setCompanyScope} />
           <div className="flex bg-muted rounded-lg p-0.5">
             <button onClick={() => { setView("invoices"); setSelectedPayments([]); }} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
             <button onClick={() => { setView("payments"); setSelected([]); }} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>
@@ -900,7 +820,7 @@ export default function Invoices() {
                      <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
                        <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
                      </td>
-                     <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{inv.invoice_number}</td>
+                     <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{inv.invoice_number}{companyKey(inv) === "clickit" && <span className="ml-1.5 inline-block px-1.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[10px] font-sans" title="Issued by ClickIT Group Ltd (locked)">ClickIT</span>}</td>
                      <td className={`px-4 ${py} text-foreground`} onClick={e => { e.stopPropagation(); navigate(`/clients/${inv.client_id}`); }}>{getClientName(inv.client_id)}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(inv.invoice_date)}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(inv.due_date)}</td>
@@ -919,38 +839,10 @@ export default function Invoices() {
                       )}
                     </td>
                     <td className={`px-4 ${py}`}>
-                      <div className="flex gap-1 items-center">
-                      {inv.ticket_id && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={async (e) => { 
-                          e.stopPropagation(); 
-                          try {
-                            await base44.entities.Ticket.get(inv.ticket_id);
-                            navigate(`/tickets/${inv.ticket_id}`);
-                          } catch (err) {
-                            if (err.message?.includes("not found")) {
-                              alert("This ticket no longer exists.");
-                            } else {
-                              console.warn("Failed to load ticket:", err);
-                            }
-                          }
-                        }} title="View linked ticket"><Ticket className="h-3.5 w-3.5" /></Button>
-                      )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                        <DropdownMenu>
-                           <DropdownMenuTrigger asChild>
-                             <Button variant="ghost" size="icon" className="h-7 w-7"><MoreVertical className="h-3.5 w-3.5 text-foreground" /></Button>
-                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44 bg-card z-50" style={{ zIndex: 9999 }}>
-                            <DropdownMenuItem onClick={() => navigate(`/invoices/${inv.id}`)} className="text-foreground opacity-100">Edit</DropdownMenuItem>
-                            <DropdownMenuItem onClick={async (e) => { e.stopPropagation(); const numRes = await base44.functions.invoke('getNextInvoiceNumber', {}).catch(() => ({ data: {} })); const cloned = { ...inv, id: undefined, invoice_number: numRes.data?.invoice_number || "", status: "Draft", amount_paid: 0, payments: [], payment_audit_log: [] }; setEditInvoice(cloned); setShowModal(true); }} className="text-primary opacity-100">Clone & Edit</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600 opacity-100">Record Payment</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-primary opacity-100">Manage Payments</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setRecurringInvoice(inv); }} className="text-purple-600 opacity-100">Make Recurring</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} className="text-red-500 opacity-100">Delete</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+                      <InvoiceRowActions inv={inv} client={clientMap[inv.client_id]} clients={clients}
+                        statuses={invoiceStatuses.map(s => s.name)}
+                        onPatch={(id, fields) => setInvoices(prev => prev.map(i => i.id === id ? { ...i, ...fields } : i))}
+                        onReload={load} />
                     </td>
                   </tr>
                 ))}
@@ -1076,6 +968,7 @@ export default function Invoices() {
         />
       )}
       {showModal && <InvoiceFormModal invoice={editInvoice} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      <InvoicePasswordModal request={pwRequest} onClose={() => setPwRequest(null)} onDone={() => { setPwRequest(null); setSelected([]); load(); }} />
       {paymentInvoice && <RecordPaymentModal invoice={paymentInvoice} clients={clients} onClose={() => setPaymentInvoice(null)} onSave={() => { setPaymentInvoice(null); load(); }} />}
       {managePaymentsInvoice && <ManagePaymentsModal invoice={managePaymentsInvoice} clients={clients} onClose={() => setManagePaymentsInvoice(null)} onSave={() => { setManagePaymentsInvoice(null); load(); }} />}
       {showTakePayment && <TakePaymentModal clients={clients} onClose={() => setShowTakePayment(false)} onSave={() => setShowTakePayment(false)} />}
