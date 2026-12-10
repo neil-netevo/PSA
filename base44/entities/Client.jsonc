@@ -106,7 +106,7 @@
       "title": "Client Category",
       "enum": [
         "Business",
-        "Domestic",
+        "Residential",
         "Both"
       ]
     },

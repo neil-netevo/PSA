@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { productPriceFor } from "@/lib/pricing";
 import { useVat, lineRate } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -8,6 +9,12 @@ import { Button } from "@/components/ui/button";
 import PartsOrderForm from "@/components/parts/PartsOrderForm";
 
 export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ticket, onSaveTicket }) {
+  // Business and Both clients get a product's business price, when it has one.
+  const [priceClient, setPriceClient] = useState(null);
+  useEffect(() => {
+    if (!ticket?.client_id) { setPriceClient(null); return; }
+    base44.entities.Client.get(ticket.client_id).then(setPriceClient).catch(() => setPriceClient(null));
+  }, [ticket?.client_id]);
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -108,7 +115,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     onChange([...parts, {
       name: p.name,
       qty: 1,
-      unit_price: p.sell_price || 0,
+      unit_price: productPriceFor(p, priceClient),
       cost_price: p.cost_price || 0,
       vat_rate: p.vat_rate ?? 20,
       product_id: p.id,
@@ -257,7 +264,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                         <span className="ml-2 text-xs text-muted-foreground">Stock: {p.stock_quantity}</span>
                       )}
                     </div>
-                    <span className="text-sm font-semibold text-foreground ml-4 flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</span>
+                    <span className="text-sm font-semibold text-foreground ml-4 flex-shrink-0">£{productPriceFor(p, priceClient).toFixed(2)}</span>
                   </button>
                 ))}
               </div>

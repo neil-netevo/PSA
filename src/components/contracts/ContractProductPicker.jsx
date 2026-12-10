@@ -4,6 +4,7 @@ import { Package, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
+import { productPriceFor } from "@/lib/pricing";
 
 /**
  * Contract line-items picker — same UX as the recurring schedule modal.
@@ -13,7 +14,7 @@ import ProductPickerModal from "@/components/shared/ProductPickerModal";
  *   discountValue: number
  *   onChange: ({ lineItems, discountType, discountValue, totals }) => void
  */
-export default function ContractProductPicker({ lineItems = [], discountType = "none", discountValue = 0, onChange }) {
+export default function ContractProductPicker({ lineItems = [], discountType = "none", discountValue = 0, onChange, client = null }) {
   const vatSetting = useVat();
   const [showPicker, setShowPicker] = useState(false);
 
@@ -44,7 +45,7 @@ export default function ContractProductPicker({ lineItems = [], discountType = "
       description: product.name,
       short_description: product.short_description || "",
       qty: 1,
-      price: parseFloat(product.sell_price) || 0,
+      price: productPriceFor(product, client), // business price for Business / Both clients
       vat_rate: product.vat_rate ?? 20,
       product_id: product.id,
     };

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Plus, Package, List } from "lucide-react";
 import { fetchAll } from "@/lib/fetchAll";
+import { productPriceFor, isBusinessClient, hasBusinessPrice } from "@/lib/pricing";
 
 // Products and categories are loaded once per page load and shared by every invoice form.
 let cache = null;
-function loadCatalogue() {
+export function loadCatalogue() {
   if (!cache) {
     cache = Promise.all([fetchAll("Product", "name"), fetchAll("ProductCategory", "name")])
       .catch((e) => { cache = null; throw e; });
@@ -19,7 +20,7 @@ const norm = (s) => String(s || "").toLowerCase();
  * optionally narrowed to a category, pick with the mouse or ↑ ↓ Enter. If nothing fits,
  * "Add … as a new line" adds what you typed as a manual line.
  */
-export default function ProductSearchAdd({ onProduct, onManual, onBrowse }) {
+export default function ProductSearchAdd({ onProduct, onManual, onBrowse, client = null }) {
   const [products, setProducts] = useState(null);
   const [cats, setCats] = useState([]);
   const [q, setQ] = useState("");
@@ -139,7 +140,8 @@ export default function ProductSearchAdd({ onProduct, onManual, onBrowse }) {
                     {(o.p.sku || o.p.short_description) && <span className="block truncate text-[11px] text-slate-500">{[o.p.sku, o.p.short_description].filter(Boolean).join(" · ")}</span>}
                   </span>
                   {o.p.product_type !== "Service" && o.p.stock_quantity != null && <span className="text-[11px] text-slate-500 shrink-0">{o.p.stock_quantity} in stock</span>}
-                  <span className="text-green-700 font-medium shrink-0">£{(Number(o.p.sell_price) || 0).toFixed(2)}</span>
+                  {isBusinessClient(client) && hasBusinessPrice(o.p) && <span className="text-[10px] font-semibold uppercase tracking-wide text-blue-700 bg-blue-100 rounded px-1 shrink-0">Business</span>}
+                  <span className="text-green-700 font-medium shrink-0">£{productPriceFor(o.p, client).toFixed(2)}</span>
                 </>
               ) : (
                 <>

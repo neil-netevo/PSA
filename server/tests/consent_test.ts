@@ -20,7 +20,7 @@ Deno.test("rule 1: suppressed is always no, even with opt-in or a corporate form
 
 Deno.test("rule 2: explicit opt-in is yes, whatever the legal form", () => {
   for (const f of ["Sole trader", "Partnership", "Unknown", "Other", undefined]) assertEquals(code(emailConsent(biz({ legal_form: f, email_opt_in: true }))), "opt_in");
-  assertEquals(code(emailConsent({ email: "a@b.com", client_category: "Domestic", newsletter_opt_in: true })), "opt_in");
+  assertEquals(code(emailConsent({ email: "a@b.com", client_category: "Residential", newsletter_opt_in: true })), "opt_in");
 });
 
 Deno.test("rule 3: corporate subscribers (Ltd, LLP, PLC, Charity, other corporate body) yes until they opt out", () => {
@@ -53,7 +53,7 @@ Deno.test("rule 5: Other / Unknown legal form: existing business clients keep ge
 });
 
 Deno.test("rule 6: home customers unchanged (opt-in, or soft opt-in as a past customer)", () => {
-  const home = { email: "jo@gmail.com", client_category: "Domestic", status: "Active" };
+  const home = { email: "jo@gmail.com", client_category: "Residential", status: "Active" };
   assertEquals(emailConsent(home).label, "Home customer without opt-in");
   assertEquals(code(emailConsent(home, { softOptIn: true, isCustomer: true })), "soft_opt_in");
   assertEquals(code(emailConsent(home, { softOptIn: true, isCustomer: false })), "no_consent");

@@ -40,13 +40,13 @@ const DEFAULT_PRODUCT_COLUMNS = [
 const ALL_FIELDS = [
   "product_id", "name", "sku", "barcode", "description", "long_description",
   "product_type", "condition", "category_id", "sub_category", "sub_sub_category",
-  "cost_price", "sell_price", "discount_percent", "vat_rate", "taxable",
+  "cost_price", "sell_price", "business_sell_price", "discount_percent", "vat_rate", "taxable",
   "maintain_stock", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level",
   "location", "warranty", "vendor", "supplier", "pdf",
   "is_active", "disabled", "can_be_asset", "can_be_rmm"
 ];
 
-const NUM_FIELDS = ["cost_price", "sell_price", "discount_percent", "vat_rate", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level"];
+const NUM_FIELDS = ["cost_price", "sell_price", "business_sell_price", "discount_percent", "vat_rate", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level"];
 const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_be_asset", "can_be_rmm"];
 
 

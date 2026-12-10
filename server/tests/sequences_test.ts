@@ -71,7 +71,7 @@ Deno.test("enrolment refusals: second sequence, no consent, legal form, unsubscr
   const other = await m.db.Sequence.create({ ...normaliseSequence({ name: "Other", steps: [{ kind: "email", template_id: m.t1.id }] }) });
   const r2 = await enrolClient(m.db, other, m.client, { via: "manual", by: "x" });
   assert(!r2.ok && /Already in the sequence "Prof services"/.test(r2.error!), r2.error);
-  const home = await m.db.Client.create({ company_name: "Jo Bloggs", email: "jo@gmail.com", status: "Active", client_category: "Domestic" });
+  const home = await m.db.Client.create({ company_name: "Jo Bloggs", email: "jo@gmail.com", status: "Active", client_category: "Residential" });
   assertEquals((await enrolClient(m.db, m.seq, home, { via: "manual", by: "x" })).error, "Can't be sent marketing email: Home customer without opt-in");
   const sole = await m.db.Client.create({ company_name: "Joe the Plumber", email: "joe@plumb.co.uk", status: "Prospect", client_category: "Business", legal_form: "Sole trader" });
   assertEquals((await enrolClient(m.db, m.seq, sole, { via: "manual", by: "x" })).error, "Can't be sent marketing email: Sole trader without opt-in");

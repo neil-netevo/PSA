@@ -6,6 +6,7 @@ import { X, RefreshCw, Mail, Package, AlertCircle, Trash2, Plus, FileText, Ticke
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { productPriceFor } from "@/lib/pricing";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { formatDate } from "@/lib/utils";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
@@ -145,7 +146,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
 
   const handleAddProduct = (product) => {
     const qty = manualQty || 1;
-    const price = manualPrice !== null ? manualPrice : product.sell_price || 0;
+    const price = manualPrice !== null ? manualPrice : productPriceFor(product, selectedClient); // business price for Business / Both clients
     const newItem = {
       description: product.name,
       short_description: product.short_description || "",

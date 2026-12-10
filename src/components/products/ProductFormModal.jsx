@@ -390,6 +390,14 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                     if (form.cost_price > 0) set("margin_percent", parseFloat(((exVat - form.cost_price) / form.cost_price * 100).toFixed(2)));
                   }} className="text-sm" />
               </div>
+              <div key="business_sell_price">
+                <label className="text-xs text-muted-foreground mb-1 block">Business Price (£){vat.on ? (priceIncVat ? ' inc VAT' : ' ex VAT') : ''}</label>
+                <Input type="number" step="0.01" placeholder="Same as sell price"
+                  value={form.business_sell_price ? toDisplayValue(form.business_sell_price, form.vat_rate, priceIncVat) : ""}
+                  onChange={e => set("business_sell_price", e.target.value === "" ? null : fromDisplayValue(e.target.value, form.vat_rate, priceIncVat))}
+                  className="text-sm" />
+                <p className="text-[11px] text-muted-foreground mt-1">For Business and Both clients. Leave blank to use the sell price.</p>
+              </div>
               <div key="discount_percent">
                 <label className="text-xs text-muted-foreground mb-1 block">Discount %</label>
                 <Input type="number" value={form.discount_percent ?? 0}

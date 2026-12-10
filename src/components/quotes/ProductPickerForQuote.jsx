@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { productPriceFor, isBusinessClient, hasBusinessPrice } from "@/lib/pricing";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +43,13 @@ const TABS = [
   { id: "custom", label: "Custom item", icon: PenLine },
 ];
 
-export default function ProductPickerForQuote({ onAdd, onClose, vat = { on: false, rate: 0 }, rate = 0, defaultMarkup = 20, initialTab = "db" }) {
+export default function ProductPickerForQuote({ onAdd, onClose, vat = { on: false, rate: 0 }, rate = 0, defaultMarkup = 20, initialTab = "db", clientId = null }) {
+  // Business and Both clients get a product's business price, when it has one.
+  const [client, setClient] = useState(null);
+  useEffect(() => {
+    if (!clientId) return;
+    base44.entities.Client.get(clientId).then(setClient).catch(() => {});
+  }, [clientId]);
   const k = 1 + (vat.on ? rate : 0) / 100;
   const [tab, setTab] = useState(initialTab);
   const [addedCount, setAddedCount] = useState(0);
@@ -68,7 +75,7 @@ export default function ProductPickerForQuote({ onAdd, onClose, vat = { on: fals
         </div>
 
         <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">
-          {tab === "db" && <ProductsTab k={k} vat={vat} onAdd={add} />}
+          {tab === "db" && <ProductsTab k={k} vat={vat} onAdd={add} client={client} />}
           {tab === "url" && <SupplierTab k={k} vat={vat} defaultMarkup={defaultMarkup} onAdd={add} />}
           {tab === "pcpp" && <PcppTab k={k} vat={vat} defaultMarkup={defaultMarkup} onAdd={add} />}
           {tab === "custom" && <ItemForm key="custom" k={k} vat={vat} defaultMarkup={defaultMarkup} onAdd={add} />}
@@ -84,7 +91,7 @@ export default function ProductPickerForQuote({ onAdd, onClose, vat = { on: fals
 }
 
 /* ── PSA products ─────────────────────────────────────────────────────────────── */
-function ProductsTab({ k, vat, onAdd }) {
+function ProductsTab({ k, vat, onAdd, client }) {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -128,11 +135,11 @@ function ProductsTab({ k, vat, onAdd }) {
     if (latest) {
       setProducts((ps) => [latest, ...ps.filter((x) => x.id !== latest.id)]);
       setSearch(latest.name || "");
-      setInline({ productId: latest.id, qty: 1, price: latest.sell_price || 0, name: latest.name });
+      setInline({ productId: latest.id, qty: 1, price: productPriceFor(latest, client), name: latest.name });
     }
   };
 
-  const open = (p) => setInline({ productId: p.id, qty: 1, price: p.sell_price || 0, name: p.name });
+  const open = (p) => setInline({ productId: p.id, qty: 1, price: productPriceFor(p, client), name: p.name });
 
   return (
     <div className="flex flex-col flex-1 min-h-0 pt-3">
@@ -165,7 +172,7 @@ function ProductsTab({ k, vat, onAdd }) {
                     <p className="text-sm font-semibold truncate">{p.name}</p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
                       {p.sku && <span>SKU: {p.sku}</span>}
-                      {p.sell_price > 0 && <span className="text-green-600 font-medium">£{Number(p.sell_price).toFixed(2)}</span>}
+                      {productPriceFor(p, client) > 0 && <span className="text-green-600 font-medium">£{productPriceFor(p, client).toFixed(2)}{isBusinessClient(client) && hasBusinessPrice(p) && <span className="ml-1 text-[10px] uppercase text-blue-700">business</span>}</span>}
                       {cost > 0 && <span className="text-amber-600">Cost £{cost.toFixed(2)}</span>}
                       {p.maintain_stock !== false && p.stock_quantity != null && <span>{p.stock_quantity > 0 ? `${p.stock_quantity} in stock` : "None in stock"}</span>}
                     </div>

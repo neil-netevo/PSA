@@ -9,7 +9,8 @@ import { useNavigate } from "react-router-dom";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
-import ProductSearchAdd from "@/components/invoices/ProductSearchAdd";
+import ProductSearchAdd, { loadCatalogue } from "@/components/invoices/ProductSearchAdd";
+import { productPriceFor, isBusinessClient } from "@/lib/pricing";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceEmailModal from "@/components/invoices/InvoiceEmailModal";
 import { Button } from "@/components/ui/button";
@@ -157,6 +158,35 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vat.on, vat.rate]);
 
+  // The price a product goes on the invoice at for this client: the business price for
+  // Business / Both clients (when the product has one), and on a new invoice that charges VAT
+  // the product's price is what the customer pays.
+  const linePriceFor = (p, client) => {
+    const base = productPriceFor(p, client);
+    return !invoice?.id && vat.on ? round4(base / (1 + lineRate(p.vat_rate ?? 20, vat) / 100)) : base;
+  };
+
+  // Picking a different client on a new invoice: product lines still at the old client's
+  // price move to the new client's price (lines you've changed by hand are left alone).
+  const repriceForClient = async (oldClient, newClient) => {
+    if (invoice?.id || isPaid || isBusinessClient(oldClient) === isBusinessClient(newClient)) return;
+    if (!(form.items || []).some(it => it.product_id)) return;
+    const [products] = await loadCatalogue().catch(() => [[]]);
+    const byId = new Map(products.map(p => [p.id, p]));
+    setForm(f => {
+      let changed = false;
+      const items = (f.items || []).map(it => {
+        const p = it.product_id && byId.get(it.product_id);
+        if (!p) return it;
+        const was = linePriceFor(p, oldClient), now = linePriceFor(p, newClient);
+        if (was === now || Math.abs((parseFloat(it.price) || 0) - was) > 0.0001) return it;
+        changed = true;
+        return { ...it, price: now };
+      });
+      return changed ? { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) } : f;
+    });
+  };
+
   const addProductAsItem = (p) => {
     const newItem = { 
       description: p.name, 
@@ -164,7 +194,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       notes: "",
       qty: 1, 
       // On a new invoice that charges VAT, the product's price is what the customer pays.
-      price: !invoice?.id && vat.on ? round4((Number(p.sell_price) || 0) / (1 + lineRate(p.vat_rate ?? 20, vat) / 100)) : Number(p.sell_price) || 0,
+      price: linePriceFor(p, selectedClient),
       cost_price: Number(p.cost_price) || 0,
       vat_rate: p.vat_rate ?? 20, 
       product_id: p.id,
@@ -458,7 +488,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               <label className="text-xs text-slate-500 mb-1 block">Client</label>
               <ClientSearchPicker
                 selectedClient={selectedClient}
-                onSelect={c => { if (isPaid) return; setSelectedClient(c); set("client_id", c?.id || ""); if (c?.payment_terms) set("payment_terms", c.payment_terms); }}
+                onSelect={c => { if (isPaid) return; repriceForClient(selectedClient, c); setSelectedClient(c); set("client_id", c?.id || ""); if (c?.payment_terms) set("payment_terms", c.payment_terms); }}
                 disabled={isPaid}
                 excludeProspects
               />
@@ -520,7 +550,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               </div>}
               {!isPaid && (
                 <>
-                  <ProductSearchAdd onProduct={addProductAsItem} onManual={addItem} onBrowse={() => setShowPicker(true)} />
+                  <ProductSearchAdd client={selectedClient} onProduct={addProductAsItem} onManual={addItem} onBrowse={() => setShowPicker(true)} />
                 </>
               )}
             </div>
