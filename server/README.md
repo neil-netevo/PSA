@@ -192,7 +192,7 @@ As an admin, `https://psa.netevo.co.uk/api/admin/status` shows each workflow's l
 
 ## Lead Finder (Companies House)
 
-Lead Finder (Sales → Lead Finder) lists limited companies within 20 miles of Hixon from the free Companies House data, scores them, and lets you approve up to 75 a week into Prospects.
+Lead Finder (in the menu, for sales, managers and admins) lists limited companies within 20 miles of Hixon from the free Companies House data, scores them, and lets you approve up to 75 a week into Prospects.
 
 1. **List of companies.** This comes from the free monthly "Basic Company Data" file and needs no key. The **Lead Finder - Refresh** workflow (hourly) imports a new month's file automatically. For the first import, open Lead Finder and click **Import now** (admins and managers). It streams about 5 million records, so allow 10 to 20 minutes. Distances use postcodes.io and are cached in `PostcodeLocation`.
 2. **Triggers and staff counts.** New director or owner, moved premises, and staff and growth from accounts need a free API key. Register at https://developer.company-information.service.gov.uk/, create an application, then add a **REST** API key (live). Put it in `.env` as `COMPANIES_HOUSE_API_KEY=...` and run `docker compose up -d`. The refresh checks each company once a week at about one request every 0.5 seconds (inside the 600 per 5 minutes limit). Accounts are only read for Warm and Hot companies.
