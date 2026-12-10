@@ -627,7 +627,10 @@ export default function ClientDetail() {
                               "Cancelled": "bg-red-100 text-red-700",
                             };
                             return (
-                              <tr key={appt.id} className={`border-b border-border hover:bg-muted/50 ${isPast && appt.status !== "Completed" && appt.status !== "Cancelled" ? "opacity-60" : ""}`}>
+                              <tr key={appt.id}
+                                onDoubleClick={() => { if (appt.ticket_id) navigate(`/tickets/${appt.ticket_id}`); else { setEditingAppointment(appt); setShowAppointmentModal(true); } }}
+                                title={appt.ticket_id ? "Double-click to open the ticket" : "Double-click to edit"}
+                                className={`border-b border-border hover:bg-muted/50 cursor-pointer select-none ${isPast && appt.status !== "Completed" && appt.status !== "Cancelled" ? "opacity-60" : ""}`}>
                                 <td className="px-4 py-3 font-medium text-foreground">{appt.title}</td>
                                 <td className="px-4 py-3">
                                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${typeColors[appt.appointment_type] || "bg-muted text-muted-foreground"}`}>

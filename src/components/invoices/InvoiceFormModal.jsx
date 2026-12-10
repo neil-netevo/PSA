@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useVat, lineRate } from "@/lib/vat";
 import { useDraggable } from "@/hooks/useDraggable";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
@@ -9,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
+import ProductSearchAdd from "@/components/invoices/ProductSearchAdd";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceEmailModal from "@/components/invoices/InvoiceEmailModal";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,9 @@ import { generateInvoicePDF } from "@/utils/invoicePdf";
 import { itemPrice, itemQty } from "@/utils/invoiceItem";
 import TagInput from "@/components/shared/TagInput";
 import ReactQuill from "react-quill";
+
+// Ex-VAT line prices are kept to 4 decimals so a VAT-inclusive price adds back up exactly.
+const round4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
 
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false, isTemplate = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
@@ -49,7 +53,9 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
   const [showRecurring, setShowRecurring] = useState(false);
-  const [priceIncVat, setPriceIncVat] = useState(false);
+  // New invoices: prices you type or pick include VAT (when the issuing company charges it),
+  // so the customer pays the product's price. Lines are still stored ex VAT.
+  const [priceIncVat, setPriceIncVat] = useState(!invoice?.id);
   const [productPopup, setProductPopup] = useState(null);
   const [savedInvoiceId, setSavedInvoiceId] = useState(invoice?.id || null);
   const [showRecurringPrompt, setShowRecurringPrompt] = useState(false);
@@ -128,9 +134,26 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   };
 
   // New invoices: recalculate when the VAT setting for the invoice date is known or changes.
+  // Switching between a company that charges VAT and one that doesn't (e.g. Issued by
+  // ClickIT ↔ Netevo) keeps each line's price to the customer the same: £18 stays £18,
+  // as £15.00 + £3.00 VAT or as £18.00 with no VAT.
+  const prevVat = useRef(vat);
   useEffect(() => {
+    const before = prevVat.current;
+    prevVat.current = vat;
     if (isPaid || invoice?.id) return;
-    setForm(f => (f.items?.length ? { ...f, ...calcTotals(f.items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) } : f));
+    setForm(f => {
+      if (!f.items?.length) return f;
+      let items = f.items;
+      if (before.on !== vat.on || before.rate !== vat.rate) {
+        items = items.map(it => {
+          const price = parseFloat(it.price ?? it.unit_price ?? 0) || 0;
+          const gross = price * (1 + lineRate(it.vat_rate, before) / 100);
+          return { ...it, price: round4(gross / (1 + lineRate(it.vat_rate, vat) / 100)) };
+        });
+      }
+      return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vat.on, vat.rate]);
 
@@ -140,7 +163,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       short_description: p.short_description || "",
       notes: "",
       qty: 1, 
-      price: Number(p.sell_price) || 0, 
+      // On a new invoice that charges VAT, the product's price is what the customer pays.
+      price: !invoice?.id && vat.on ? round4((Number(p.sell_price) || 0) / (1 + lineRate(p.vat_rate ?? 20, vat) / 100)) : Number(p.sell_price) || 0,
       cost_price: Number(p.cost_price) || 0,
       vat_rate: p.vat_rate ?? 20, 
       product_id: p.id,
@@ -154,9 +178,9 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const addItem = () => {
+  const addItem = (description = "") => {
     setForm(f => {
-      const items = [...(f.items || []), { description: "", qty: 1, price: 0, cost_price: 0, product_id: "", vat_rate: 20, discount_percent: 0 }];
+      const items = [...(f.items || []), { description: typeof description === "string" ? description : "", qty: 1, price: 0, cost_price: 0, product_id: "", vat_rate: 20, discount_percent: 0 }];
       return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
     });
   };
@@ -164,11 +188,12 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const updateItem = (idx, field, val) => {
     setForm(f => {
       let newVal = val;
-      if (field === "price") {
+      if (field === "price_ex_vat") { field = "price"; newVal = parseFloat(val) || 0; }
+      else if (field === "price") {
         const parsed = val ? parseFloat(val) : 0;
         if (priceIncVat && vat.on) {
           const vatRate = lineRate(f.items[idx]?.vat_rate, vat) / 100;
-          newVal = Math.round((parsed / (1 + vatRate)) * 100) / 100;
+          newVal = round4(parsed / (1 + vatRate));
         } else {
           newVal = parsed;
         }
@@ -495,8 +520,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               </div>}
               {!isPaid && (
                 <>
-                  <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
-                  <Button variant="outline" size="sm" onClick={addItem} className="h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
+                  <ProductSearchAdd onProduct={addProductAsItem} onManual={addItem} onBrowse={() => setShowPicker(true)} />
                 </>
               )}
             </div>
@@ -563,7 +587,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                       updateItem(idx, "margin_percent", pct);
                       // If cost_price is set, recalculate sell price from markup
                       if (item.cost_price && pct) {
-                        updateItem(idx, "price", applyMarkup(parseFloat(item.cost_price), pct));
+                        updateItem(idx, "price_ex_vat", applyMarkup(parseFloat(item.cost_price), pct));
                       }
                     }}
                     placeholder="Markup%"

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { showsVat } from "@/lib/vat";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { companyFor, companyKey } from "@/lib/company";
+import { companyFor, companyKey, DEFAULT_CUTOVER } from "@/lib/company";
 import ClickitRecordBadge from "@/components/clickit/ClickitRecordBadge";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { Button } from "@/components/ui/button";
@@ -499,7 +499,7 @@ export default function InvoiceDetail() {
           {/* Row 2: Company name (full width) */}
           <h1 className="text-sm font-semibold text-foreground leading-tight flex items-center gap-2 flex-wrap">
             {client?.company_name || "Unknown Client"}
-            {companyKey(invoice) === "clickit" && <ClickitRecordBadge label="ClickIT invoice" />}
+            {companyKey(invoice) === "clickit" && <ClickitRecordBadge label="ClickIT invoice" locked={String(invoice.created_date || "").slice(0, 10) < DEFAULT_CUTOVER} />}
           </h1>
 
           {/* Row 3: Action buttons (less-used ones behind "…" on phones) */}

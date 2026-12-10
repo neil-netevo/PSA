@@ -1,8 +1,8 @@
 // ClickIT records are read-only until the person unlocks them with their own password.
 //
-// A ClickIT record is an invoice, quote, sale or contract issued by ClickIT Group Ltd (its
-// "Issued by" is ClickIT, or it's dated before the brand cutover), or a finished ticket from
-// before the cutover. Open ClickIT-era tickets stay editable: they're still being worked.
+// A ClickIT record is an invoice, quote, sale or contract made before the brand cutover and
+// issued by ClickIT Group Ltd, or a finished ticket from before the cutover. (New invoices
+// issued as ClickIT aren't locked.) Open ClickIT-era tickets stay editable: they're still being worked.
 // Unlocking lasts 15 minutes for that person. Backend jobs (service role) are never blocked,
 // and neither are bookkeeping fields such as "when it was emailed".
 
@@ -46,7 +46,10 @@ export function companyKeyOf(rec: any, cutover: string): "clickit" | "netevo" {
 }
 
 function isLocked(entity: string, rec: any, cutover: string): boolean {
-  if (DOCS.has(entity)) return companyKeyOf(rec, cutover) === "clickit";
+  // Only the historical records are locked: made before the cutover and issued by ClickIT.
+  // New invoices issued as ClickIT (e.g. to collect ClickIT money) are everyday work.
+  const madeBefore = !!rec?.created_date && String(rec.created_date).slice(0, 10) < cutover;
+  if (DOCS.has(entity)) return madeBefore && companyKeyOf(rec, cutover) === "clickit";
   if (entity === "Ticket") {
     const d = rec?.created_date;
     return !!d && String(d).slice(0, 10) < cutover && FINISHED.test(String(rec?.status || ""));

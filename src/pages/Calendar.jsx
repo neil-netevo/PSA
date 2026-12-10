@@ -293,6 +293,16 @@ export default function Calendar() {
     setSelectedAppt(appt);
   };
 
+  // Double-click: open the linked ticket, else the client, else (private time) the appointment itself.
+  const openApptTarget = (appt, e) => {
+    e?.stopPropagation();
+    setSelectedAppt(null);
+    if (appt.ticket_id) navigate(`/tickets/${appt.ticket_id}`);
+    else if (appt.client_id) navigate(`/clients/${appt.client_id}`);
+    else { setEditAppt(appt); setShowModal(true); }
+  };
+  const openHint = (appt) => appt.ticket_id ? "Double-click to open the ticket" : appt.client_id ? "Double-click to open the client" : "Double-click to edit";
+
   const deleteAppt = async (id) => {
     if (!confirm("Delete this appointment?")) return;
     await base44.entities.Appointment.delete(id);
@@ -340,12 +350,13 @@ export default function Calendar() {
         onDragStart={draggable && onDragStart ? e => onDragStart(appt, e) : undefined}
         onDragEnd={draggable && onDragEnd ? onDragEnd : undefined}
         onClick={e => handleApptClick(appt, e)}
+        onDoubleClick={e => openApptTarget(appt, e)}
         className={`group relative min-w-0 max-w-full rounded border-l-2 px-1.5 py-0.5 ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} transition-shadow hover:z-30 hover:shadow-lg ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary" : ""} ${isDragging ? "opacity-40" : ""}`}
       >
         <div className={`flex items-center gap-1 min-w-0 ${s.text}`}>
           <Icon className="h-2.5 w-2.5 flex-shrink-0" />
           {compact && <span className="text-[10px] font-semibold flex-shrink-0">{formatTime(appt.start_time)}</span>}
-          <span className="text-xs font-medium min-w-0 flex-1 truncate group-hover:whitespace-normal group-hover:break-words group-hover:[overflow-wrap:anywhere]" title={appt.title}>{appt.title}</span>
+          <span className="text-xs font-medium min-w-0 flex-1 truncate group-hover:whitespace-normal group-hover:break-words group-hover:[overflow-wrap:anywhere]" title={`${appt.title}\n${openHint(appt)}`}>{appt.title}</span>
           {!compact && <span className="text-[10px] flex-shrink-0 ml-auto">{formatTime(appt.start_time)}</span>}
         </div>
         {!compact && leaveOf(appt) && (
@@ -648,11 +659,12 @@ export default function Calendar() {
                         onDragStart={e => handleDragStart(a, e)}
                         onDragEnd={handleDragEnd}
                         onClick={e => { e.stopPropagation(); handleApptClick(a, e); }}
+                        onDoubleClick={e => openApptTarget(a, e)}
                         style={{ ...style, minHeight: style.height }}
                         className={`group absolute left-2 right-2 rounded-lg border-l-4 px-2 py-1 cursor-grab active:cursor-grabbing ${dragAppt?.id === a.id ? "opacity-40" : ""} transition-shadow hover:z-30 hover:shadow-lg hover:!h-auto overflow-hidden ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary shadow-md" : "shadow-sm"}`}>
                         <div className={`flex items-center gap-1 min-w-0 ${s.text} font-semibold text-xs`}>
                           <Icon className="h-3 w-3 flex-shrink-0" />
-                          <span className="min-w-0 flex-1 truncate group-hover:whitespace-normal group-hover:break-words" title={a.title}>{a.title}</span>
+                          <span className="min-w-0 flex-1 truncate group-hover:whitespace-normal group-hover:break-words" title={`${a.title}\n${openHint(a)}`}>{a.title}</span>
                           <span className="ml-auto flex-shrink-0 text-[10px]">{formatTime(a.start_time)} – {formatTime(a.end_time)}</span>
                         </div>
                         {a.assigned_to && <p className={`text-[10px] truncate ${s.text} opacity-75`}><User className="inline h-2.5 w-2.5 mr-0.5" />{a.assigned_to}</p>}
@@ -745,6 +757,13 @@ export default function Calendar() {
                       title="Open linked ticket"
                       className="h-7 w-7 flex items-center justify-center rounded hover:bg-primary/10 text-primary hover:text-primary transition-colors">
                       <Ticket className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {selectedAppt.client_id && (
+                    <button onClick={() => { setSelectedAppt(null); navigate(`/clients/${selectedAppt.client_id}`); }}
+                      title="Open client"
+                      className="h-7 w-7 flex items-center justify-center rounded hover:bg-primary/10 text-primary hover:text-primary transition-colors">
+                      <User className="h-3.5 w-3.5" />
                     </button>
                   )}
                   <button onClick={() => { setEditAppt(selectedAppt); setSelectedAppt(null); setShowModal(true); }}

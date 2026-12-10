@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Calendar, Plus, Clock, MapPin, User, Pencil, Trash2, Loader2 } from "lucide-react";
@@ -64,6 +65,17 @@ export default function TicketAppointments({ ticket, client }) {
     setShowModal(true);
   };
 
+  // Double-click: another ticket's appointment opens that ticket; one with no ticket opens the
+  // client; this ticket's own appointments open for editing.
+  const navigate = useNavigate();
+  const openTarget = (appt) => {
+    if (appt.ticket_id && appt.ticket_id !== ticket?.id) navigate(`/tickets/${appt.ticket_id}`);
+    else if (!appt.ticket_id && appt.client_id) navigate(`/clients/${appt.client_id}`);
+    else handleEdit(appt);
+  };
+  const openHint = (appt) => appt.ticket_id && appt.ticket_id !== ticket?.id ? "Double-click to open its ticket"
+    : !appt.ticket_id && appt.client_id ? "Double-click to open the client" : "Double-click to edit";
+
   const handleDelete = async (appt) => {
     if (!confirm(`Delete appointment "${appt.title}"?`)) return;
     await base44.entities.Appointment.delete(appt.id);
@@ -111,7 +123,9 @@ export default function TicketAppointments({ ticket, client }) {
             return (
               <div
                 key={appt.id}
-                className={`rounded-lg border p-3 transition-colors ${
+                onDoubleClick={() => openTarget(appt)}
+                title={openHint(appt)}
+                className={`rounded-lg border p-3 transition-colors cursor-pointer select-none ${
                   isCancelled
                     ? "border-red-200 bg-red-50/50 dark:bg-red-900/10 dark:border-red-800/40 opacity-75"
                     : isPast && appt.status !== "Completed"

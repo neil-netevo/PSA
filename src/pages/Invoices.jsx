@@ -820,7 +820,7 @@ export default function Invoices() {
                      <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
                        <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
                      </td>
-                     <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{inv.invoice_number}{companyKey(inv) === "clickit" && <span className="ml-1.5 inline-block px-1.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[10px] font-sans" title="Issued by ClickIT Group Ltd (locked)">ClickIT</span>}</td>
+                     <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{inv.invoice_number}{companyKey(inv) === "clickit" && <span className="ml-1.5 inline-block px-1.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[10px] font-sans" title="Issued by ClickIT Group Ltd">ClickIT</span>}</td>
                      <td className={`px-4 ${py} text-foreground`} onClick={e => { e.stopPropagation(); navigate(`/clients/${inv.client_id}`); }}>{getClientName(inv.client_id)}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(inv.invoice_date)}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(inv.due_date)}</td>
