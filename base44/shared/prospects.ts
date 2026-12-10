@@ -302,6 +302,7 @@ const HEADER_MAP: Record<string, string> = {
   currentitprovider: 'current_it_provider', itprovider: 'current_it_provider',
   lasttrigger: 'last_trigger', lasttriggerat: 'last_trigger_at', lasttriggerdate: 'last_trigger_at',
   tags: 'tags', notes: 'notes',
+  salesstage: 'sales_stage', stage: 'sales_stage',
 };
 const headerKey = (h: string) => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -355,6 +356,11 @@ export function csvToProspects(text: string): { rows: ImportRow[]; errors: { lin
     if (raw.legal_form) { const lf = legalForm(raw.legal_form); if (lf) d.legal_form = lf; else warnings.push(`legal form "${raw.legal_form}" not recognised, set to Unknown`); }
     if (raw.segment) { const s = pickEnum(raw.segment, SEGMENTS); if (s) d.segment = s; else warnings.push(`segment "${raw.segment}" not recognised`); }
     if (raw.lead_source) { const s = pickEnum(raw.lead_source, LEAD_SOURCES); if (s) d.lead_source = s; else warnings.push(`lead source "${raw.lead_source}" not recognised, set to Outbound`); }
+    if (raw.sales_stage) {
+      // Only open stages can be imported; Won and Lost need a real outcome (won_at, lost reason).
+      const s = pickEnum(raw.sales_stage, OPEN_STAGES);
+      if (s) d.sales_stage = s; else warnings.push(`sales stage "${raw.sales_stage}" can't be imported, set to Targeted`);
+    }
     if (raw.sic_codes) d.sic_codes = raw.sic_codes.split(/[;|,\s]+/).map((x) => x.trim()).filter(Boolean);
     if (raw.tags) d.tags = raw.tags.split(/[;|]+/).map((x) => x.trim()).filter(Boolean);
     if (raw.staff_count) { const n = parseInt(raw.staff_count.replace(/[^\d]/g, '')); if (!isNaN(n)) d.staff_count = n; }

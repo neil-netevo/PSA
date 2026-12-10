@@ -49,7 +49,7 @@ export default function ImportProspectsModal({ onClose, onDone }) {
         </div>
         <div className="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
           <p className="text-muted-foreground">
-            A CSV with a header row. Columns: {TEMPLATE_HEADERS.join(", ")} (also Address 2, County, Mobile, Current IT provider, Last trigger, Tags, Notes).
+            A CSV with a header row. Columns: {TEMPLATE_HEADERS.join(", ")} (also Address 2, County, Mobile, Current IT provider, Last trigger, Sales stage, Tags, Notes).
             Each row becomes a client with status <b>Prospect</b> at stage <b>Targeted</b>. Rows whose company number or email is already in the PSA (or earlier in the file) are skipped.
           </p>
           <div className="flex items-center gap-2 flex-wrap">
