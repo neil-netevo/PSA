@@ -70,6 +70,18 @@ Deno.serve(async (req) => {
       action = "incoming";                 // same pop-up and log as the old phone system
     } else {
       const norm = (n) => { let d = String(n).replace(/\D/g, ""); if (d.startsWith("44") && d.length >= 12) d = "0" + d.slice(2); return d; };
+      // The business mobile sends "missed" a second or two after it starts a call the PSA
+      // asked it to dial. That's our own outgoing call (already logged by phoneGateway "dial"),
+      // so a "missed" for a number dialled from the PSA in the last 30 seconds is ignored.
+      if (event === "missed") {
+        const since = Date.now() - 30_000;
+        const recent = await base44.asServiceRole.entities.ClientCommsLog
+          .filter({ channel: "Phone Call", direction: "Outbound" }, "-created_date", 10).catch(() => []);
+        const ours = recent.some((r) => String(r.body || "").startsWith("Dialled from the PSA")
+          && new Date(r.sent_at || r.created_date).getTime() >= since
+          && norm(String(r.subject || "").replace(/^Outbound call to /, "")) === norm(number));
+        if (ours) return Response.json({ ok: true, ignored: "own outgoing call" });
+      }
       const m = await findByPhone(base44, number);
       const matched = m?.client || null;
       const missed = event === "missed";

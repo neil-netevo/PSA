@@ -38,6 +38,18 @@ function urls() {
   };
 }
 
+/** Ask the business mobile (MacroDroid) to ring a number. Returns an error message, or null. */
+async function ringPhone(dialUrl: string, number: string): Promise<string | null> {
+  try {
+    const u = new URL(dialUrl);
+    u.searchParams.set('number', number);
+    const r = await fetch(u.toString(), { method: 'GET' });
+    return r.ok ? null : `Phone didn't answer the request (${r.status}).`;
+  } catch (e) {
+    return `Couldn't reach the phone: ${(e as Error).message}`;
+  }
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me().catch(() => null);
@@ -60,29 +72,31 @@ Deno.serve(async (req) => {
     if (voicemail ? !/^\d{3,6}$/.test(number) : number.replace(/\D/g, '').length < 6) {
       return Response.json({ ok: false, error: voicemail ? 'Not a voicemail number.' : 'Not a phone number.' });
     }
-    try {
-      const u = new URL(dialUrl);
-      u.searchParams.set('number', number);
-      const r = await fetch(u.toString(), { method: 'GET' });
-      if (!r.ok) return Response.json({ ok: false, error: `Phone didn't answer the request (${r.status}).` });
-    } catch (e) {
-      return Response.json({ ok: false, error: `Couldn't reach the phone: ${(e as Error).message}` });
+    if (voicemail) {
+      const err = await ringPhone(dialUrl, number);
+      return Response.json(err ? { ok: false, error: err } : { ok: true });
     }
-    if (voicemail) return Response.json({ ok: true });
-    // Log against the client whose number this is, if we know them.
+    // Log the call against the client whose number this is, if we know them. The log is written
+    // before the phone is asked to dial: the phone reports "missed" within a second of starting
+    // our call, and incomingCall uses this log to recognise that as our own outgoing call.
     let client: any = body.client_id ? await base44.asServiceRole.entities.Client.get(body.client_id).catch(() => null) : null;
     let who = '';
     if (!client) {
       const m = await findByPhone(base44, number);   // client numbers, then contacts; live before archived
       client = m?.client || null; who = m?.name || '';
     }
-    await base44.asServiceRole.entities.ClientCommsLog.create({
+    const log: any = await base44.asServiceRole.entities.ClientCommsLog.create({
       ...(client ? { client_id: client.id } : {}), channel: 'Phone Call', direction: 'Outbound',
       subject: `Outbound call to ${number}`, body: 'Dialled from the PSA on the business mobile.',
       sent_at: new Date().toISOString(), sent_by: user.full_name || user.email,
       contact_name: who || (client ? (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim()) : number),
       source: 'Auto - Phone',
-    }).catch(() => {});
+    }).catch(() => null);
+    const err = await ringPhone(dialUrl, number);
+    if (err) {
+      if (log?.id) await base44.asServiceRole.entities.ClientCommsLog.delete(log.id).catch(() => {});
+      return Response.json({ ok: false, error: err });
+    }
     return Response.json({ ok: true });
   }
 
