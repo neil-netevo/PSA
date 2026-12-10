@@ -388,6 +388,8 @@ export class CompaniesHouse {
   }
   /** iXBRL accounts document as text (null when only a PDF is available). */
   async accountsDocument(metadataUrl: string): Promise<string | null> {
+    // Filing history links point at the website's document host, which doesn't take API keys.
+    metadataUrl = documentApiUrl(metadataUrl);
     const meta = await (await this.raw(metadataUrl)).json().catch(() => null);
     if (!meta?.resources?.['application/xhtml+xml']) return null;
     const r = await this.raw(`${metadataUrl.replace(/\/$/, '')}/content`, 'application/xhtml+xml');
@@ -398,6 +400,9 @@ export class CompaniesHouse {
     return r.ok ? r.text() : null;
   }
 }
+
+/** frontend-doc-api…/document/X (from filing history) → document-api…/document/X (the keyed API). */
+export const documentApiUrl = (u: string) => str(u).replace(/^(https?:\/\/)?frontend-doc-api\.company-information\.service\.gov\.uk/i, 'https://document-api.company-information.service.gov.uk');
 
 // ── Accounts (iXBRL) ────────────────────────────────────────────────────────
 /** Average employees and net assets for the latest and previous period, from iXBRL accounts. */
