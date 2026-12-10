@@ -514,7 +514,7 @@ const usableEmail = (e: any) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(e));
  * lead source Outbound, stage Targeted. With a usable email the segment's sequence tag starts the
  * sequence; without, they're tagged needs-contact and a CRM task asks for contact details.
  */
-export async function approve(db: any, ids: string[], o: { by?: string; now?: Date; fetcher?: typeof fetch } = {}) {
+export async function approve(db: any, ids: string[], o: { by?: string; now?: Date; fetcher?: typeof fetch; opening_lines?: Record<string, string> } = {}) {
   const now = o.now || new Date();
   const s = await loadSettings(db);
   if (ids.length > s.weekly_cap) throw new Error(`Approve up to ${s.weekly_cap} at a time`);
@@ -540,6 +540,8 @@ export async function approve(db: any, ids: string[], o: { by?: string; now?: Da
         last_trigger: r.last_trigger || undefined, last_trigger_at: r.last_trigger_at || undefined,
         email: email || undefined, phone: r.phone || undefined, website: r.website || undefined,
         tags: tag ? [tag] : [NEEDS_CONTACT_TAG],
+        // Spec 7: the opening line shown beside it on the approval screen; approving the batch approves it.
+        ...(openingLine(o.opening_lines?.[r.id]) ? { opening_line: openingLine(o.opening_lines?.[r.id]), opening_line_status: 'approved', opening_line_approved_by: o.by || null, opening_line_approved_at: now.toISOString() } : {}),
         notes: `From Lead Finder (Companies House ${r.company_number}), score ${r.score}: ${(r.score_breakdown || []).map((b: any) => `${b.label} ${b.points}`).join(', ')}.`,
       },
     });
@@ -571,6 +573,7 @@ export async function approve(db: any, ids: string[], o: { by?: string; now?: Da
   }
   return result;
 }
+const openingLine = (v: any) => { const l = str(v); return l && l.split(/\s+/).length <= 25 ? l : ''; };
 const titleCase = (t: string) => t.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
 const SMALL_WORDS = new Set(['of', 'and', 'the', 'to', 'in', 'at', 'by', 'on', 'for', 'a']);
 /** Companies House names are in capitals: "CMH DESIGN & CONSULTANCY SERVICES LTD" → "CMH Design & Consultancy Services Ltd". */

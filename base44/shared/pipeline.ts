@@ -417,7 +417,7 @@ const esc = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&l
 const pct = (r: number | null) => (r == null ? 'not enough data' : `${Math.round(r * 100)}%`);
 const money = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function salesReportHtml(r: Awaited<ReturnType<typeof salesReport>>, appUrl = '') {
+export function salesReportHtml(r: Awaited<ReturnType<typeof salesReport>>, appUrl = '', learning = '') {
   const t = r.targets;
   const td = 'style="padding:6px 10px;border-bottom:1px solid #eee;font-size:13px;"';
   const th = 'style="padding:6px 10px;border-bottom:2px solid #ddd;font-size:12px;text-align:left;color:#6b7280;"';
@@ -458,6 +458,7 @@ ${winTable('score band', r.win_rates.score_band)}${winTable('segment', r.win_rat
 <h3 style="font-size:14px;margin:18px 0 6px;">Time and revenue</h3>
 <p style="font-size:13px;margin:4px 0;">Average days from first contact to Won: <b>${r.time_to_win ? `${r.time_to_win.average_days} days (${r.time_to_win.deals} deal${r.time_to_win.deals === 1 ? '' : 's'})` : 'no wins yet'}</b></p>
 <p style="font-size:13px;margin:4px 0;">New recurring revenue won this month: <b>${money(r.new_mrr)} a month</b> (${r.won_this_month} client${r.won_this_month === 1 ? '' : 's'} won)</p>
+${learning ? `<h3 style="font-size:14px;margin:18px 0 6px;">What's working</h3><p style="font-size:13px;margin:4px 0;line-height:1.5;">${esc(learning)}</p>` : ''}
 </div></body></html>`;
 }
 

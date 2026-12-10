@@ -6,6 +6,8 @@ import {
   isProspect, onClientChange, wonPatch, lostPatch, importProspects, distanceFromBase, normCompanyNumber, chLegalForm,
   SALES_STAGES, LOST_REASONS,
 } from '../../shared/prospects.ts';
+import { draftOpeningLines, loadAssistant } from '../../shared/salesAssistant.ts';
+import { aiConfigured } from '../../shared/aiClient.ts';
 import { contactAdded } from '../../shared/leadFinder.ts';
 import { stageTasks, moveMeetingPrep, board, loadTargets, saveTargets, dailyChecks } from '../../shared/pipeline.ts';
 
@@ -158,6 +160,11 @@ Deno.serve(async (req) => {
       if (!['admin', 'manager'].includes(user.role)) return Response.json({ error: 'Only admins and managers can import' }, { status: 403 });
       if (!body.csv || String(body.csv).length > 5_000_000) return Response.json({ error: 'No CSV, or the file is too big' }, { status: 400 });
       const r = await importProspects(db, String(body.csv), { dryRun: !!body.dry_run });
+      // Spec 7: opening lines for the new prospects with a trigger, as drafts in CRM → Replies to approve (in the background).
+      if (!body.dry_run && r.created_list?.length && aiConfigured()) {
+        loadAssistant(sr.entities).then((settings) => draftOpeningLines(sr.entities, r.created_list.map((c: any) => c.id), { settings }))
+          .catch((e) => console.error('opening lines:', (e as Error).message));
+      }
       return Response.json({ success: true, ...r });
     }
 

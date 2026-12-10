@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Download, ExternalLink, Loader2, RefreshCw, Save, Search, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Download, ExternalLink, Loader2, RefreshCw, Save, Search, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SEGMENTS, bandClass } from "@/lib/prospects";
@@ -21,7 +21,7 @@ function staffText(r) {
   return "—";
 }
 
-function Row({ r, checked, onCheck, disabled }) {
+function Row({ r, checked, onCheck, disabled, line, info, onLine }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -41,7 +41,15 @@ function Row({ r, checked, onCheck, disabled }) {
         <td className="px-3 py-2 text-muted-foreground">{r.segment}</td>
         <td className="px-3 py-2 text-muted-foreground">{staffText(r)}</td>
         <td className="px-3 py-2"><span className="font-bold">{r.score}</span> {r.band && <span className={`ml-1 px-1.5 rounded border text-[10px] ${bandClass[r.band] || ""}`}>{r.band}</span>}</td>
-        <td className="px-3 py-2 text-xs">{r.last_trigger ? <span className="text-violet-600 font-medium">{r.last_trigger} <span className="text-muted-foreground font-normal">{r.last_trigger_at}</span></span> : <span className="text-muted-foreground">—</span>}</td>
+        <td className="px-3 py-2 text-xs">{r.last_trigger ? <span className="text-violet-600 font-medium">{r.last_trigger} <span className="text-muted-foreground font-normal">{r.last_trigger_at}</span></span> : <span className="text-muted-foreground">—</span>}
+          {line !== undefined && (
+            <div className="mt-1.5 min-w-[220px]">
+              <textarea rows={2} className="w-full rounded-md border border-input bg-background px-2 py-1 text-xs" placeholder="No opening line (the email's normal opening is used)" value={line} onChange={e => onLine(e.target.value)} />
+              {info?.status === "rejected" && <p className="text-[10px] text-amber-600">Claude's line was dropped: {info.reason}</p>}
+              {(info?.status === "error" || info?.status === "paused") && <p className="text-[10px] text-red-600">{info.reason}</p>}
+            </div>
+          )}
+        </td>
       </tr>
       {open && (
         <tr className="border-b border-border bg-muted/20">
@@ -152,6 +160,8 @@ export default function LeadFinder() {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [cap, setCap] = useState(75);
+  const [lines, setLines] = useState({}); // lead id → opening line shown beside it (Spec 7)
+  const [lineInfo, setLineInfo] = useState({});
 
   const loadStatus = () => call("status").then(setStatus).catch(() => {});
   const load = useCallback(async () => {
@@ -173,7 +183,8 @@ export default function LeadFinder() {
     if (!window.confirm(`Approve ${picked.size} compan${picked.size === 1 ? "y" : "ies"} as Prospects (Outbound, Targeted)?`)) return;
     setBusy("approve"); setMsg(null);
     try {
-      const r = await call("approve", { ids: [...picked] });
+      const opening_lines = Object.fromEntries([...picked].filter(id => (lines[id] || "").trim()).map(id => [id, lines[id].trim()]));
+      const r = await call("approve", { ids: [...picked], opening_lines });
       const parts = [`${r.approved.length} approved`];
       if (r.in_sequence) parts.push(`${r.in_sequence} started a sequence`);
       if (r.needs_contact) parts.push(`${r.needs_contact} need contact details`);
@@ -181,6 +192,20 @@ export default function LeadFinder() {
       if (r.skipped.length) parts.push(`${r.skipped.length} skipped (${r.skipped.map(s => s.reason).slice(0, 2).join("; ")})`);
       setMsg({ text: parts.join(", ") + "." });
       setPicked(new Set()); load(); loadStatus();
+    } catch (e) { setMsg({ error: true, text: errOf(e) }); }
+    setBusy(null);
+  };
+  // Opening lines for the ticked companies that have a trigger (Claude, checked against the data; edit before approving).
+  const writeLines = async () => {
+    const ids = (data?.rows || []).filter(r => picked.has(r.id) && r.last_trigger).map(r => r.id);
+    if (!ids.length) { setMsg({ text: "None of the ticked companies has a trigger, so they'll use the email's normal opening." }); return; }
+    setBusy("lines"); setMsg(null);
+    try {
+      const r = await base44.functions.invoke("salesAssistant", { action: "opening_lines", ids }).then(x => x.data);
+      setLines(l => ({ ...l, ...Object.fromEntries(Object.entries(r.lines).map(([id, x]) => [id, x.line || ""])) }));
+      setLineInfo(l => ({ ...l, ...r.lines }));
+      const n = Object.values(r.lines).filter(x => x.line).length;
+      setMsg({ text: `${n} opening line${n === 1 ? "" : "s"} written. Check and edit them, then approve.` });
     } catch (e) { setMsg({ error: true, text: errOf(e) }); }
     setBusy(null);
   };
@@ -247,6 +272,7 @@ export default function LeadFinder() {
               <div className="flex gap-2 ml-auto items-center">
                 <span className="text-sm text-muted-foreground">{picked.size} / {cap} ticked</span>
                 <Button variant="outline" size="sm" onClick={pickTop} disabled={!data?.rows?.length}>Tick top {cap}</Button>
+                <Button variant="outline" size="sm" onClick={writeLines} disabled={!picked.size || !!busy} title="A personal first line for each ticked company with a trigger, shown beside it to edit">{busy === "lines" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Sparkles className="h-4 w-4 mr-1" />}Opening lines</Button>
                 <Button variant="outline" size="sm" onClick={() => setRejecting(true)} disabled={!picked.size || !!busy}><X className="h-4 w-4 mr-1" />Reject</Button>
                 <Button size="sm" onClick={doApprove} disabled={!picked.size || !!busy}>{busy === "approve" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}Approve</Button>
               </div>
@@ -269,7 +295,12 @@ export default function LeadFinder() {
                   <th className="px-3 py-2 w-8" />{["Company", "Town", "Distance", "Segment", "Staff", "Score", "Trigger"].map(h => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}
                 </tr></thead>
                 <tbody>
-                  {data.rows.map(r => <Row key={r.id} r={r} checked={picked.has(r.id)} onCheck={on => pick(r.id, on)} disabled={tab !== "approve" || picked.size >= cap} />)}
+                  {data.rows.map(r => {
+                    const saved = r.opening_line_trigger && r.opening_line_trigger === r.last_trigger ? r.opening_line_suggestion || "" : undefined;
+                    const line = tab === "approve" && picked.has(r.id) ? (lines[r.id] ?? saved) : undefined;
+                    return <Row key={r.id} r={r} checked={picked.has(r.id)} onCheck={on => pick(r.id, on)} disabled={tab !== "approve" || picked.size >= cap}
+                      line={line} info={lineInfo[r.id]} onLine={v => setLines(l => ({ ...l, [r.id]: v }))} />;
+                  })}
                 </tbody>
               </table>
               {data.rows.length === 0 && <p className="p-4 text-sm text-muted-foreground">{tab === "rejected" ? "Nothing rejected." : st.bulk_date ? "No companies match." : "Run the import to build the list."}</p>}

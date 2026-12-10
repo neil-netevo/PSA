@@ -345,7 +345,15 @@
     "won_at": { "type": "string", "format": "date-time", "title": "Won at" },
     "provider_renewal_month": { "type": "number", "title": "IT provider renewal month (1-12)", "description": "A 'Renewal window' call task is made when this month is 90 days away" },
     "sales_owner": { "type": "string", "title": "Sales owner (email)", "description": "Who gets the automatic pipeline tasks; blank = the default in Settings > Sales targets" },
-    "meeting_at": { "type": "string", "format": "date-time", "title": "Meeting date", "description": "The booked meeting; the 'Prepare for meeting' task is due the working day before" }
+    "meeting_at": { "type": "string", "format": "date-time", "title": "Meeting date", "description": "The booked meeting; the 'Prepare for meeting' task is due the working day before" },
+    "opening_line": {"type": "string", "title": "Opening line", "description": "Approved personal opening line for the first sequence email (Spec 7)"},
+    "opening_line_status": {"type": "string", "enum": ["draft", "approved"], "description": "draft = written by Claude, waiting for approval"},
+    "opening_line_draft": {"type": "string"},
+    "opening_line_facts": {"type": "array", "items": {"type": "string"}},
+    "opening_line_approved_by": {"type": "string"},
+    "opening_line_approved_at": {"type": "string", "format": "date-time"},
+    "recontact_date": {"type": "string", "format": "date", "title": "Re-contact on"},
+    "recontact_reason": {"type": "string"}
   },
   "required": [
     "company_name"

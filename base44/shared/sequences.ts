@@ -109,6 +109,7 @@ export async function enrolClient(db: any, seq: any, client: any, o: { via: stri
     status: 'Active', step_index: 0, next_due_at: new Date(now.getTime() + (seq.steps[0].delay_days || 0) * DAY).toISOString(),
     steps_done: [], enrolled_at: now.toISOString(), enrolled_by: o.by, enrolled_via: o.via,
     was_prospect: isProspect(client), stage_at_enrol: stage,
+    opening_line: client.opening_line_status === 'approved' ? client.opening_line || null : null,
   });
   return { ok: true, enrollment: e };
 }

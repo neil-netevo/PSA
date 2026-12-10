@@ -149,6 +149,15 @@ customers only ever deal with one number. Set up in **Settings → Phone, SMS & 
 
 Test against a mock gateway: `server/tests/phone.mjs`.
 
+## Sales assistant (Claude, Spec 7)
+
+Needs `ANTHROPIC_API_KEY` in `.env` (the same key as the other AI features). It always uses `claude-opus-5-5`, whatever `LLM_MODEL` says.
+
+- **Replies to approve** (CRM page): each reply to a prospect email is read by Claude, which does the routine step (stage, call task, re-contact date, unsubscribe) and drafts an answer. Nothing goes to the prospect until someone presses Send. Unsubscribes and out-of-office replies never get a draft.
+- **Call list** (CRM page): built at 06:30 on call-block days (Tuesday and Thursday by default), up to 12 calls, each with a brief. The printable list is emailed at 07:30; a short summary goes out at 07:00.
+- **Opening lines**: the Opening lines button on Lead Finder writes one for each ticked company with a trigger. CSV imports get draft lines to approve in Replies to approve.
+- **Settings → Sales Assistant**: call days, calls per block, the monthly Claude cap (opening lines and the weekly paragraph pause when it's reached; replies and call briefs don't), the call scripts, every Claude call with its prompt, tokens and cost, and **Add starter email templates** (the four sequences, switched off for review).
+
 ## Updating
 
 ```bash

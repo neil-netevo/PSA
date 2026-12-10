@@ -4,6 +4,8 @@ import { companyFor, companyFrom } from '../../shared/company.ts';
 import { inboundAddress, isAutomatedEmail } from '../../shared/inboundEmail.ts';
 import { nextTicketNumber } from '../../shared/ticketNumber.ts';
 import { handleInboundReply } from '../../shared/sequences.ts';
+import { loadAssistant, triageReply } from '../../shared/salesAssistant.ts';
+import { aiConfigured } from '../../shared/aiClient.ts';
 
 /**
  * Inbound Email Webhook Handler (Resend)
@@ -197,7 +199,15 @@ Deno.serve(async (req) => {
           for (const e of [...new Set(emails.filter(Boolean))]) await base44.entities.Notification.create({ user_email: e, type: 'general', title, message: message.slice(0, 600), link, is_read: false });
         },
       });
-      if (r.handled) return Response.json({ routed: 'campaign_reply', ...r });
+      if (r.handled) {
+        // Spec 7: the sales assistant reads the reply, acts on it and drafts an answer for approval (never sent).
+        // In the background so the webhook answers at once; the 06:30 job picks up any it missed.
+        if ((r as any).reply && aiConfigured()) {
+          loadAssistant(base44.entities).then((settings) => triageReply(base44.entities, (r as any).reply, { settings }))
+            .catch((tErr) => console.error('reply triage failed (the daily job retries):', (tErr as Error).message));
+        }
+        return Response.json({ routed: 'campaign_reply', ...r });
+      }
     } catch (replyErr) {
       console.error('campaign reply handling failed, routing as normal email:', replyErr.message);
     }

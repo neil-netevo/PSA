@@ -11,6 +11,8 @@ import { isProspect, stageClass, scoreBand, bandClass } from "@/lib/prospects";
 import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
 import CallLogSidebar from "@/components/crm/CallLogSidebar";
+import CallListTab from "@/components/crm/CallListTab";
+import RepliesToApproveTab from "@/components/crm/RepliesToApproveTab";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
 import { formatDate } from "@/lib/utils";
 
@@ -90,7 +92,8 @@ export default function CRM() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editTask, setEditTask] = useState(null);
-  const [activeTab, setActiveTab] = useState("upcoming");
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || "upcoming");
+  const [assistantCounts, setAssistantCounts] = useState({ calls: 0, replies: 0 }); // Spec 7 tabs
   const [filterType, setFilterType] = useState("");
   const [autoTriggered, setAutoTriggered] = useState([]);
   const [editContract, setEditContract] = useState(null);
@@ -110,6 +113,8 @@ export default function CRM() {
       base44.entities.ContractTemplate.list(),
     ]);
     base44.functions.invoke("prospects", { action: "summary" }).then(r => setSalesSummary(r.data)).catch(() => setSalesSummary(null));
+    base44.functions.invoke("salesAssistant", { action: "approvals" }).then(r => setAssistantCounts(c => ({ ...c, replies: r.data.replies.length + r.data.opening_lines.length }))).catch(() => {});
+    base44.functions.invoke("salesAssistant", { action: "call_list" }).then(r => setAssistantCounts(c => ({ ...c, calls: r.data.items.filter(i => !i.outcome).length }))).catch(() => {});
     setTasks(t);
     setClients(c);
     const prospectIds = new Set(c.filter(isProspect).map(x => x.id));
@@ -155,7 +160,10 @@ export default function CRM() {
     { key: "active", label: "All Active", count: active.length, color: "text-blue-600" },
     { key: "prospects", label: "Prospects", count: prospectTasks.length, color: "text-violet-700" },
     { key: "completed", label: "Completed", count: completed.length, color: "text-green-700" },
+    { key: "calls", label: "Call list", count: assistantCounts.calls, color: "text-emerald-700" },
+    { key: "replies", label: "Replies to approve", count: assistantCounts.replies, color: "text-violet-700" },
   ];
+  const assistantTab = activeTab === "calls" || activeTab === "replies";
 
   const currentList = filtered(activeTab === "upcoming" ? upcoming : activeTab === "active" ? active : activeTab === "prospects" ? prospectTasks : completed);
 
@@ -311,7 +319,7 @@ export default function CRM() {
 
       {/* Tabs + Filter */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex gap-1 bg-muted rounded-lg p-1">
+        <div className="flex flex-wrap gap-1 bg-muted rounded-lg p-1">
           {tabList.map(({ key, label, count, color }) => (
             <button key={key} onClick={() => setActiveTab(key)}
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${activeTab === key ? "bg-card shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
@@ -324,17 +332,21 @@ export default function CRM() {
             className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1" title="Show or hide the sales cards">
             <Target className="h-3.5 w-3.5" /> {showSalesCards ? "Hide" : "Show"} sales cards
           </button>
-          <select value={filterType} onChange={e => setFilterType(e.target.value)}
+          {!assistantTab && <select value={filterType} onChange={e => setFilterType(e.target.value)}
             className="rounded-md bg-card border border-border text-foreground text-sm px-3 py-1.5">
             <option value="">All Types</option>
             {["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Not Won", "Custom"].map(t => <option key={t}>{t}</option>)}
-          </select>
+          </select>}
         </div>
       </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
-      {/* Task List */}
-      {loading ? (
+      {/* Task List (or the sales assistant's Call list / Replies to approve) */}
+      {activeTab === "calls" ? (
+        <CallListTab onCount={n => setAssistantCounts(c => ({ ...c, calls: n }))} />
+      ) : activeTab === "replies" ? (
+        <RepliesToApproveTab onCount={n => setAssistantCounts(c => ({ ...c, replies: n }))} />
+      ) : loading ? (
         <div className="text-center py-12 text-muted-foreground">Loading...</div>
       ) : currentList.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
