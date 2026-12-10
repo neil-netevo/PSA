@@ -259,7 +259,9 @@ export default function ScheduledReportsTab() {
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground block mb-1">Report Type</label>
-              <select value={form.report_type} onChange={e => setForm(f => ({ ...f, report_type: e.target.value, client_id: "" }))}
+              <select value={form.report_type} onChange={e => setForm(f => ({ ...f, report_type: e.target.value, client_id: "",
+                  // A new Sales weekly schedule starts as the spec'd Monday 07:30 email; staff can change it.
+                  ...(e.target.value === "sales_weekly" && !editing ? { name: f.name || "Sales weekly", frequency: "weekly", day_of_week: 1, send_time: "07:30", report_period: "lastweek" } : {}) }))}
                 className="w-full rounded-lg bg-muted border border-border text-foreground text-sm px-3 py-2">
                 {REPORT_TYPES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
               </select>
