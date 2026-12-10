@@ -5,7 +5,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   classifySics, candidateFromBulk, csvRecords, importBulk, scoreLead, normaliseSettings, matchClient, clientIndex, approve, reject,
   contactAdded, needsContact, triggersFromFilings, parseAccounts, mondayTask, list, learning, reopenAndRescore, inAreas, CompaniesHouse,
-  NEEDS_CONTACT_TAG, saveSettings, prettyName,
+  NEEDS_CONTACT_TAG, saveSettings, prettyName, documentApiUrl,
 } from "../../base44/shared/leadFinder.ts";
 import { memoryDb } from "./memdb.ts";
 
@@ -271,6 +271,25 @@ Deno.test("Companies House client spaces requests and backs off on 429", async (
   const ch = new CompaniesHouse("k", f, async (ms) => { slept.push(ms); });
   assertEquals(await ch.get("/company/1"), { ok: 1 });
   assert(slept.includes(7000));
+});
+
+Deno.test("accounts are fetched from the keyed Document API, following the redirect without the key", async () => {
+  assertEquals(documentApiUrl("https://frontend-doc-api.company-information.service.gov.uk/document/abc"), "https://document-api.company-information.service.gov.uk/document/abc");
+  assertEquals(documentApiUrl("https://document-api.company-information.service.gov.uk/document/abc"), "https://document-api.company-information.service.gov.uk/document/abc");
+  const seen: [string, boolean][] = [];
+  const f = (async (url: string, init?: any) => {
+    seen.push([url, !!init?.headers?.Authorization]);
+    if (url.endsWith("/document/abc")) return new Response(JSON.stringify({ resources: { "application/xhtml+xml": {} } }));
+    if (url.endsWith("/document/abc/content")) return new Response(null, { status: 302, headers: { location: "https://s3.example/doc" } });
+    return new Response("<html>accounts</html>");
+  }) as unknown as typeof fetch;
+  const ch = new CompaniesHouse("k", f, async () => {}, 0);
+  assertEquals(await ch.accountsDocument("https://frontend-doc-api.company-information.service.gov.uk/document/abc"), "<html>accounts</html>");
+  assertEquals(seen, [
+    ["https://document-api.company-information.service.gov.uk/document/abc", true],
+    ["https://document-api.company-information.service.gov.uk/document/abc/content", true],
+    ["https://s3.example/doc", false],
+  ]);
 });
 
 Deno.test("learning needs 30 closed Lead Finder prospects, then shows win rate by band and factor", async () => {
