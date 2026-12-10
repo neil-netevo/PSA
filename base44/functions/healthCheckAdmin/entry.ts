@@ -1,6 +1,6 @@
 // Staff: health check price list and the Cyber Essentials draft quote.
-//   price_list                      → the current list (defaults filled in)
-//   save_price_list {price_list}    → admin / manager
+//   price_list                      → the current list (defaults filled in) and the booking link
+//   save_price_list {price_list, booking_url?} → admin / manager
 //   ce_quote_preview {id, include_prep}
 //   ce_create_quote  {id, include_prep}  → draft Quote, linked to the submission
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
@@ -23,6 +23,13 @@ async function loadPriceList(sr: any) {
   return { row: r, list };
 }
 
+// The result page's "Book a free 30 minute call" link (functions/submitHealthCheck reads it).
+const BOOKING_KEY = 'consultation_booking_url';
+async function loadBookingUrl(sr: any) {
+  const [r] = await sr.entities.AppSetting.filter({ key: BOOKING_KEY }).catch(() => []);
+  return { row: r, url: String(r?.value || '').trim() };
+}
+
 const quoteNumber = (d = new Date()) => `NET-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 Deno.serve(async (req) => {
@@ -34,15 +41,24 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const { action } = body;
   try {
-    if (action === 'price_list') return Response.json({ price_list: (await loadPriceList(sr)).list });
+    if (action === 'price_list') return Response.json({ price_list: (await loadPriceList(sr)).list, booking_url: (await loadBookingUrl(sr)).url });
 
     if (action === 'save_price_list') {
       if (!['admin', 'manager'].includes(user.role)) return Response.json({ error: 'Only an admin or manager can change prices' }, { status: 403 });
+      if (typeof body.booking_url === 'string' && body.booking_url.trim() && !/^https:\/\/[^\s]+$/.test(body.booking_url.trim())) {
+        return Response.json({ error: 'The booking link must start with https://' }, { status: 400 });
+      }
       const list = normalisePriceList(body.price_list || {});
       const { row } = await loadPriceList(sr);
       if (row) await sr.entities.AppSetting.update(row.id, { value: JSON.stringify(list) });
       else await sr.entities.AppSetting.create({ category: 'sales', key: KEY, value: JSON.stringify(list) });
-      return Response.json({ success: true, price_list: (await loadPriceList(sr)).list });
+      if (typeof body.booking_url === 'string') {
+        const url = body.booking_url.trim().slice(0, 500);
+        const b = await loadBookingUrl(sr);
+        if (b.row) await sr.entities.AppSetting.update(b.row.id, { value: url });
+        else if (url) await sr.entities.AppSetting.create({ category: 'sales', key: BOOKING_KEY, value: url });
+      }
+      return Response.json({ success: true, price_list: (await loadPriceList(sr)).list, booking_url: (await loadBookingUrl(sr)).url });
     }
 
     if (action === 'ce_quote_preview' || action === 'ce_create_quote') {
