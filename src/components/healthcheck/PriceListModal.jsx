@@ -24,24 +24,30 @@ function Row({ item, onChange, unit }) {
 /** Admin / manager: prices the Cyber Essentials draft quote uses. */
 export default function PriceListModal({ onClose }) {
   const [list, setList] = useState(null);
+  const [bookingUrl, setBookingUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { base44.functions.invoke("healthCheckAdmin", { action: "price_list" }).then(r => setList(r.data.price_list)).catch(e => setError(errOf(e))); }, []);
+  useEffect(() => { base44.functions.invoke("healthCheckAdmin", { action: "price_list" }).then(r => { setList(r.data.price_list); setBookingUrl(r.data.booking_url || ""); }).catch(e => setError(errOf(e))); }, []);
   const save = async () => {
     setBusy(true); setError("");
-    try { await base44.functions.invoke("healthCheckAdmin", { action: "save_price_list", price_list: list }); onClose(); } catch (e) { setError(errOf(e)); }
+    try { await base44.functions.invoke("healthCheckAdmin", { action: "save_price_list", price_list: list, booking_url: bookingUrl }); onClose(); } catch (e) { setError(errOf(e)); }
     setBusy(false);
   };
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-border">
-          <h2 className="font-semibold">Cyber Essentials check: quote price list</h2>
+          <h2 className="font-semibold">Cyber Essentials check: booking link and quote prices</h2>
           <button onClick={onClose}><X className="h-4 w-4" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {!list ? <Loader2 className="h-4 w-4 animate-spin" /> : (
             <>
+              <div className="border-b border-border pb-3">
+                <p className="text-xs font-semibold text-muted-foreground mb-2">Booking link on the result page and email</p>
+                <Input className="h-8 text-sm" placeholder="https://… (Calendly, Microsoft Bookings, etc.)" value={bookingUrl} onChange={e => setBookingUrl(e.target.value)} />
+                <p className="text-[11px] text-muted-foreground mt-1">Shown as "Book your free call". Leave blank to show your company phone number instead.</p>
+              </div>
               <div>
                 <p className="text-xs font-semibold text-muted-foreground mb-2">Managed service (quantity = computers, or staff)</p>
                 <Row item={list.managed} unit="per user per month" onChange={v => setList(l => ({ ...l, managed: { ...l.managed, ...v } }))} />
