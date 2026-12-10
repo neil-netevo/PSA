@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { companyFor, companyFrom } from '../../shared/company.ts';
 import { ukParts, ukDay } from '../../shared/sendTimes.ts';
 import { salesReport, salesReportHtml } from '../../shared/pipeline.ts';
+import { loadAssistant, weeklyLearning } from '../../shared/salesAssistant.ts';
 
 async function loadFinancialYearConfig(base44) {
   try {
@@ -169,7 +170,9 @@ Deno.serve(async (req) => {
           reportLabel = 'Sales weekly';
           const r = await salesReport(base44.asServiceRole.entities, today);
           subject = `Sales weekly — ${todayStr} — won ${r.month_to_date.won} this month`;
-          fullHtml = salesReportHtml(r, (Deno.env.get('APP_URL') || '').replace(/\/$/, ''));
+          // Spec 7: Claude's "what's working" paragraph (numbers only from the data; plain rules if Claude is unavailable or capped).
+          const learning = await weeklyLearning(base44.asServiceRole.entities, { settings: await loadAssistant(base44.asServiceRole.entities) }).catch(() => null);
+          fullHtml = salesReportHtml(r, (Deno.env.get('APP_URL') || '').replace(/\/$/, ''), learning?.paragraph || '');
         } else if (schedule.report_type === 'security_backup') {
           reportLabel = 'Security & Backup Report';
           subject = `${reportLabel} — ${todayStr}`;

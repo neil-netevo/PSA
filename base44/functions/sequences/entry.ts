@@ -9,6 +9,8 @@ import {
   enrolBlock, enrolClient, engagementAlert, liveEnrollments, normaliseSequence, onClientChangeForSequences, recordReply,
   runDue, sequenceResults, stopEnrollments,
 } from '../../shared/sequences.ts';
+import { loadAssistant, triageReply } from '../../shared/salesAssistant.ts';
+import { aiConfigured } from '../../shared/aiClient.ts';
 
 const SALES = ['admin', 'manager', 'sales'];
 const appUrl = () => (Deno.env.get('APP_URL') || '').replace(/\/$/, '');
@@ -181,7 +183,8 @@ Deno.serve(async (req) => {
       if (rep.status === 'matched') return fail('Already matched');
       const [send] = await db.CampaignSend.filter({ client_id: client.id, status: 'sent' }, '-sent_at', 1).catch(() => []);
       const r = await recordReply(db, client, { by: user.email, kind: 'reply', send, from: rep.from, subject: rep.subject, text: rep.text, message_id: rep.message_id, matched_by: 'manual', appUrl: appUrl(), replyId: rep.id });
-      return ok({ task_id: r.task.id });
+      const triage = aiConfigured() ? await triageReply(db, rep.id, { settings: await loadAssistant(db) }).catch(() => null) : null;
+      return ok({ task_id: r.task.id, triage });
     }
     if (action === 'ignore_reply') {
       await db.CampaignReply.update(body.reply_id, { status: 'ignored', handled_by: user.email });

@@ -1,0 +1,30 @@
+{
+  "name": "AIUsageLog",
+  "type": "object",
+  "properties": {
+    "at": { "type": "string", "format": "date-time", "title": "When" },
+    "job": { "type": "string", "title": "Job", "description": "opening_line, reply_triage, call_brief, weekly_learning" },
+    "essential": { "type": "boolean", "description": "Essential jobs (reply handling, call briefs) keep running when the monthly cap is reached" },
+    "client_id": { "type": "string" },
+    "related_id": { "type": "string", "description": "The reply, call list item or lead the call was about" },
+    "model": { "type": "string" },
+    "effort": { "type": "string" },
+    "prompt": { "type": "string", "description": "System prompt and prompt sent to Claude" },
+    "response": { "type": "string", "description": "Claude's JSON answer" },
+    "stop_reason": { "type": "string" },
+    "error": { "type": "string" },
+    "input_tokens": { "type": "number" },
+    "output_tokens": { "type": "number" },
+    "cache_read_tokens": { "type": "number" },
+    "cache_write_tokens": { "type": "number" },
+    "cost_usd": { "type": "number" },
+    "cost_gbp": { "type": "number" }
+  },
+  "required": ["at", "job"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

@@ -49,7 +49,9 @@
     "reject_reason": { "type": "string", "title": "Reject reason" },
     "rejected_by": { "type": "string" },
     "first_seen": { "type": "string", "title": "First in bulk file" },
-    "bulk_seen": { "type": "string", "title": "Last in bulk file" }
+    "bulk_seen": { "type": "string", "title": "Last in bulk file" },
+    "opening_line_suggestion": {"type": "string", "description": "Claude's suggested opening line (Spec 7), shown on the approval screen"},
+    "opening_line_trigger": {"type": "string", "description": "The trigger the suggestion was written for"}
   },
   "required": ["company_number", "company_name"],
   "rls": {

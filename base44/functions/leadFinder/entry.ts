@@ -106,7 +106,8 @@ Deno.serve(async (req) => {
     if (action === 'approve') {
       const ids = (body.ids || []).map(String).filter(Boolean);
       if (!ids.length) return fail('Tick the companies to approve');
-      return ok(await approve(db, ids, { by: user.email }));
+      const lines = body.opening_lines && typeof body.opening_lines === 'object' ? Object.fromEntries(Object.entries(body.opening_lines).map(([k, v]) => [String(k), String(v ?? '')])) : undefined;
+      return ok(await approve(db, ids, { by: user.email, opening_lines: lines }));
     }
     if (action === 'reject') {
       const ids = (body.ids || []).map(String).filter(Boolean);
