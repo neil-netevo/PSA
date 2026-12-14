@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { Webhook } from 'npm:svix@1';
 import { companyFor, companyFrom } from '../../shared/company.ts';
-import { inboundAddress, isAutomatedEmail } from '../../shared/inboundEmail.ts';
+import { customerAddressFor, inboundAddress, isAutomatedEmail } from '../../shared/inboundEmail.ts';
 import { nextTicketNumber } from '../../shared/ticketNumber.ts';
 import { handleInboundReply } from '../../shared/sequences.ts';
 
@@ -23,6 +23,8 @@ import { handleInboundReply } from '../../shared/sequences.ts';
  *    acknowledgement quoting the ticket number (so their replies land on it).
  * 3. No match → a new ticket under the client "Unknown" (created if missing). No
  *    acknowledgement, so spam doesn't get answered.
+ * Mail from one of our own addresses (the website contact form, or a customer email forwarded
+ *    by staff) is treated as from the customer inside it: Reply-To, then its Email/From lines.
  * Out-of-office replies, bounces and other automated mail never open tickets.
  * Every email raises a notification for all staff, matched or not.
  */
@@ -181,9 +183,13 @@ Deno.serve(async (req) => {
     const emailsIn = (v) => (String(v || '').match(EMAIL_RE) || []).map(x => x.toLowerCase());
     // a.b+tag@x → a.b@x, so "neil+psa@gmail.com" still matches "neil@gmail.com".
     const baseAddr = (e) => e.replace(/\+[^@]*@/, '@');
-    const senderEmail = emailsIn((from.match(/<(.+?)>/) || [null, from])[1])[0] || emailsIn(from)[0] || '';
-
     const emailBody = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
+    const fromAddress = emailsIn((from.match(/<(.+?)>/) || [null, from])[1])[0] || emailsIn(from)[0] || '';
+    // From one of our own addresses (website contact form, or forwarded by staff)? Then it's
+    // really from the customer named inside it, and that's who it's matched, logged and answered as.
+    const customerEmail = customerAddressFor(fromAddress, headers, emailBody);
+    const senderEmail = customerEmail || fromAddress;
+    if (customerEmail) console.log(`inbound email from ${fromAddress} treated as from ${customerEmail}`);
     const receivedAt = new Date().toISOString();
     const noteContent = `📧 Inbound Email from ${from}\nSubject: ${subject}\n\n${emailBody}`;
     const automated = isAutomatedEmail(from, subject, headers);

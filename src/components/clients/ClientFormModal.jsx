@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
-export default function ClientFormModal({ client, allClients = [], onClose, onSave, embedded = false, initialContacts }) {
+export default function ClientFormModal({ client, allClients = [], onClose, onSave, embedded = false, initialContacts, defaults = null }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [tab, setTab] = useState("details");
   const [form, setForm] = useState(client || {
@@ -17,7 +17,8 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     address_line1: "", address_line2: "", city: "", county: "", postcode: "", what3words: "", country: "UK", location: "",
     client_type: "Break/Fix", status: "Active", payment_terms: "Immediate", parent_client_id: "",
     sms_opt_in: false, email_opt_in: false, newsletter_opt_in: false, gdpr_consent: false,
-    archived: false, tax_rate: "", notes: "", custom_notes: ""
+    archived: false, tax_rate: "", notes: "", custom_notes: "",
+    ...(defaults || {}),   // e.g. filled in from the email that started a ticket
   });
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
