@@ -130,6 +130,10 @@ Deno.serve(async (req) => {
           // already counted (ThreatDown, or an earlier attempt). So a transfer link may cover the
           // plan's whole allowance, not just the free places.
           maxUses = maxUses ? Math.min(maxUses, u.allowed) : u.allowed;
+        } else if (u.allowed != null && u.left === 0 && body.reinstall === true && u.used > 0) {
+          // Plan full, but this is a reinstall on devices it already counts (a failed or broken
+          // install): the link covers at most that many PCs. A different PC would show as over the limit.
+          maxUses = maxUses ? Math.min(maxUses, u.used) : u.used;
         } else if (u.allowed != null) {
           if (u.left === 0) throw new Error(`${svc.plan_name} covers ${u.allowed} device${u.allowed === 1 ? '' : 's'} and all ${u.allowed} are in use (${u.devices.join(', ')}). Remove a device or move them to a bigger plan first.`);
           maxUses = maxUses ? Math.min(maxUses, u.left!) : u.left!;
