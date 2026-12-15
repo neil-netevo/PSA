@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
           if (!dep.queued_send_key) await db.AgentDeployment.update(dep.id, { queued_send_key: send_key });
           await db.ScheduledMessage.create({
             channel: 'email', send_after: qh.send_after, status: 'pending', queued_by: user?.email || 'system',
-            payload: { _target_function: 'agentDeploy', action: 'email', deployment_id: dep.id, to: to.join(', '), message: body.message || '', send_key, client_id: dep.client_id, subject: 'Install link' },
+            payload: { _target_function: 'agentDeploy', action: 'email', deployment_id: dep.id, to: to.join(', '), message: body.message || '', send_key, queued_by_name: user?.full_name || user?.email || '', client_id: dep.client_id, subject: 'Install link' },
           });
           return Response.json({ success: true, queued: true, send_after: qh.send_after, sent: [], to });
         }
@@ -197,6 +197,8 @@ Deno.serve(async (req) => {
       await db.AgentDeployment.update(dep.id, { sent_to: [dep.sent_to, ...to].filter(Boolean).join(', ').slice(0, 500) });
       await db.ClientCommsLog.create({
         client_id: dep.client_id, channel: 'Email', direction: 'Outbound', subject, body: html, sent_at: new Date().toISOString(),
+        recipient: to.join(', '), sent_by: user?.full_name || user?.email || String(body.queued_by_name || '') || 'system',
+        delivery_status: 'sent', delivered_at: new Date().toISOString(),
         related_entity_type: 'AgentDeployment', related_entity_id: dep.id, source: 'Agent deployment link',
       }).catch(() => {});
       return Response.json({ success: true, sent: to });

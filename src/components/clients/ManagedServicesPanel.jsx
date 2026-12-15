@@ -507,7 +507,7 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
                   )}
                   {st.key === "install" && st.status === "done" && (plan?.netlock || plan?.threatdown) && (
                     <>
-                      <button className="text-xs text-primary hover:underline" onClick={() => setModal("email")}>{reinstallInfo(service) ? "Reinstall (email link)" : "Install on more devices"}</button>
+                      <button className="text-xs text-primary hover:underline" onClick={() => setModal("email")}>{reinstallInfo(service) ? "Reinstall (email link)" : "Install on more devices or reinstall"}</button>
                       <button className="text-xs text-primary hover:underline ml-2" onClick={() => setModal("usb")}>{reinstallInfo(service) ? "Reinstall (USB)" : "Save to USB"}</button>
                     </>
                   )}
