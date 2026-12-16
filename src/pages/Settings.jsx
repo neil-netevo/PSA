@@ -18,6 +18,7 @@ import PushSettings from "@/components/settings/PushSettings";
 import TravelSettings from "@/components/settings/TravelSettings";
 import SalesTargetsSettings from "@/components/settings/SalesTargetsSettings";
 import LeadFinderSettings from "@/components/settings/LeadFinderSettings";
+import SalesAssistantSettings from "@/components/settings/SalesAssistantSettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
 import CannedReplyManager from "@/components/settings/CannedReplyManager";
@@ -42,7 +43,7 @@ import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
 import { MODULES, useModules } from "@/lib/modules";
-import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Gauge, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car, Target } from "lucide-react";
+import { Sparkles, Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Gauge, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -146,6 +147,7 @@ export default function Settings() {
 
     { group: "Sales & Billing", key: "sales_targets", label: "Sales Targets", icon: Target },
     { group: "Sales & Billing", key: "lead_finder", label: "Lead Finder", icon: Search },
+    { group: "Sales & Billing", key: "sales_assistant", label: "Sales Assistant", icon: Sparkles },
     { group: "Sales & Billing", key: "payment_methods", label: "Payment Methods", icon: CreditCard },
     { group: "Sales & Billing", key: "payment_terms", label: "Payment Terms", icon: CalendarClock },
     { group: "Sales & Billing", key: "product_types", label: "Product Types", icon: Package },
@@ -291,6 +293,10 @@ export default function Settings() {
 
         {tab === "lead_finder" && (
           <LeadFinderSettings />
+        )}
+
+        {tab === "sales_assistant" && (
+          <SalesAssistantSettings />
         )}
 
         {tab === "payment_methods" && (

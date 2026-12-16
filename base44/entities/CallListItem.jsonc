@@ -1,0 +1,35 @@
+{
+  "name": "CallListItem",
+  "type": "object",
+  "properties": {
+    "date": { "type": "string", "format": "date", "title": "Call block date" },
+    "position": { "type": "number" },
+    "client_id": { "type": "string" },
+    "client_name": { "type": "string" },
+    "phone": { "type": "string" },
+    "reason": { "type": "string", "enum": ["health_check", "interested", "engagement", "proposal", "stale", "hot_trigger"] },
+    "reason_label": { "type": "string" },
+    "why": { "type": "string" },
+    "task_id": { "type": "string", "description": "The CRM task this call answers, if any" },
+    "attempts": { "type": "number", "description": "Earlier tries with no answer" },
+    "carried_from": { "type": "string", "description": "The earlier no-answer item this one follows" },
+    "carried": { "type": "boolean", "description": "Put on a later list after no answer" },
+    "brief": { "type": "object", "description": "call_type, why_now, what_they_have_seen, opener, questions, likely_objection, goal" },
+    "brief_status": { "type": "string", "enum": ["pending", "done"] },
+    "outcome": { "type": "string", "enum": ["Booked", "Call back", "Not now", "Not interested", "Wrong person", "No answer", "Voicemail left"] },
+    "outcome_at": { "type": "string", "format": "date-time" },
+    "outcome_by": { "type": "string" },
+    "outcome_note": { "type": "string" },
+    "meeting_at": { "type": "string", "format": "date-time" },
+    "call_back_on": { "type": "string", "format": "date" },
+    "voicemail_email": { "type": "object" },
+    "voicemail_sent_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["date", "client_id"],
+  "rls": {
+    "create": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "update": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "delete": { "user_condition": { "role": ["admin", "manager", "sales"] } }
+  }
+}

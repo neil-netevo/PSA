@@ -23,7 +23,10 @@
     "replied_at": { "type": "string", "format": "date-time" },
     "paused_at": { "type": "string", "format": "date-time" },
     "ended_at": { "type": "string", "format": "date-time" },
-    "ended_by": { "type": "string" }
+    "ended_by": { "type": "string" },
+    "opening_line": {"type": "string", "description": "The approved opening line when enrolled"},
+    "aftercare_at": {"type": "string", "format": "date-time", "description": "When the daily rules looked at this completed enrolment"},
+    "aftercare": {"type": "string"}
   },
   "required": ["sequence_id", "client_id", "status"],
   "rls": {

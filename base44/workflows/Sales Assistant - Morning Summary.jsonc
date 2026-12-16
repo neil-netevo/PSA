@@ -1,0 +1,41 @@
+{
+  "name": "Sales Assistant - Morning Summary",
+  "description": "Every day at 07:00 UK: a short email with replies waiting for approval, calls on today's list, meetings this week, proposals out and replies the assistant could not classify.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "recurring",
+      "cron_expression": "0 7 * * *",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "events": [],
+      "timezone": "Europe/London",
+      "one_time_date": null,
+      "ends_type": "never"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sales_assistant_morning_summary",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "salesAssistant",
+            "args": {
+              "action": "morning_summary"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

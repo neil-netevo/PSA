@@ -81,7 +81,8 @@
     "post_id": {
       "type": "string",
       "title": "Post"
-    }
+    },
+    "starter_code": {"type": "string", "description": "Which starter email this was loaded from (A1, B2, ...)"}
   },
   "required": [
     "name",

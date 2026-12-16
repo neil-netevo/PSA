@@ -1,0 +1,41 @@
+{
+  "name": "Sales Assistant - Call List Email",
+  "description": "At 07:30 UK on call-block days (Settings, Sales assistant; Tuesday and Thursday by default): today's call list as a printable email.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "schedule_mode": "recurring",
+      "cron_expression": "30 7 * * *",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "events": [],
+      "timezone": "Europe/London",
+      "one_time_date": null,
+      "ends_type": "never"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sales_assistant_call_list_email",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "salesAssistant",
+            "args": {
+              "action": "call_list_email"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

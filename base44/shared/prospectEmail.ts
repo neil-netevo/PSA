@@ -26,7 +26,7 @@ export function ceCheckLink(base: string) {
   return `${String(base || 'https://portal.netevo.co.uk').replace(/\/$/, '')}/cyber-essentials-check`;
 }
 
-/** Merge fields for a prospect email. `opening_line` is Spec 7's approved personal line (blank until then). */
+/** Merge fields for a prospect email. `opening_line` is Spec 7's approved personal line (blank until approved). */
 export function prospectVars(client: any, base: string): Record<string, string> {
   const first = String(client?.first_name || '').trim();
   return {
@@ -34,7 +34,8 @@ export function prospectVars(client: any, base: string): Record<string, string> 
     company: tidy(client?.company_name) || 'your firm',
     town: titleTown(client?.city) || 'Staffordshire',
     nearby_line: nearbyLine(client?.distance_miles),
-    opening_line: '', // Spec 7 fills this with the approved personal line; its empty paragraph is dropped until then
+    // Only a line Neil approved; a draft (or none) leaves it blank and its empty paragraph is dropped.
+    opening_line: client?.opening_line_status === 'approved' ? String(client?.opening_line || '').trim() : '',
     ce_check_link: ceCheckLink(base),
   };
 }
