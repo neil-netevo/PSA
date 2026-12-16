@@ -328,6 +328,9 @@
       "title": "Lead source",
       "enum": ["Outbound", "Health Check", "Referral", "Partner", "Event", "Inbound call", "Website", "Other"]
     },
+    "facebook_url": { "type": "string", "title": "Facebook page" },
+    "linkedin_url": { "type": "string", "title": "LinkedIn page" },
+    "contact_sources": { "type": "object", "title": "Where contact details came from", "description": "Per field (website, phone, email, facebook_url, linkedin_url): value, source, source_url, checked_at, saved_at, saved_by. Set by Lead Finder → Contact check." },
     "last_trigger": { "type": "string", "title": "Last trigger", "description": "e.g. New director, Moved premises" },
     "last_trigger_at": { "type": "string", "format": "date", "title": "Last trigger date" },
     "current_it_provider": { "type": "string", "title": "Current IT provider" },

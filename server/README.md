@@ -149,6 +149,23 @@ customers only ever deal with one number. Set up in **Settings → Phone, SMS & 
 
 Test against a mock gateway: `server/tests/phone.mjs`.
 
+## Lead Finder contact check (website, phone, email, social pages)
+
+Lead Finder → **Contact check** lists only the prospects whose website, phone, email, Facebook or
+LinkedIn page found online differs from the PSA, or is missing from it. Tick what to use, then
+**Use found** (saved on the client with the page it came from, in `contact_sources`) or **Keep PSA**.
+
+- Where details come from: the company's own website (home page plus up to 3 contact/about pages,
+  robots.txt respected, one request at a time). No website on file → it tries domains from the name
+  (allett.co.uk) and keeps one only if it shows the company number, postcode or town; then an AI web
+  search if `ANTHROPIC_API_KEY` is set (`CONTACT_CHECK_WEB_SEARCH=off` turns that off).
+- Companies House (`COMPANIES_HOUSE_API_KEY`) adds company status and registered office notes; it has
+  no phone, email or website.
+- Facebook and LinkedIn are never fetched (their terms forbid scraping): their links come from the
+  company's site or the web search.
+- Runs: new prospects a few at a time in the hourly "Lead Finder - Refresh", everyone again after
+  30 days, or **Check all prospects** (about a minute each). The server needs outbound HTTPS to the web.
+
 ## Updating
 
 ```bash
