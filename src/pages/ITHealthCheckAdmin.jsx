@@ -73,7 +73,7 @@ export default function ITHealthCheckAdmin() {
           {[["all", "All"], ["it", "IT Health Check"], ["ce", "Cyber Essentials"]].map(([k, l]) => (
             <button key={k} onClick={() => setKind(k)} className={`text-xs px-2.5 py-1 rounded ${kind === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{l}</button>
           ))}
-          {["admin", "manager"].includes(user?.role) && <Button size="sm" variant="outline" className="h-7 text-xs ml-auto" onClick={() => setPrices(true)}>Cyber Essentials quote prices</Button>}
+          {["admin", "manager"].includes(user?.role) && <Button size="sm" variant="outline" className="h-7 text-xs ml-auto" onClick={() => setPrices(true)}>Cyber Essentials booking link and prices</Button>}
         </div>
         {prices && <PriceListModal onClose={() => setPrices(false)} />}
       </div>
