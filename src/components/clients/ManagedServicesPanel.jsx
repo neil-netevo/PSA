@@ -132,7 +132,7 @@ export function AddServiceModal({ client, plans, onClose, onAdded }) {
       )}
       <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
         <p className="font-medium text-foreground">What happens now</p>
-        <p>{plan.kind === "managed" ? "The client becomes a Managed Services client, " : ""}{plan.netlock ? "their NetLock tenant is created or found, " : ""}{plan.threatdown ? "their ThreatDown site is linked, " : ""}{plan.contract_template_id ? "a draft contract is made, " : ""}{plan.kind === "managed" && Number(price) > 0 && plan.frequency !== "None" ? "and a billing schedule is made but left switched off for you to check." : "and the setup checklist is shown."}</p>
+        <p>{plan.kind === "managed" ? "The client becomes a Managed Services client, " : ""}{plan.netlock ? "their NetLock tenant is created or found, " : ""}{plan.threatdown ? "their ThreatDown site is found and linked (if they haven't got one, the checklist has a button to create it), " : ""}{plan.contract_template_id ? "a draft contract is made, " : ""}{plan.kind === "managed" && Number(price) > 0 && plan.frequency !== "None" ? "and a billing schedule is made but left switched off for you to check." : "and the setup checklist is shown."}</p>
         <p>Nothing is sent to the client until you choose to email the install link.</p>
       </div>
       {err && <p className="text-sm text-red-600">{err}</p>}
@@ -443,6 +443,28 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
     } catch (e) { setMsg(errMsg(e)); }
     setBusy("");
   };
+  // Create the client's ThreatDown site (named after the client), link it and add the plan's products.
+  const createTdSite = async () => {
+    setBusy("threatdown"); setMsg("");
+    try {
+      const p = await call({ action: "threatdown_create_site", service_id: service.id, preview: true });
+      const what = [...p.products, ...(p.servers ? ["cover for servers"] : [])];
+      const lines = [
+        `Create ThreatDown site "${p.name}"`,
+        `Contact: ${p.contact} (${p.email})`,
+        `Owner: ${p.owners.join(", ")}`,
+        "",
+        what.length ? `Then add: ${what.join(", ")} for ${p.seats} device${p.seats === 1 ? "" : "s"}, paid, usage-billed. ThreatDown bills you for this site.` : "No products are added (the plan has none ticked).",
+        ...(p.similar.length ? ["", `Similar sites already in OneView: ${p.similar.join(", ")}. If one of these is this client, press Cancel and link it in Settings → Integrations → ThreatDown instead.`] : []),
+      ];
+      if (confirm(lines.join("\n"))) {
+        const r = await call({ action: "threatdown_create_site", service_id: service.id });
+        onChange(r.service);
+        setMsg(r.product_error ? `Site "${r.site}" created and linked, but the products weren't added: ${r.product_error}` : `Site "${r.site}" created and linked${r.added.length ? `; added ${r.added.join(", ")}` : ""}.`);
+      }
+    } catch (e) { setMsg(errMsg(e)); }
+    setBusy("");
+  };
   const act = async (label, payload) => {
     setBusy(label); setMsg("");
     try { const r = await call(payload); onChange(r.service); } catch (e) { setMsg(errMsg(e)); }
@@ -520,6 +542,9 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
                   )}
                   {st.key === "billing" && service.recurring_schedule_id && <Link to="/recurring" className="text-xs text-primary hover:underline">Open billing</Link>}
                   {st.key === "contract" && service.contract_id && <Link to="/contracts" className="text-xs text-primary hover:underline">Open contracts</Link>}
+                  {st.key === "threatdown" && st.status === "action" && st.td_create && canManage && (
+                    <Button size="sm" className="h-7 text-xs" disabled={!!busy} onClick={createTdSite}>Create ThreatDown site</Button>
+                  )}
                   {st.key === "threatdown" && st.status === "action" && !st.td_missing && <Link to="/settings" className="text-xs text-primary hover:underline">Settings → Integrations</Link>}
                   {st.key === "threatdown" && st.status === "action" && st.td_missing && canManage && (
                     <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!busy} onClick={addTdProducts}>Add to ThreatDown site</Button>

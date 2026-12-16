@@ -8,6 +8,7 @@
 //          | essentials_policy | monitoring_catalogue | starter_sensors | set_policy
 //          | payg_for_ticket | payg_charge | payg_skip | renew | change_plan | cancel_scheduled | daily
 //          | threatdown_products (preview / apply the plan's ThreatDown products on the client's site) | device_usage
+//          | threatdown_create_site (preview / create the client's OneView site, link it, add the plan's products)
 // Entity triggers: Invoice / Sale saved as Paid with a plan product on it → the plan is set up for the client.
 //                  Ticket resolved for a pay-as-you-go client → its time is charged (credit) or invoiced.
 // Scheduled (daily): renewals coming up are flagged, and ends / plan changes booked for the renewal date happen.
@@ -15,7 +16,7 @@ import { fillContract } from '../../shared/contractDoc.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGetAll, apiPost } from '../../shared/netlockApi.ts';
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
-import { isConfigured as tdConfigured, listSites } from '../../shared/threatdownApi.ts';
+import { createSite, isConfigured as tdConfigured, listSites, nameScore, siteOwners } from '../../shared/threatdownApi.ts';
 import { addMonths, hasMonitoring, KIND_LABEL, overallStatus, planOf, renewalDate, STEP_LABEL, stepsFor } from '../../shared/servicePlans.ts';
 import { chargeAmount, chargeMinutes, creditLeft, fmtMinutes, nextInvoiceNumber, openCredits, round2, takeCredit } from '../../shared/payg.ts';
 import { lineRate, vatFromCompany } from '../../shared/vat.ts';
@@ -69,6 +70,14 @@ Deno.serve(async (req) => {
     for (const r of rows) if (r.hostname && (!latest[r.hostname] || String(r.at) > String(latest[r.hostname].at))) latest[r.hostname] = r;
     return Object.values(latest);
   };
+  // The OneView site name for a client: the company, or the person for home clients.
+  const tdSiteName = (c: any) => String(c.company_name || `${c.first_name || ''} ${c.last_name || ''}`).replace(/\s+/g, ' ').trim();
+  // Sites with a similar name that no other client is linked to (so a new site isn't a duplicate).
+  const similarTdSites = async (client: any, sites: any[]) => {
+    const used = new Set((await db.Client.list('-created_date', 5000)).filter((c: any) => c.threatdown_site_id && c.id !== client.id).map((c: any) => String(c.threatdown_site_id)));
+    return sites.filter((s: any) => !used.has(String(s.id)) && nameScore(s.name, tdSiteName(client)) >= 0.5)
+      .sort((a: any, b: any) => nameScore(b.name, tdSiteName(client)) - nameScore(a.name, tdSiteName(client)));
+  };
   // ThreatDown site found: does it have the products the plan includes? (Adding them is a button.)
   const tdProductsStep = async (client: any, plan: any, prefix = '') => {
     const name = `Site "${client.threatdown_site_name || client.threatdown_site_id}"`;
@@ -88,7 +97,7 @@ Deno.serve(async (req) => {
   const runStep = async (svc: any, key: string, client: any, product: any) => {
     const plan = planOf(product);
     const upd: any = {};
-    let r: { status: string; detail: string };
+    let r: { status: string; detail: string; [extra: string]: any };
     switch (key) {
       case 'client': {
         const changes: any = {};
@@ -125,16 +134,19 @@ Deno.serve(async (req) => {
         break;
       }
       case 'threatdown': {
-        if (client.threatdown_site_id) { r = await tdProductsStep(client, plan); break; }
-        if (!tdConfigured()) { r = { status: 'action', detail: 'ThreatDown is not connected on the server.' }; break; }
-        const name = String(client.company_name || '').trim().toLowerCase();
-        const site = name ? (await listSites()).find((s: any) => String(s.name || '').trim().toLowerCase() === name) : null;
+        // td_create (show "Create ThreatDown site") is always set, so an old true doesn't linger on the step.
+        if (client.threatdown_site_id) { r = { ...(await tdProductsStep(client, plan)), td_create: false }; break; }
+        if (!tdConfigured()) { r = { status: 'action', detail: 'ThreatDown is not connected on the server.', td_create: false, td_missing: null }; break; }
+        const name = tdSiteName(client).toLowerCase();
+        const sites = await listSites();
+        const site = name ? sites.find((s: any) => String(s.name || '').trim().toLowerCase() === name) : null;
         if (site) {
           await db.Client.update(client.id, { threatdown_site_id: String(site.id), threatdown_site_name: site.name });
           Object.assign(client, { threatdown_site_id: String(site.id), threatdown_site_name: site.name });
-          r = await tdProductsStep(client, plan, `Matched to site "${site.name}"`);
+          r = { ...(await tdProductsStep(client, plan, `Matched to site "${site.name}"`)), td_create: false };
         } else {
-          r = { status: 'action', detail: 'No ThreatDown site with this name. Create it in ThreatDown OneView, then link it in Settings → Integrations → ThreatDown and press Retry.' };
+          const similar = await similarTdSites(client, sites);
+          r = { status: 'action', td_create: true, td_missing: null, detail: `No ThreatDown site for this client yet. Create it here${similar.length ? `, or if it's "${similar[0].name}" link that in Settings → Integrations → ThreatDown and press Retry` : ''}.` };
         }
         break;
       }
@@ -760,6 +772,48 @@ Deno.serve(async (req) => {
       await db.AuditLog.create({ action: 'update', entity_type: 'ClientService', entity_id: svc.id, changed_by: user.email, changed_at: new Date().toISOString(),
         summary: `ThreatDown site ${client.threatdown_site_name || client.threatdown_site_id}: added ${added.join(', ') || 'nothing new'} for ${svc.plan_name}` }).catch(() => {});
       return Response.json({ added, service: await runSteps(svc, 'threatdown') });
+    }
+
+    // Create the client's OneView site, link it, and put the plan's products on it. preview → what would happen.
+    if (body.action === 'threatdown_create_site') {
+      if (!MANAGERS.includes(user.role)) return Response.json({ error: 'Only admins and managers can create ThreatDown sites' }, { status: 403 });
+      if (!tdConfigured()) throw new Error('ThreatDown is not connected on the server.');
+      const svc = await loadService();
+      const [client, product] = await Promise.all([one('Client', svc.client_id), one('Product', svc.product_id)]);
+      if (!client) throw new Error('Client not found');
+      const plan = planOf(product);
+      if (!plan.threatdown) throw new Error('This plan does not include ThreatDown.');
+      if (client.threatdown_site_id) throw new Error(`This client is already linked to ThreatDown site "${client.threatdown_site_name || client.threatdown_site_id}".`);
+      const name = tdSiteName(client);
+      if (!name) throw new Error('Give the client a name first.');
+      const email = String(client.email || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Add the client's email address first: ThreatDown needs a contact for the site.");
+      const words = name.split(' ');
+      const firstname = String(client.first_name || '').trim() || words[0];
+      const lastname = String(client.last_name || '').trim() || words.slice(1).join(' ') || words[0];
+      const sites = await listSites();
+      const owners = siteOwners(sites);
+      if (!owners.length) throw new Error('No site owner found. Set THREATDOWN_SITE_OWNER in .env to your OneView login email.');
+      const exact = sites.find((s: any) => String(s.name || '').trim().toLowerCase() === name.toLowerCase());
+      if (exact) throw new Error(`A ThreatDown site called "${exact.name}" already exists. Press Retry on the ThreatDown step to link it.`);
+      const seats = plan.per === 'device' ? Number(svc.quantity || 1) : 1;
+      const products = plan.threatdown_products.filter((x: string) => !(x === 'ep' && plan.threatdown_products.includes('edr'))).map(tdLabel);
+      if (body.preview) {
+        const similar = await similarTdSites(client, sites);
+        return Response.json({ name, contact: `${firstname} ${lastname}`, email, owners, seats, products, servers: plan.threatdown_servers, similar: similar.slice(0, 3).map((s: any) => s.name) });
+      }
+      const site = await createSite({ company_name: name, firstname, lastname, email, account_owner: owners });
+      await db.Client.update(client.id, { threatdown_site_id: site.id, threatdown_site_name: site.name || name });
+      let added: string[] = [], productError = '';
+      if (plan.threatdown_products.length) {
+        try {
+          const x: any = await applyProducts(site.id, plan.threatdown_products, seats, plan.threatdown_servers);
+          added = (x.after || []).filter((id: string) => !x.before.includes(id)).map(tdLabel);
+        } catch (e) { productError = (e as Error).message; }
+      }
+      await db.AuditLog.create({ action: 'create', entity_type: 'ClientService', entity_id: svc.id, changed_by: user.email, changed_at: new Date().toISOString(),
+        summary: `ThreatDown site "${site.name || name}" created for ${svc.plan_name}${added.length ? `; added ${added.join(', ')}` : ''}${productError ? `; products not added: ${productError}` : ''}` }).catch(() => {});
+      return Response.json({ site: site.name || name, added, product_error: productError, service: await runSteps(svc, 'threatdown') });
     }
 
     // ── Renewals panel
