@@ -131,7 +131,8 @@ Deno.serve(async (req) => {
       for (const c of clients) {
         const why = enrolBlock(c, live.filter((e: any) => e.client_id === c.id));
         if (why) {
-          const key = why.startsWith('Already in') ? 'Already in a sequence' : why.startsWith('Legal form') ? 'Prospect not Ltd, LLP or PLC' : why;
+          // Group by the consent reason from emailConsent ("Sole trader without opt-in", "Legal form unknown" …).
+          const key = why.startsWith('Already in') ? 'Already in a sequence' : why.replace(/^Can't be sent marketing email: /, '');
           skipped[key] = (skipped[key] || 0) + 1;
           if (examples.length < 30) examples.push({ id: c.id, name: c.company_name, reason: why });
         } else ready.push(c);
