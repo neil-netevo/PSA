@@ -7,6 +7,9 @@ import {
   approve, reject, needsContact, contactAdded, mondayTask, list, counts, learning, DEFAULT_SETTINGS, FACTOR_LABELS, SEGMENT_ORDER,
 } from '../../shared/leadFinder.ts';
 import { ukDay } from '../../shared/sendTimes.ts';
+import {
+  WebReader, runCheck, dueForContactCheck, differences, applyFound, keepStored, contactCheckCounts, searchPrompt, SEARCH_SCHEMA,
+} from '../../shared/contactFinder.ts';
 
 const STATE_KEY = 'lead_finder_state';
 const SALES = ['admin', 'manager', 'sales'];
@@ -24,6 +27,50 @@ async function setState(db: any, patch: any) {
   if (row) await db.AppSetting.update(row.id, { value: JSON.stringify(next) });
   else await db.AppSetting.create({ category: 'sales', key: STATE_KEY, value: JSON.stringify(next) });
   return next;
+}
+
+// ── Contact check (website, phone, email, social pages) ──
+const webSearchOn = () => !!(Deno.env.get('ANTHROPIC_API_KEY') || '').trim() && (Deno.env.get('CONTACT_CHECK_WEB_SEARCH') || 'on').toLowerCase() !== 'off';
+function contactDeps(sr: any) {
+  const key = chKey();
+  return {
+    reader: new WebReader(),
+    ch: key ? new CompaniesHouse(key) : null,
+    search: webSearchOn() ? async (c: any) => await sr.integrations.Core.InvokeLLM({ prompt: searchPrompt(c), add_context_from_internet: true, response_json_schema: SEARCH_SCHEMA }) : null,
+  };
+}
+let contactRun: Promise<any> | null = null;
+/** Check prospects one at a time until the list or the time runs out. */
+async function runContactChecks(db: any, sr: any, opts: { all?: boolean; minutes?: number; max?: number } = {}) {
+  const deadline = Date.now() + (opts.minutes ?? 8) * 60_000;
+  const deps = contactDeps(sr);
+  let checked = 0, differ = 0, errors = 0;
+  const due = (await dueForContactCheck(db, new Date(), { all: opts.all })).slice(0, opts.max ?? 1000);
+  for (const c of due) {
+    if (Date.now() > deadline) break;
+    deps.reader = new WebReader(); // fresh robots.txt cache per company
+    const r = await runCheck(db, c, deps);
+    checked++;
+    if (r.status === 'Differences') differ++;
+    if (r.status === 'Error') errors++;
+  }
+  return { checked, differences: differ, errors, remaining: Math.max(0, due.length - checked) };
+}
+function startContactRun(db: any, sr: any, all: boolean) {
+  if (contactRun) return { already_running: true };
+  contactRun = (async () => {
+    await setState(db, { contact_running: true, contact_started_at: new Date().toISOString(), contact_error: null });
+    try {
+      const r = await runContactChecks(db, sr, { all, minutes: 120 });
+      await setState(db, { contact_running: false, contact_last: { ...r, finished_at: new Date().toISOString() } });
+      return r;
+    } catch (e) {
+      await setState(db, { contact_running: false, contact_error: (e as Error).message });
+      throw e;
+    } finally { contactRun = null; }
+  })();
+  contactRun.catch((e) => console.error('contact check:', (e as Error).message));
+  return { started: true };
 }
 
 let importing: Promise<any> | null = null;
@@ -73,12 +120,14 @@ Deno.serve(async (req) => {
         if (date && date !== state.bulk_date) { out.import = await runImport(db).catch((e) => ({ error: (e as Error).message })); return ok(out); }
       }
       if (state.rescored !== today) { out.rescore = await reopenAndRescore(db); await setState(db, { rescored: today }); }
+      // New and month-old prospects: contact check, a few each hour (skipped while a manual run is going).
+      if (!contactRun) out.contacts = await runContactChecks(db, sr, { minutes: 2, max: 10 }).catch((e) => ({ error: (e as Error).message }));
       // Weekly trigger and accounts checks, a slice at a time inside the rate limit (and the 10-minute step limit).
       const key = chKey();
       if (!key) return ok({ ...out, checks: 'skipped: COMPANIES_HOUSE_API_KEY is not set' });
       const ch = new CompaniesHouse(key);
       const s = await loadSettings(db);
-      const deadline = Date.now() + 8 * 60_000;
+      const deadline = Date.now() + 6 * 60_000;
       let checked = 0, errors = 0; let lastError = '';
       for (const row of await dueForCheck(db)) {
         if (Date.now() > deadline) break;
@@ -95,7 +144,7 @@ Deno.serve(async (req) => {
 
     if (action === 'status') {
       const { state } = await getState(db);
-      return ok({ state, counts: await counts(db), api_key: !!chKey(), importing: !!importing });
+      return ok({ state, counts: await counts(db), api_key: !!chKey(), importing: !!importing, contact_running: !!contactRun });
     }
     if (action === 'import') {
       if (!manager) return fail('Only admins and managers can run the import', 403);
@@ -124,6 +173,30 @@ Deno.serve(async (req) => {
       await base44.entities.Client.update(c.id, patch);
       const started = await contactAdded(db, { ...c, ...patch });
       return ok({ client: { ...c, ...patch }, sequence_tag: started?.tag || null });
+    }
+    // Contact check: only the prospects whose website, phone, email or social pages differ from the PSA.
+    if (action === 'contact_differences') {
+      const { state } = await getState(db);
+      return ok({ rows: await differences(db), counts: await contactCheckCounts(db), running: !!contactRun, last: state.contact_last || null, error: state.contact_error || null, web_search: webSearchOn(), api_key: !!chKey() });
+    }
+    if (action === 'contact_check') {
+      if (body.client_id) {
+        const [c] = await db.Client.filter({ id: String(body.client_id) });
+        if (!c) return fail('Client not found', 404);
+        return ok({ check: await runCheck(db, c, contactDeps(sr)) });
+      }
+      if (!manager) return fail('Only admins and managers can check every prospect', 403);
+      return ok(startContactRun(db, sr, body.all !== false));
+    }
+    if (action === 'contact_apply' || action === 'contact_keep') {
+      const id = String(body.check_id || '');
+      const fields = (body.fields || []).map(String).filter(Boolean);
+      if (!id || !fields.length) return fail('Choose the details to update');
+      if (action === 'contact_keep') return ok(await keepStored(db, id, fields));
+      // Saved through the person's own access, like the other edits; the Client trigger starts a sequence for a new email.
+      const r = await applyFound({ ContactCheck: db.ContactCheck, Client: { filter: db.Client.filter.bind(db.Client), update: base44.entities.Client.update.bind(base44.entities.Client) } }, id, fields, user.email);
+      const started = r.client ? await contactAdded(db, r.client).catch(() => null) : null;
+      return ok({ updated: r.updated, sequence_tag: started?.tag || null });
     }
     if (action === 'settings') return ok({ settings: await loadSettings(db), defaults: DEFAULT_SETTINGS, factors: FACTOR_LABELS, segments: SEGMENT_ORDER });
     if (action === 'save_settings') {
