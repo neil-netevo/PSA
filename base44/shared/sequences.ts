@@ -496,6 +496,14 @@ export async function handleInboundReply(db: any, mail: {
     if (!send) return { handled: false };
     matched_by = 'sender';
   }
+  if (!send && token && mail.senderEmail) {
+    // It went to the replies address but the token is unknown (mangled, or an old send): it's still
+    // a campaign reply, so fall back to the latest campaign email we sent to this address in 90 days.
+    const since = new Date(now.getTime() - 90 * DAY).toISOString();
+    const sends = await db.CampaignSend.filter({ recipient_email: { $in: [mail.senderEmail, mail.senderEmail.toLowerCase()] }, created_date: { $gte: since } }, '-created_date', 50).catch(() => []);
+    send = sends.find((s: any) => ['sent', 'bounced', 'complained'].includes(s.status)) || null;
+    if (send) matched_by = 'sender';
+  }
   const automated = isAutomatedEmail(mail.from, mail.subject, mail.headers || {});
   const text = String(mail.text || '');
   const [client] = send ? await db.Client.filter({ id: send.client_id }) : [];

@@ -109,6 +109,24 @@ Everyone then sets a new password with **Forgot password?** on the login page. P
    - Phone system: `https://portal.netevo.co.uk/functions/incomingCall?secret=…`
 3. The internet-facing parts go through the Cloudflare Tunnel (build guide, Reverse proxy section). Set `PUBLIC_HOSTS=portal.netevo.co.uk` in `.env`. That host then serves only the customer portal, quote view, ticket status, health check, their functions and the webhooks. Staff screens stay LAN or Tailscale only.
 
+## Campaign reply capture
+
+Replies to campaign and sequence emails stop the sequence, move a prospect to Engaged and make a
+follow-up task (Campaigns → Replies lists them). Each marketing email can carry a Reply-To with its own
+token, so every reply is matched to the exact email it answers:
+
+1. In Resend, **Receiving → add a domain** on a subdomain that has no mailboxes, e.g. `reply.netevo.co.uk`,
+   and add the MX record Resend shows for it. Using a subdomain leaves netevo.co.uk's own mail (Microsoft 365) untouched.
+   Resend receives every address on that domain, so `replies+<token>@reply.netevo.co.uk` arrives with its token intact.
+2. Add an `email.received` webhook pointing at `https://portal.netevo.co.uk/functions/receiveInboundEmail`
+   (the same one psa@ mail uses), and put its signing secret in `RESEND_WEBHOOK_SECRET`. Anything without a valid signature is refused.
+3. Set `MARKETING_REPLY_TO=replies+{token}@reply.netevo.co.uk` in `.env` and run `docker compose up -d app`.
+
+Without `MARKETING_REPLY_TO`, replies go to the From address as before and are matched only when they come
+back through psa@ as "Re: <campaign subject>" from the address the email went to. Out-of-office replies are
+logged without stopping the sequence; "unsubscribe" / "remove me" replies withdraw marketing consent; replies
+that can't be matched to a client wait on the Replies tab for someone to match by hand.
+
 ## Company details (ClickIT → Netevo)
 
 Nothing in the app hard-codes the company any more. Everything comes from

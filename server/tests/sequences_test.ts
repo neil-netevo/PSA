@@ -329,6 +329,15 @@ Deno.test("no token: matched by sender + 'Re: <subject>'; unknown token kept as 
   assertEquals(notified.length, 1, "staff told about the unmatched reply");
 });
 
+Deno.test("unknown token from a known sender: matched by sender address instead of left unmatched", async () => {
+  const { m } = await withSend();
+  const r: any = await handleInboundReply(m.db, { to: ["replies+ffffffffffffffffffffffffffffffff@reply.netevo.co.uk"], from: "Jo <info@stone.co.uk>", senderEmail: "info@stone.co.uk", subject: "Thoughts", text: "Yes, call me", message_id: "<k@x>" }, { notify, now: new Date("2026-02-01T10:00:00Z") });
+  assert(r.reply, "handled as a reply");
+  const [rep] = await m.db.CampaignReply.filter({ id: r.reply });
+  assertEquals(rep.matched_by, "sender");
+  assertEquals(rep.status, "matched");
+});
+
 Deno.test("helpers: reply address, token, return dates, unsubscribe wording, window, working days", () => {
   assertEquals(replyToAddress(TOKEN, "psa+{token}@whetfi.resend.app"), `psa+${TOKEN}@whetfi.resend.app`);
   assertEquals(replyToAddress(TOKEN, ""), null, "not configured: no Reply-To");
