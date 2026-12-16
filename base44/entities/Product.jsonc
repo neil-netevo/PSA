@@ -87,6 +87,11 @@
       "type": "number",
       "title": "Sell Price"
     },
+    "business_sell_price": {
+      "type": "number",
+      "title": "Business Price",
+      "description": "Optional price for Business (and Both) clients, on the same VAT basis as sell_price. Blank or 0 means everyone pays sell_price."
+    },
     "discount_percent": {
       "type": "number",
       "title": "Discount %",

@@ -44,8 +44,8 @@ const DEFAULT_CLIENT_COLUMNS = [
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 const CLIENT_TYPES = ["Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"];
-const CLIENT_CATEGORIES = ["Business", "Domestic", "Both"];
-const categoryColors = { Business: "bg-blue-100 text-blue-700", Domestic: "bg-purple-100 text-purple-700", Both: "bg-teal-100 text-teal-700" };
+const CLIENT_CATEGORIES = ["Business", "Residential", "Both"];
+const categoryColors = { Business: "bg-blue-100 text-blue-700", Residential: "bg-purple-100 text-purple-700", Both: "bg-teal-100 text-teal-700" };
 
 export default function Clients() {
   const fold = useMobileFold("clients");
@@ -63,7 +63,7 @@ export default function Clients() {
   const [showModal, setShowModal] = useState(false);
   const [editClient, setEditClient] = useState(null);
   const [filterType, setFilterType] = useState(_sf.filterType || "All");
-  const [filterCategory, setFilterCategory] = useState(_sf.filterCategory || "All");
+  const [filterCategory, setFilterCategory] = useState(_sf.filterCategory === "Domestic" ? "Residential" : (_sf.filterCategory || "All"));
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
   const [showProspectImport, setShowProspectImport] = useState(false);

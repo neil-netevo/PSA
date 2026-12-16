@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
-export default function ClientFormModal({ client, allClients = [], onClose, onSave, embedded = false, initialContacts }) {
+export default function ClientFormModal({ client, allClients = [], onClose, onSave, embedded = false, initialContacts, defaults = null }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [tab, setTab] = useState("details");
   const [form, setForm] = useState(client || {
@@ -17,7 +17,8 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     address_line1: "", address_line2: "", city: "", county: "", postcode: "", what3words: "", country: "UK", location: "",
     client_type: "Break/Fix", status: "Active", payment_terms: "Immediate", parent_client_id: "",
     sms_opt_in: false, email_opt_in: false, newsletter_opt_in: false, gdpr_consent: false,
-    archived: false, tax_rate: "", notes: "", custom_notes: ""
+    archived: false, tax_rate: "", notes: "", custom_notes: "",
+    ...(defaults || {}),   // e.g. filled in from the email that started a ticket
   });
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -250,7 +251,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 <label className="text-xs text-muted-foreground mb-1 block">Client Category</label>
                 <select value={form.client_category || ""} onChange={e => set("client_category", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   <option value="">— Select —</option>
-                  {["Business", "Domestic", "Both"].map(v => <option key={v}>{v}</option>)}
+                  {["Business", "Residential", "Both"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div>

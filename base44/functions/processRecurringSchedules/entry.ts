@@ -3,6 +3,7 @@ import { buildInvoicePdfBase64, fetchImageAsBase64 } from '../../shared/invoiceP
 import { companyFor } from '../../shared/company.ts';
 import { vatFor, lineRate } from '../../shared/vat.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { productPriceFor } from '../../shared/pricing.ts';
 import { prospectIdSet } from '../../shared/prospects.ts';
 
 async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {
@@ -177,6 +178,10 @@ Deno.serve(async (req) => {
       if (schedule.keep_prices_updated && fromTemplate) {
         const productIds = [...new Set(items.map(i => i.product_id).filter(Boolean))];
         const freshProducts = {};
+        // Business / Both clients get a product's business price, when it has one.
+        const priceClient = schedule.client_id
+          ? (await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id }).catch(() => []))[0] || null
+          : null;
         for (const pid of productIds) {
           const prods = await base44.asServiceRole.entities.Product.filter({ id: pid });
           if (prods[0]) freshProducts[pid] = prods[0];
@@ -186,7 +191,7 @@ Deno.serve(async (req) => {
             const prod = freshProducts[item.product_id];
             return {
               ...item,
-              price: parseFloat(prod.sell_price) || item.price,
+              price: productPriceFor(prod, priceClient) || item.price,
               vat_rate: Number.isFinite(parseFloat(prod.vat_rate)) ? parseFloat(prod.vat_rate) : item.vat_rate,
               cost_price: parseFloat(prod.cost_price) || item.cost_price || 0,
             };

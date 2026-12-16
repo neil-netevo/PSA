@@ -1,0 +1,28 @@
+{
+  "name": "ContactCheck",
+  "type": "object",
+  "description": "Lead Finder → Contact check: website, phone, email and social pages found for a prospect (company website, Companies House, web search), compared with the Client record. One per client.",
+  "properties": {
+    "client_id": { "type": "string", "title": "Client" },
+    "company_name": { "type": "string", "title": "Company name" },
+    "company_number": { "type": "string", "title": "Company number" },
+    "checked_at": { "type": "string", "format": "date-time", "title": "Checked" },
+    "status": { "type": "string", "title": "Result", "enum": ["Differences", "Matches", "Nothing found", "Error"] },
+    "fields": { "type": "array", "items": { "type": "object" }, "title": "Fields", "description": "field, label, stored, found, state (same / missing / different / not_found), source, source_url, alternatives, personal, note" },
+    "ignored": { "type": "object", "title": "Kept PSA values", "description": "field → found value (normalised) the person chose not to use; shown again if the website changes" },
+    "website_confidence": { "type": "string", "title": "Website match", "description": "confirmed (company number or postcode on the site), likely (name and town), unverified (stored site that doesn't show them)" },
+    "ch_status": { "type": "string", "title": "Companies House status" },
+    "ch_name": { "type": "string", "title": "Companies House name" },
+    "ch_office": { "type": "string", "title": "Registered office" },
+    "pages_read": { "type": "number", "title": "Pages read" },
+    "notes": { "type": "array", "items": { "type": "string" }, "title": "Notes" },
+    "error": { "type": "string", "title": "Error" }
+  },
+  "required": ["client_id"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": ["admin", "manager", "sales"] } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

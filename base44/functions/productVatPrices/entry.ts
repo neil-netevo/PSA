@@ -31,6 +31,7 @@ Deno.serve(async (req) => {
       const k = 1 + productRate(p) / 100;
       await P.update(p.id, {
         cost_price: r2((Number(p.cost_price) || 0) / k), sell_price: r2((Number(p.sell_price) || 0) / k),
+        ...(Number(p.business_sell_price) > 0 ? { business_sell_price: r2(Number(p.business_sell_price) / k) } : {}),
         prices_include_vat: false,
       });
     }
@@ -49,6 +50,7 @@ Deno.serve(async (req) => {
     for (const c of changes) {
       await P.update(c.p.id, {
         cost_price: c.cost, sell_price: c.sell, prices_include_vat: true,
+        ...(Number(c.p.business_sell_price) > 0 ? { business_sell_price: r2(Number(c.p.business_sell_price) * (1 + c.rate / 100)) } : {}),
         pre_vat_cost_price: Number(c.p.cost_price) || 0, pre_vat_sell_price: Number(c.p.sell_price) || 0,
       });
     }

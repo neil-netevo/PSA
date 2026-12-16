@@ -227,3 +227,10 @@ Deno.test("CSV parsing and company numbers", () => {
   assertEquals([normCompanyNumber("123"), normCompanyNumber("sc 123456"), normCompanyNumber("01234567")], ["00000123", "SC123456", "01234567"]);
   assert(Math.abs(milesBetween(BASE, { lat: 52.8038, lng: -2.1223 }) - 5.5) < 1, "Stafford is about 5-6 miles from Hixon");
 });
+
+Deno.test("CSV import keeps an open sales stage from the file; Won and Lost fall back to Targeted", () => {
+  const { rows, unknownHeaders } = csvToProspects("company_name,sales_stage\nA Ltd,Engaged\nB Ltd,in sequence\nC Ltd,Won\nD Ltd,\n");
+  assertEquals(rows.map((r) => r.data.sales_stage), ["Engaged", "In sequence", undefined, undefined]);
+  assertEquals(rows[2].warnings, ['sales stage "Won" can\'t be imported, set to Targeted']);
+  assertEquals(unknownHeaders, []);
+});

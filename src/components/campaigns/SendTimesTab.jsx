@@ -78,7 +78,7 @@ export default function SendTimesTab() {
             <Input type="time" disabled={ro} value={cfg.window_until} onChange={(ev) => up({ window_until: ev.target.value })} className="h-8 w-28" />
           </div>
           <SlotEditor title="Business clients" icon={Briefcase} hint="Client category Business or Both, and managed services clients." slots={cfg.business} disabled={ro} onChange={(business) => up({ business })} />
-          <SlotEditor title="Home clients" icon={Home} hint="Everyone else (Domestic)." slots={cfg.home} disabled={ro} onChange={(home) => up({ home })} />
+          <SlotEditor title="Home clients" icon={Home} hint="Everyone else (Residential)." slots={cfg.home} disabled={ro} onChange={(home) => up({ home })} />
           <div className="rounded-lg border border-border p-3 space-y-1">
             <div className="flex items-center gap-2 text-sm">
               <span className="font-medium">Campaign emails a day</span>

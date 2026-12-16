@@ -42,6 +42,7 @@ function CommsLog() {
         c.subject?.toLowerCase().includes(s) ||
         c.body?.toLowerCase().includes(s) ||
         c.contact_name?.toLowerCase().includes(s) ||
+        c.recipient?.toLowerCase().includes(s) ||
         c.sent_by?.toLowerCase().includes(s)
       );
     }
@@ -102,7 +103,7 @@ function CommsLog() {
 
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search subject, body, contact..." value={filters.search}
+          <Input placeholder="Search subject, body, contact, recipient..." value={filters.search}
             onChange={e => setFilters(f => ({ ...f, search: e.target.value }))} className="pl-9 h-9 text-xs" />
         </div>
 
@@ -143,6 +144,7 @@ function CommsLog() {
                         <p className="text-xs font-medium text-foreground mt-1 truncate">{c.subject || "(No subject)"}</p>
                         <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground">
                           {c.contact_name && <span>{c.contact_name}</span>}
+                          {c.recipient && c.direction === "Outbound" && <span className="truncate max-w-[260px]">{c.contact_name ? "· " : ""}to {c.recipient}</span>}
                           {c.sent_by && <span>· by {c.sent_by}</span>}
                           {c.sent_at && <span>· {formatDistanceToNow(new Date(c.sent_at), { addSuffix: true })}</span>}
                         </div>
@@ -155,6 +157,7 @@ function CommsLog() {
                     <div className="px-4 py-3 bg-muted/30 border-t border-border text-xs space-y-2">
                       {c.sent_at && <div><span className="text-muted-foreground">Date:</span> <span className="text-foreground">{new Date(c.sent_at).toLocaleString("en-GB")}</span></div>}
                       {c.contact_name && <div><span className="text-muted-foreground">Contact:</span> <span className="text-foreground">{c.contact_name}</span></div>}
+                      {c.recipient && c.direction === "Outbound" && <div><span className="text-muted-foreground">Sent to:</span> <span className="text-foreground">{c.recipient}</span></div>}
                       {c.sent_by && <div><span className="text-muted-foreground">Sent by:</span> <span className="text-foreground">{c.sent_by}</span></div>}
                       {c.related_entity_type && c.related_entity_type !== "None" && c.related_entity_id && (
                         <div><span className="text-muted-foreground">{c.related_entity_type} ID:</span> <span className="font-mono text-foreground">{c.related_entity_id}</span></div>

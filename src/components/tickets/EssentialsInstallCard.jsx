@@ -35,14 +35,16 @@ export default function EssentialsInstallCard({ ticket, onTicketChange }) {
     onTicketChange?.({ install_essentials: v });
   };
 
-  const makeLink = async () => {
+  // reinstall: a fresh link for a PC that already has it (failed or broken install). If the plan's
+  // devices are all in use it still works, but only for the PCs already counted.
+  const makeLink = async (reinstall = false) => {
     setBusy(true); setErr("");
     try {
       const r = await base44.functions.invoke("managedServices", { action: "essentials_for_ticket", ticket_id: ticket.id });
       if (r.data?.error) throw new Error(r.data.error);
       const made = await base44.functions.invoke("agentDeploy", {
         action: "create", client_id: ticket.client_id, service_id: r.data.service?.id, netlock: true, threatdown: !!r.data.plan?.threatdown,
-        label: `Ticket ${ticket.ticket_number || ""}`.trim(), expires_days: 7, max_uses: 3,
+        label: `${reinstall ? "Reinstall: " : ""}Ticket ${ticket.ticket_number || ""}`.trim(), expires_days: 7, max_uses: 3, reinstall: true,
       });
       if (made.data?.error || made.data?.success === false) throw new Error(made.data?.error || "Could not make the install link");
       await base44.functions.invoke("managedServices", { action: "attach_deployment", service_id: r.data.service.id, deployment_id: made.data.link.id });
@@ -70,7 +72,7 @@ export default function EssentialsInstallCard({ ticket, onTicketChange }) {
       {on && (
         <div className="mt-2 space-y-2">
           {!dep ? (
-            <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={makeLink}>
+            <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => makeLink()}>
               {busy ? <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> Setting up…</> : "Get the installer link"}
             </Button>
           ) : (
@@ -86,7 +88,10 @@ export default function EssentialsInstallCard({ ticket, onTicketChange }) {
                 <Button size="sm" variant="outline" className="h-8 px-2" onClick={() => copy("link", dep.page)}>{copied === "link" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}</Button>
               </div>
               <button className="text-[11px] text-primary hover:underline" onClick={() => copy("cmd", dep.oneLiner)}>{copied === "cmd" ? "Copied" : "Copy PowerShell one-liner instead"}</button>
-              {dep.problem && <p className="text-[11px] text-amber-700">{dep.problem} <button className="text-primary hover:underline" onClick={makeLink}>Make a new link</button></p>}
+              {dep.problem && <p className="text-[11px] text-amber-700">{dep.problem}</p>}
+              <Button size="sm" variant="outline" className="w-full h-7 text-xs" disabled={busy} onClick={() => makeLink(true)}>
+                {busy ? <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> Making a new link…</> : dep.problem ? "Make a new link" : "Reinstall (new link)"}
+              </Button>
             </>
           )}
           {err && <p className="text-[11px] text-red-600">{err}</p>}

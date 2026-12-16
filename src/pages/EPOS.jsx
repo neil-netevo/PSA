@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { productPriceFor } from "@/lib/pricing";
 import { useVat } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -198,7 +199,7 @@ export default function EPOS() {
       if (existing) return prev.map(i => i.product_id === product.id ? { ...i, qty: i.qty + qty } : i);
       // Always store the net (ex-VAT) price and the vat_rate — VAT is always shown separately in the cart
       const vatRate = getVatRate(product);
-      const price = product.sell_price || 0;
+      const price = productPriceFor(product, client); // business price for Business / Both clients
       return [...prev, { product_id: product.id, name: product.name, price, vat_rate: vatRate, qty }];
     });
   };
@@ -552,12 +553,12 @@ export default function EPOS() {
   // On tiles: show ex-VAT or inc-VAT price depending on checkbox
   // Defined as a closure that captures current showVatInclusive value
   const displayPrice = useMemo(() => (p) => {
-    const base = p.sell_price || 0;
+    const base = productPriceFor(p, client);
     if (!showVatInclusive) return base;
     const rate = getVatRate(p);
     return +(base * (1 + rate / 100)).toFixed(2);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showVatInclusive, vat.on, vat.rate]);
+  }, [showVatInclusive, vat.on, vat.rate, client]);
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
 

@@ -17,7 +17,11 @@ async function anthropic(body: any): Promise<any> {
   const base = (Deno.env.get("ANTHROPIC_BASE_URL") || "https://api.anthropic.com").replace(/\/$/, "");
   const r = await fetch(`${base}/v1/messages`, {
     method: "POST",
-    headers: { "x-api-key": config.anthropicApiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers: {
+      "x-api-key": config.anthropicApiKey, "anthropic-version": "2023-06-01", "content-type": "application/json",
+      // A key that isn't scoped to one workspace must say which workspace to use.
+      ...(Deno.env.get("ANTHROPIC_WORKSPACE_ID") ? { "anthropic-workspace-id": Deno.env.get("ANTHROPIC_WORKSPACE_ID")! } : {}),
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(180_000),
   });

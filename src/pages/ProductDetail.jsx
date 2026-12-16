@@ -653,6 +653,13 @@ export default function ProductDetail() {
                 }} className="h-8 text-sm" />
               </div>
               <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block" title="For Business and Both clients. Leave blank to use the sell price.">Business Price (£)</label>
+                <Input type="number" step="0.01" placeholder="Same as sell" value={product.business_sell_price || ""} onChange={e => {
+                  const v = e.target.value === "" ? null : parseFloat(e.target.value) || null;
+                  setProduct(p => ({ ...p, business_sell_price: v }));
+                }} className="h-8 text-sm" />
+              </div>
+              <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Margin %</label>
                 <Input type="number" step="0.01" value={product.margin_percent ?? ""} onChange={e => {
                   const margin = parseFloat(e.target.value) || 0;

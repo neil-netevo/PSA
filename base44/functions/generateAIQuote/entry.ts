@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { productPriceFor } from '../../shared/pricing.ts';
 import { companyFor } from '../../shared/company.ts';
 import { vatFor } from '../../shared/vat.ts';
 
@@ -71,7 +72,7 @@ Deno.serve(async (req) => {
   const cands = [...picked.values()].slice(0, 120);
   const ref = new Map(cands.map((p, i) => [`P${i + 1}`, p]));
   const catalogue = cands.map((p, i) =>
-    `P${i + 1} | ${p.name}${p.sku ? ` | SKU ${p.sku}` : ''} | £${r2(p.sell_price)}${vat.on ? ' ex VAT' : ''}${p.maintain_stock ? ` | stock ${p.stock_quantity ?? 0}` : ''}${p.short_description ? ` | ${String(p.short_description).slice(0, 120)}` : ''}`).join('\n');
+    `P${i + 1} | ${p.name}${p.sku ? ` | SKU ${p.sku}` : ''} | £${r2(productPriceFor(p, client))}${vat.on ? ' ex VAT' : ''}${p.maintain_stock ? ` | stock ${p.stock_quantity ?? 0}` : ''}${p.short_description ? ` | ${String(p.short_description).slice(0, 120)}` : ''}`).join('\n');
 
   // 3. Write the quote (with internet research).
   const itemSchema = {
@@ -142,7 +143,7 @@ Rules:
       };
       if (p) {
         matched++; usedRefs.add(p.id);
-        unit = Number(i.brief_unit_price) > 0 ? Number(i.brief_unit_price) : Number(p.sell_price) || 0;
+        unit = Number(i.brief_unit_price) > 0 ? Number(i.brief_unit_price) : productPriceFor(p, client);
         cost = Number(p.cost_price) || 0;
         Object.assign(line, {
           product_id: p.id, name: p.name,

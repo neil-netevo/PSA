@@ -59,6 +59,7 @@ import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 import { AddVoicemailButton, VoicemailPlayer, VoicemailListenButton } from "@/components/voicemail/Voicemail";
 import { Voicemail as VoicemailIcon } from "lucide-react";
 import What3WordsLink from "@/components/shared/What3WordsLink";
+import ClientFormModal from "@/components/clients/ClientFormModal";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -228,11 +229,58 @@ function ClientPicker({ onSelect, allClients = [] }) {
   );
 }
 
+/* ── New client from a ticket: details from the email / text that started it ── */
+const FREE_MAIL = /@(gmail|googlemail|hotmail|outlook|live|msn|icloud|me|mac|yahoo|ymail|aol|btinternet|btopenworld|sky|virginmedia|talktalk|tiscali|ntlworld|blueyonder|protonmail|proton|gmx)\./i;
+const isUnknownClientName = (n) => /^unknown( client)?$/i.test(String(n || "").trim());
+
+async function newClientDefaults(ticketId) {
+  const notes = await base44.entities.TicketNote.filter({ ticket_id: ticketId }, "created_date", 10).catch(() => []);
+  const first = notes.find(n => n.note_type === "inbound_email") || notes.find(n => n.note_type === "sms");
+  if (!first) return { client_category: "Residential" };
+  if (first.note_type === "sms") {
+    const phone = String(first.recipient_address || "").trim();
+    return { client_category: "Residential", ...(/^(\+?44|0)7/.test(phone.replace(/\s/g, "")) ? { mobile: phone } : { phone }) };
+  }
+  // "📧 Inbound Email from Jane Smith <jane@x.com>" (or just the address)
+  const fromLine = (String(first.content || "").match(/Inbound Email from ([^\n]+)/) || [])[1] || "";
+  const email = (fromLine.match(/[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}/i) || [first.author || ""])[0].toLowerCase();
+  let name = fromLine.replace(/<[^>]*>/g, "").replace(/[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, "").replace(/["']/g, "").trim();
+  if (name.includes(",")) name = name.split(",").map(x => x.trim()).reverse().join(" ");   // "Smith, Jane"
+  const parts = name.split(/\s+/).filter(Boolean);
+  // Forwarded web enquiries come from our own address: that's not the customer.
+  const ownDomain = window.location.hostname.split(".").slice(-3).join(".");
+  if (email && email.endsWith("@" + ownDomain)) return { client_category: "Residential" };
+  const business = email && !FREE_MAIL.test(email);
+  return {
+    email,
+    first_name: parts.length > 1 ? parts.slice(0, -1).join(" ") : (parts[0] || ""),
+    last_name: parts.length > 1 ? parts[parts.length - 1] : "",
+    company_name: business ? "" : name,
+    client_category: business ? "Business" : "Residential",
+  };
+}
+
 /* ── Left sidebar ── */
 function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients, contactId, onContactChange, onMakePrimary, originalClientContact, selectedContact, ticket, onTicketChange }) {
   const [changing, setChanging] = useState(false);
   const [recentTickets, setRecentTickets] = useState([]);
   const navigate = useNavigate();
+  const [newClient, setNewClient] = useState(null);   // defaults for the new-client form while it's open
+  const [newClientBusy, setNewClientBusy] = useState(false);
+  const unknownClient = !client || isUnknownClientName(client.company_name);
+
+  const openNewClient = async () => {
+    setNewClientBusy(true);
+    const d = unknownClient && ticketId ? await newClientDefaults(ticketId).catch(() => ({})) : {};
+    setNewClientBusy(false);
+    setNewClient(d);
+  };
+  const newClientCreated = async (created) => {
+    setNewClient(null);
+    if (!created?.id) return;
+    if (ticketId) await base44.entities.Ticket.update(ticketId, { client_id: created.id }).catch(() => {});
+    onAssignClient(created);
+  };
 
   // Use contact details if a contact is selected and has data, otherwise fall back to client
   const displayPhone = selectedContact?.phone || client?.phone;
@@ -257,8 +305,22 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
       {/* Customer */}
       <div className="p-4">
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Customer</p>
+        {client && unknownClient && (
+          <div className="mb-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-600/40 p-2 text-[11px] text-amber-800 dark:text-amber-300">
+            This sender isn't a client yet. Add them as a new client, or use Change client to pick an existing one.
+            <Button size="sm" className="mt-1.5 h-7 w-full text-xs gap-1" onClick={openNewClient} disabled={newClientBusy}>
+              <Plus className="h-3 w-3" />{newClientBusy ? "Opening…" : "New client from this ticket"}
+            </Button>
+          </div>
+        )}
         {client && (
-          <button onClick={() => setChanging(v => !v)} className="text-[10px] text-blue-500 hover:underline mb-1 block">{changing ? "Cancel" : "Change client"}</button>
+          <div className="flex items-center gap-3 mb-1">
+            <button onClick={() => setChanging(v => !v)} className="text-[10px] text-blue-500 hover:underline">{changing ? "Cancel" : "Change client"}</button>
+            {!unknownClient && <button onClick={openNewClient} disabled={newClientBusy} className="text-[10px] text-blue-500 hover:underline">+ New client</button>}
+          </div>
+        )}
+        {newClient && (
+          <ClientFormModal defaults={newClient} allClients={allClients} onClose={() => setNewClient(null)} onSave={(created) => newClientCreated(created)} />
         )}
         {changing && (
           <div className="mb-2">
@@ -341,7 +403,12 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
             {client.notes && <p className="text-xs text-muted-foreground pt-1 border-t border-border mt-1">{client.notes}</p>}
           </div>
         ) : (
-          <ClientPicker allClients={allClients} onSelect={c => { onAssignClient(c); }} />
+          <>
+            <ClientPicker allClients={allClients} onSelect={c => { onAssignClient(c); }} />
+            <Button size="sm" variant="outline" className="mt-2 h-7 w-full text-xs gap-1" onClick={openNewClient} disabled={newClientBusy}>
+              <Plus className="h-3 w-3" />{newClientBusy ? "Opening…" : "New client from this ticket"}
+            </Button>
+          </>
         )}
       </div>
 

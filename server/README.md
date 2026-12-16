@@ -109,6 +109,24 @@ Everyone then sets a new password with **Forgot password?** on the login page. P
    - Phone system: `https://portal.netevo.co.uk/functions/incomingCall?secret=…`
 3. The internet-facing parts go through the Cloudflare Tunnel (build guide, Reverse proxy section). Set `PUBLIC_HOSTS=portal.netevo.co.uk` in `.env`. That host then serves only the customer portal, quote view, ticket status, health check, their functions and the webhooks. Staff screens stay LAN or Tailscale only.
 
+## Campaign reply capture
+
+Replies to campaign and sequence emails stop the sequence, move a prospect to Engaged and make a
+follow-up task (Campaigns → Replies lists them). Each marketing email can carry a Reply-To with its own
+token, so every reply is matched to the exact email it answers:
+
+1. In Resend, **Receiving → add a domain** on a subdomain that has no mailboxes, e.g. `reply.netevo.co.uk`,
+   and add the MX record Resend shows for it. Using a subdomain leaves netevo.co.uk's own mail (Microsoft 365) untouched.
+   Resend receives every address on that domain, so `replies+<token>@reply.netevo.co.uk` arrives with its token intact.
+2. Add an `email.received` webhook pointing at `https://portal.netevo.co.uk/functions/receiveInboundEmail`
+   (the same one psa@ mail uses), and put its signing secret in `RESEND_WEBHOOK_SECRET`. Anything without a valid signature is refused.
+3. Set `MARKETING_REPLY_TO=replies+{token}@reply.netevo.co.uk` in `.env` and run `docker compose up -d app`.
+
+Without `MARKETING_REPLY_TO`, replies go to the From address as before and are matched only when they come
+back through psa@ as "Re: <campaign subject>" from the address the email went to. Out-of-office replies are
+logged without stopping the sequence; "unsubscribe" / "remove me" replies withdraw marketing consent; replies
+that can't be matched to a client wait on the Replies tab for someone to match by hand.
+
 ## Company details (ClickIT → Netevo)
 
 Nothing in the app hard-codes the company any more. Everything comes from
@@ -158,6 +176,23 @@ Needs `ANTHROPIC_API_KEY` in `.env` (the same key as the other AI features). It 
 - **Opening lines**: the Opening lines button on Lead Finder writes one for each ticked company with a trigger. CSV imports get draft lines to approve in Replies to approve.
 - **Settings → Sales Assistant**: call days, calls per block, the monthly Claude cap (opening lines and the weekly paragraph pause when it's reached; replies and call briefs don't), the call scripts, every Claude call with its prompt, tokens and cost, and **Add starter email templates** (the four sequences, switched off for review).
 
+## Lead Finder contact check (website, phone, email, social pages)
+
+Lead Finder → **Contact check** lists only the prospects whose website, phone, email, Facebook or
+LinkedIn page found online differs from the PSA, or is missing from it. Tick what to use, then
+**Use found** (saved on the client with the page it came from, in `contact_sources`) or **Keep PSA**.
+
+- Where details come from: the company's own website (home page plus up to 3 contact/about pages,
+  robots.txt respected, one request at a time). No website on file → it tries domains from the name
+  (allett.co.uk) and keeps one only if it shows the company number, postcode or town; then an AI web
+  search if `ANTHROPIC_API_KEY` is set (`CONTACT_CHECK_WEB_SEARCH=off` turns that off).
+- Companies House (`COMPANIES_HOUSE_API_KEY`) adds company status and registered office notes; it has
+  no phone, email or website.
+- Facebook and LinkedIn are never fetched (their terms forbid scraping): their links come from the
+  company's site or the web search.
+- Runs: new prospects a few at a time in the hourly "Lead Finder - Refresh", everyone again after
+  30 days, or **Check all prospects** (about a minute each). The server needs outbound HTTPS to the web.
+
 ## Updating
 
 ```bash
@@ -198,6 +233,17 @@ curl -s https://psa.netevo.co.uk/api/health                             # {"ok":
 ```
 
 As an admin, `https://psa.netevo.co.uk/api/admin/status` shows each workflow's last run and any functions that failed to load.
+
+## Lead Finder (Companies House)
+
+Lead Finder (in the menu, for sales, managers and admins) lists limited companies within 20 miles of Hixon from the free Companies House data, scores them, and lets you approve up to 75 a week into Prospects.
+
+1. **List of companies.** This comes from the free monthly "Basic Company Data" file and needs no key. The **Lead Finder - Refresh** workflow (hourly) imports a new month's file automatically. For the first import, open Lead Finder and click **Import now** (admins and managers). It streams about 5 million records, so allow 10 to 20 minutes. Distances use postcodes.io and are cached in `PostcodeLocation`.
+2. **Triggers and staff counts.** New director or owner, moved premises, and staff and growth from accounts need a free API key. Register at https://developer.company-information.service.gov.uk/, create an application, then add a **REST** API key (live). Put it in `.env` as `COMPANIES_HOUSE_API_KEY=...` and run `docker compose up -d`. The refresh checks each company once a week at about one request every 0.5 seconds (inside the 600 per 5 minutes limit). Accounts are only read for Warm and Hot companies.
+3. **Weekly task.** **Lead Finder - Monday Task** creates the CRM task "Approve this week's targets" at 07:00 each Monday.
+4. **Settings → Lead Finder** holds the radius, postcode areas, SIC codes per segment, excluded codes, sequence tags and scoring weights. Saving rescores every company straight away.
+
+Approved companies with no email are tagged `needs-contact` and listed under **Needs contact details**. Adding an email there, or on the client page, swaps the tag for the segment's sequence tag so the sequence starts.
 
 ## Known limits
 

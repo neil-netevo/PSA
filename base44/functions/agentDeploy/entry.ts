@@ -130,6 +130,10 @@ Deno.serve(async (req) => {
           // already counted (ThreatDown, or an earlier attempt). So a transfer link may cover the
           // plan's whole allowance, not just the free places.
           maxUses = maxUses ? Math.min(maxUses, u.allowed) : u.allowed;
+        } else if (u.allowed != null && u.left === 0 && body.reinstall === true && u.used > 0) {
+          // Plan full, but this is a reinstall on devices it already counts (a failed or broken
+          // install): the link covers at most that many PCs. A different PC would show as over the limit.
+          maxUses = maxUses ? Math.min(maxUses, u.used) : u.used;
         } else if (u.allowed != null) {
           if (u.left === 0) throw new Error(`${svc.plan_name} covers ${u.allowed} device${u.allowed === 1 ? '' : 's'} and all ${u.allowed} are in use (${u.devices.join(', ')}). Remove a device or move them to a bigger plan first.`);
           maxUses = maxUses ? Math.min(maxUses, u.left!) : u.left!;
@@ -169,7 +173,7 @@ Deno.serve(async (req) => {
           if (!dep.queued_send_key) await db.AgentDeployment.update(dep.id, { queued_send_key: send_key });
           await db.ScheduledMessage.create({
             channel: 'email', send_after: qh.send_after, status: 'pending', queued_by: user?.email || 'system',
-            payload: { _target_function: 'agentDeploy', action: 'email', deployment_id: dep.id, to: to.join(', '), message: body.message || '', send_key, client_id: dep.client_id, subject: 'Install link' },
+            payload: { _target_function: 'agentDeploy', action: 'email', deployment_id: dep.id, to: to.join(', '), message: body.message || '', send_key, queued_by_name: user?.full_name || user?.email || '', client_id: dep.client_id, subject: 'Install link' },
           });
           return Response.json({ success: true, queued: true, send_after: qh.send_after, sent: [], to });
         }
@@ -193,6 +197,8 @@ Deno.serve(async (req) => {
       await db.AgentDeployment.update(dep.id, { sent_to: [dep.sent_to, ...to].filter(Boolean).join(', ').slice(0, 500) });
       await db.ClientCommsLog.create({
         client_id: dep.client_id, channel: 'Email', direction: 'Outbound', subject, body: html, sent_at: new Date().toISOString(),
+        recipient: to.join(', '), sent_by: user?.full_name || user?.email || String(body.queued_by_name || '') || 'system',
+        delivery_status: 'sent', delivered_at: new Date().toISOString(),
         related_entity_type: 'AgentDeployment', related_entity_id: dep.id, source: 'Agent deployment link',
       }).catch(() => {});
       return Response.json({ success: true, sent: to });

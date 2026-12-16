@@ -144,6 +144,18 @@ export function AddServiceModal({ client, plans, onClose, onAdded }) {
   );
 }
 
+/** Plan full? Then a new link is for reinstalling on the devices it already counts. */
+const reinstallInfo = (service) => {
+  const u = service?.device_usage;
+  return u && u.allowed != null && u.used >= u.allowed && u.used > 0 ? u : null;
+};
+function ReinstallNote({ u }) {
+  if (!u) return null;
+  return <p className="text-xs rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-600/40 text-amber-800 dark:text-amber-300 p-2">
+    The plan is full ({u.used} of {u.allowed}), so this is a <b>reinstall</b> for {u.devices.join(", ")}. It works on at most {u.used} PC{u.used === 1 ? "" : "s"}; a different PC would put the plan over its limit.
+  </p>;
+}
+
 function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
   const lg = useLegacy(plan);
   const [to, setTo] = useState(client.email || "");
@@ -152,10 +164,11 @@ function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
   const [err, setErr] = useState("");
   const qh = useQuietHours();
   const [sendNow, setSendNow] = useState(false);
+  const re = reinstallInfo(service);
   const send = async () => {
     setBusy(true); setErr("");
     try {
-      const made = await deploy({ action: "create", client_id: client.id, service_id: service.id, netlock: plan.netlock, threatdown: plan.threatdown, label: service.plan_name, ...lg.payload });
+      const made = await deploy({ action: "create", client_id: client.id, service_id: service.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `${re ? "Reinstall: " : ""}${service.plan_name}`, ...(re ? { reinstall: true } : {}), ...lg.payload });
       const sent = await deploy({ action: "email", deployment_id: made.link.id, to, message, ...(qh?.quiet && sendNow ? { _skip_quiet_hours: true } : {}) });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
       onDone(r.service, [sent.queued ? sentText(sent) : "", made.warning].filter(Boolean).join(" "));
@@ -165,6 +178,7 @@ function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
   return (
     <Modal title="Email the install link" onClose={onClose}>
       <p className="text-sm text-muted-foreground">The client gets a link to a page with one Download button. It installs {[plan.netlock && "NetLock RMM", plan.threatdown && "ThreatDown"].filter(Boolean).join(" and ")} and works for 14 days.</p>
+      <ReinstallNote u={re} />
       <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Send to (separate several with commas)</label><Input value={to} onChange={e => setTo(e.target.value)} /></div>
       <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Message (optional)</label>
         <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" /></div>
@@ -248,11 +262,12 @@ function UsbModal({ client, service, plan, tools, onClose, onDone }) {
   const lg = useLegacy(plan);
   const [arm, setArm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const re = reinstallInfo(service);
   const [err, setErr] = useState("");
   const make = async () => {
     setBusy(true); setErr("");
     try {
-      const made = await deploy({ action: "create", kind: "usb", client_id: client.id, service_id: service.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `USB: ${service.plan_name}`, ...lg.payload });
+      const made = await deploy({ action: "create", kind: "usb", client_id: client.id, service_id: service.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `${re ? "Reinstall " : ""}USB: ${service.plan_name}`, ...(re ? { reinstall: true } : {}), ...lg.payload });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
       window.location.href = `${made.link.page}&f=usb${arm ? "&arm=1" : ""}`;
       onDone(r.service, made.warning);
@@ -262,6 +277,7 @@ function UsbModal({ client, service, plan, tools, onClose, onDone }) {
   return (
     <Modal title="Save to USB" onClose={onClose}>
       <p className="text-sm text-muted-foreground">Downloads one zip with the installers and an <b>Install</b> file to double-click. Unzip it onto a USB stick and run it on each PC. The PC still needs internet for the agents to register.</p>
+      <ReinstallNote u={re} />
       <ul className="text-xs text-muted-foreground list-disc pl-5 space-y-1">
         <li>Size: about {(plan.threatdown ? 90 : 0) + (plan.netlock ? 40 : 0)} MB{arm ? ", double with ARM" : ""}. It's built as it downloads, so give it a minute.</li>
         <li>New PCs from it are approved automatically for 7 days. After that they wait for approval in NetLock, so a lost stick can't quietly add devices.</li>
@@ -490,7 +506,10 @@ function ServiceCard({ client, service, plan, plans = [], tools = [], canManage,
                     <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setModal("transfer")}><RefreshCw className="h-3.5 w-3.5" /> Move from ClickIT NetLock</Button>
                   )}
                   {st.key === "install" && st.status === "done" && (plan?.netlock || plan?.threatdown) && (
-                    <button className="text-xs text-primary hover:underline" onClick={() => setModal("email")}>Install on more devices</button>
+                    <>
+                      <button className="text-xs text-primary hover:underline" onClick={() => setModal("email")}>{reinstallInfo(service) ? "Reinstall (email link)" : "Install on more devices or reinstall"}</button>
+                      <button className="text-xs text-primary hover:underline ml-2" onClick={() => setModal("usb")}>{reinstallInfo(service) ? "Reinstall (USB)" : "Save to USB"}</button>
+                    </>
                   )}
                   {st.key === "legacy" && <>
                     <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setModal("legacy_check")}>Check via NetLock</Button>

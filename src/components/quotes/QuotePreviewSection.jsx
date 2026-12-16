@@ -470,7 +470,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       )}
 
       {addingToSection && (
-        <ProductPickerForQuote vat={vat} rate={rate} initialTab={addingToSection.tab}
+        <ProductPickerForQuote vat={vat} rate={rate} clientId={quote?.client_id} initialTab={addingToSection.tab}
           onAdd={(items) => handleAddItemToSection(addingToSection.sectionId, items)}
           onClose={() => setAddingToSection(null)} />
       )}

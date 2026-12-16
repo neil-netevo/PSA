@@ -8,7 +8,7 @@ import { BASIS_LABELS, BLOCK_LABELS } from "@/lib/marketingConsent";
 import { SEGMENTS, SCORE_BANDS, LEGAL_FORMS, SALES_STAGES, LEAD_SOURCES } from "@/lib/prospects";
 
 const CLIENT_TYPES = ["Managed Services", "Break/Fix", "Retail", "Prospect"];
-const CATEGORIES = ["Business", "Domestic", "Both"];
+const CATEGORIES = ["Business", "Residential", "Both"];
 const STATUSES = ["Active", "Inactive", "Prospect", "On Hold"];
 const ASSET_TYPES = ["Desktop", "Laptop", "Server", "Printer", "Network Device", "Mobile", "Tablet"];
 const OS_SUGGESTIONS = ["Windows 10", "Windows 11", "Windows 7", "Server 2012", "Server 2016"];

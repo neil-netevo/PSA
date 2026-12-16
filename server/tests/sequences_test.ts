@@ -71,7 +71,7 @@ Deno.test("enrolment refusals: second sequence, no consent, legal form, unsubscr
   const other = await m.db.Sequence.create({ ...normaliseSequence({ name: "Other", steps: [{ kind: "email", template_id: m.t1.id }] }) });
   const r2 = await enrolClient(m.db, other, m.client, { via: "manual", by: "x" });
   assert(!r2.ok && /Already in the sequence "Prof services"/.test(r2.error!), r2.error);
-  const home = await m.db.Client.create({ company_name: "Jo Bloggs", email: "jo@gmail.com", status: "Active", client_category: "Domestic" });
+  const home = await m.db.Client.create({ company_name: "Jo Bloggs", email: "jo@gmail.com", status: "Active", client_category: "Residential" });
   assertEquals((await enrolClient(m.db, m.seq, home, { via: "manual", by: "x" })).error, "Can't be sent marketing email: Home customer without opt-in");
   const sole = await m.db.Client.create({ company_name: "Joe the Plumber", email: "joe@plumb.co.uk", status: "Prospect", client_category: "Business", legal_form: "Sole trader" });
   assertEquals((await enrolClient(m.db, m.seq, sole, { via: "manual", by: "x" })).error, "Can't be sent marketing email: Sole trader without opt-in");
@@ -327,6 +327,15 @@ Deno.test("no token: matched by sender + 'Re: <subject>'; unknown token kept as 
   assert(unknown.unmatched);
   assertEquals((await m.db.CampaignReply.filter({ id: unknown.unmatched }))[0].status, "unmatched");
   assertEquals(notified.length, 1, "staff told about the unmatched reply");
+});
+
+Deno.test("unknown token from a known sender: matched by sender address instead of left unmatched", async () => {
+  const { m } = await withSend();
+  const r: any = await handleInboundReply(m.db, { to: ["replies+ffffffffffffffffffffffffffffffff@reply.netevo.co.uk"], from: "Jo <info@stone.co.uk>", senderEmail: "info@stone.co.uk", subject: "Thoughts", text: "Yes, call me", message_id: "<k@x>" }, { notify, now: new Date("2026-02-01T10:00:00Z") });
+  assert(r.reply, "handled as a reply");
+  const [rep] = await m.db.CampaignReply.filter({ id: r.reply });
+  assertEquals(rep.matched_by, "sender");
+  assertEquals(rep.status, "matched");
 });
 
 Deno.test("helpers: reply address, token, return dates, unsubscribe wording, window, working days", () => {

@@ -24,7 +24,7 @@ const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.ro
 export function audienceKind(a: any): 'business' | 'home' | 'mixed' {
   const c: string[] = a?.rules?.categories || [];
   if (c.length === 1 && c[0] === 'Business') return 'business';
-  if (c.length === 1 && c[0] === 'Domestic') return 'home';
+  if (c.length === 1 && c[0] === 'Residential') return 'home';
   return 'mixed';
 }
 
