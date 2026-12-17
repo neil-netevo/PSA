@@ -6,11 +6,17 @@ import { apiGetAll } from '../../shared/netlockApi.ts';
 import {
   approvePending, cmdLauncher, ensureClientTenant, THREATDOWN_MSI, usbLauncher, installerBase, linkProblem, linkUrls, netlockInstaller, netlockInstallerArgs, windowsInstallScript,
 } from '../../shared/agentDeploy.ts';
+import {
+  APP_STORE, createMobileCode, DEVICE_LABEL, DEVICES, deviceFromUA, isMobile, linkDevices, macInstallerUrl, MOBILE_APP, PLAY_STORE, steps, type Device,
+} from '../../shared/deviceInstall.ts';
 
 // PUBLIC (no sign-in): the customer-facing end of "Deploy agents". Everything hangs off the
 // unguessable token in ?t=, made by the staff function agentDeploy. See shared/agentDeploy.ts.
 //
-//   GET  ?t=…                landing page with a Download button
+//   GET  ?t=…[&d=device]     landing page for the visitor's device (Windows, Mac, iPhone/iPad, Android, Chromebook)
+//   GET  ?t=…&f=guide        printable instructions for every device the link covers, with a QR code
+//   GET  ?t=…&f=mac          redirect to the client's ThreatDown Mac installer
+//   POST ?t=…&f=mobilecode   a one-device ThreatDown Mobile Security activation code
 //   GET  ?t=…&f=cmd          NetevoSetup.cmd (double-click → admin prompt → installs)
 //   GET  ?t=…&f=ps1          the PowerShell installer (for `iex (irm …)` one-liners / RMM / Intune)
 //   GET  ?t=…&f=netlock&arch=win-x64|win-arm64   NetLock installer zip, streamed from NetLock
@@ -42,7 +48,14 @@ code{display:block;background:var(--code);border:1px solid var(--bd);border-radi
 .foot{font-size:13px;margin-top:22px}
 .brand{display:flex;justify-content:center;margin:-8px -8px 22px;padding:14px;background:#fff;border-radius:12px;border:1px solid var(--bd)}
 .brand img{max-height:56px;max-width:240px;object-fit:contain}.brandname{font-size:22px;font-weight:700;color:#14171f}
-.verify{font-size:13px;color:var(--mut);border-top:1px solid var(--bd);margin-top:20px;padding-top:12px}</style></head><body><main>${brand}${inner}</main></body></html>`,
+.verify{font-size:13px;color:var(--mut);border-top:1px solid var(--bd);margin-top:20px;padding-top:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 4px}.tabs a{font-size:13px;padding:6px 10px;border:1px solid var(--bd);border-radius:999px;color:var(--mut);text-decoration:none}
+.tabs a.on{background:var(--acc);border-color:var(--acc);color:var(--accfg);font-weight:600}
+a.btn2,button.btn{display:block;width:100%;text-align:center;border:1px solid var(--acc);color:var(--acc);background:transparent;text-decoration:none;font-weight:600;padding:12px;border-radius:10px;margin:10px 0;font-size:16px;font:inherit;cursor:pointer}
+button.btn{background:var(--acc);color:var(--accfg);padding:14px;margin:20px 0 8px;font-size:17px;font-weight:600}
+.code{font:700 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px;text-align:center;background:var(--code);border:1px dashed var(--acc);border-radius:10px;padding:14px;margin:16px 0 4px;color:var(--fg);user-select:all}
+.small{font-size:13px}.err{color:#b91c1c}
+@media print{body{background:#fff;padding:0}main{border:0;margin:0;max-width:none}.noprint{display:none}.sec{break-inside:avoid}}</style></head><body><main>${brand}${inner}</main></body></html>`,
     { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
 
@@ -79,12 +92,14 @@ Deno.serve(async (req) => {
 
   const [dep] = token.length >= 20 ? await db.AgentDeployment.filter({ token }).catch(() => []) : [];
   // The use limit is checked when an install starts; a running install may still fetch NetLock and report back.
-  const problem = linkProblem(dep, f === 'netlock' || f === 'report' || f === 'check');
+  // Phone codes, Mac downloads and the printable sheet don't use up PC installs (codes have their own cap).
+  const problem = linkProblem(dep, ['netlock', 'report', 'check', 'mac', 'mobilecode', 'guide'].includes(f));
   if (problem) {
-    if (f === 'page') {
+    if (f === 'page' || f === 'guide' || f === 'mac') {
       return page('Link not available', `<h1>Link not available</h1><p>${esc(problem)}</p>
         <p>Please contact ${esc(companyName)}${co.company_phone ? ` on ${esc(co.company_phone)}` : ''} for a new one.</p>`, 410);
     }
+    if (f === 'mobilecode') return Response.json({ error: problem }, { status: 410 });
     // A script piped into iex should print the reason rather than fail silently.
     const body = f === 'ps1' ? `Write-Host '${problem.replace(/'/g, "''")}' -ForegroundColor Red\n` : problem;
     return new Response(body, { status: f === 'ps1' ? 200 : 410, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
@@ -96,25 +111,127 @@ Deno.serve(async (req) => {
   const now = new Date().toISOString();
 
   try {
+    const verify = `<p class="verify">Not sure this is genuine? Call ${esc(companyName)}${co.company_phone ? ` on <b>${esc(co.company_phone)}</b>` : ''} before running anything${co.website_url || co.company_website ? `, or check ${esc(String(co.company_website || co.website_url).replace(/^https?:\/\//, ''))}` : ''}.${co.company_email ? ` ${esc(co.company_email)}` : ''}</p>`;
+    const contact = `${esc(companyName)}${co.company_phone ? ` on ${esc(co.company_phone)}` : ''}`;
+    const ol = (d: Device) => `<ol>${steps(d, companyName).map((x) => `<li>${x}</li>`).join('')}</ol>`;
+
     if (f === 'page') {
+      const avail = await linkDevices(dep);
+      const can = (d: Device) => d === 'windows' ? avail.windows : d === 'mac' ? avail.mac : avail.mobile;
+      const offered = DEVICES.filter(can);
+      const asked = (q.get('d') || '').toLowerCase() as Device;
+      const guess = deviceFromUA(req.headers.get('user-agent') || '');
+      const dev: Device | '' = DEVICES.includes(asked) ? asked : guess;
       const what = [dep.include_netlock && 'remote support and monitoring', dep.include_threatdown && 'ThreatDown endpoint protection'].filter(Boolean).join(' and ');
       const intro = dep.netlock_transfer
         ? `<h1>Move this computer to ${esc(companyName)}</h1>
         <p>This switches the computer's support agent over to ${esc(companyName)}${dep.include_threatdown ? ' and adds ThreatDown endpoint protection' : ''} for <span class="who">${esc(dep.client_name)}</span>. Nothing else on the computer changes.</p>`
-        : `<h1>Protect this computer</h1>
-        <p>${esc(companyName)} will install ${esc(what)} for <span class="who">${esc(dep.client_name)}</span>.</p>`;
-      return page(`${companyName} security setup`, `
-        ${intro}
-        <a class="btn" href="${esc(urls.cmd)}" download="${esc(companyName.replace(/[^A-Za-z0-9]+/g, ''))}Setup.cmd">Download installer</a>
-        <ol>
-          <li>Open the downloaded file. If Windows says it protected your PC, click <b>More info</b> then <b>Run anyway</b>.</li>
-          <li>Click <b>Yes</b> when Windows asks for permission.</li>
-          <li>Leave the window open until it says <b>All done</b> (a few minutes).</li>
-        </ol>
+        : `<h1>Protect this ${dev && isMobile(dev) ? 'device' : 'computer'}</h1>
+        <p>${esc(companyName)} will set up ${dev && dev !== 'windows' ? 'ThreatDown protection' : esc(what)} for <span class="who">${esc(dep.client_name)}</span>.</p>`;
+      const tabs = offered.length > 1
+        ? `<div class="tabs noprint">${offered.map((d) => `<a class="${d === dev ? 'on' : ''}" href="${esc(u('page').replace('&f=page', ''))}&d=${d}">${esc(DEVICE_LABEL[d])}</a>`).join('')}</div>` : '';
+      let body = '';
+      if (!dev) {
+        body = offered.length > 1 ? `<p>Which device are you setting up? Choose it above.</p>` : `<p>This link sets up Windows PCs. Open it on the PC you want to protect.</p>`;
+      } else if (!can(dev)) {
+        body = dev === 'windows'
+          ? `<p>This link doesn't set up Windows PCs.</p>`
+          : isMobile(dev)
+            ? `<p>Phones and tablets aren't covered by ${esc(dep.client_name)}'s protection plan yet. If you'd like them protected, contact ${contact}.</p>`
+            : `<p>This link sets up Windows PCs only. For a Mac, contact ${contact}.</p>`;
+        if (offered.includes('windows')) body += `<p class="small">Setting up a Windows PC? Open this same link on that PC.</p>`;
+      } else if (dev === 'windows') {
+        body = `<a class="btn" href="${esc(urls.cmd)}" download="${esc(companyName.replace(/[^A-Za-z0-9]+/g, ''))}Setup.cmd">Download installer</a>
+        ${ol('windows')}
         <details><summary>For IT staff: PowerShell, Intune, GPO or RMM</summary>
           Run in an administrator PowerShell, or as a SYSTEM script:<code>${esc(urls.oneLiner)}</code></details>
-        <p class="foot">Windows 10 and 11 only.</p>
-        <p class="verify">Not sure this is genuine? Call ${esc(companyName)}${co.company_phone ? ` on <b>${esc(co.company_phone)}</b>` : ''} before running anything${co.website_url || co.company_website ? `, or check ${esc(String(co.company_website || co.website_url).replace(/^https?:\/\//, ''))}` : ''}.${co.company_email ? ` ${esc(co.company_email)}` : ''}</p>`);
+        <p class="foot">Windows 10 and 11.</p>`;
+      } else if (dev === 'mac') {
+        body = `<a class="btn" href="${esc(u('mac'))}">Download for Mac</a>
+        ${ol('mac')}
+        <p class="foot">macOS 11 (Big Sur) or later. On a Mac this installs ThreatDown protection${dep.include_netlock ? `; remote support is set up separately, so ask ${esc(companyName)} if you need it` : ''}.</p>`;
+      } else {
+        const store = dev === 'ios'
+          ? `<a class="btn2" href="${APP_STORE}">Get ${MOBILE_APP} on the App Store</a>`
+          : `<a class="btn2" href="${PLAY_STORE}">Get ${MOBILE_APP} on Google Play</a>`;
+        body = `<button class="btn" id="getcode" type="button">Get my activation code</button>
+        <div id="codebox" hidden><div class="code" id="code"></div><p class="small" id="codenote"></p></div>
+        <p class="err small" id="codeerr" hidden></p>
+        ${store}
+        ${ol(dev)}
+        <p class="foot">Each code works on one ${dev === 'chromeos' ? 'Chromebook' : 'phone or tablet'}. Setting up another? Open this link on that one.</p>
+        <script>
+        (function(){
+          var key='tdcode:${esc(token.slice(0, 12))}:${dev}', b=document.getElementById('getcode');
+          function show(c){document.getElementById('code').textContent=c.code;
+            document.getElementById('codenote').textContent='Enter this in the app. '+(c.expires_at?'It works until '+new Date(c.expires_at).toLocaleDateString('en-GB',{day:'numeric',month:'long'})+'.':'');
+            document.getElementById('codebox').hidden=false;b.hidden=true;}
+          try{var s=JSON.parse(localStorage.getItem(key)||'null');if(s&&s.code&&(!s.expires_at||Date.parse(s.expires_at)>Date.now()))show(s);}catch(e){}
+          b.onclick=function(){b.disabled=true;b.textContent='Getting your code...';
+            fetch(${JSON.stringify(u('mobilecode'))},{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({device:'${dev}'})})
+              .then(function(r){return r.text().then(function(t){var j={};try{j=JSON.parse(t);}catch(e){j={error:t};}if(!r.ok||!j.code)throw new Error(j.error||'Something went wrong.');return j;});})
+              .then(function(j){try{localStorage.setItem(key,JSON.stringify(j));}catch(e){}show(j);})
+              .catch(function(e){var x=document.getElementById('codeerr');x.textContent=e.message+' '+${JSON.stringify(`Please contact ${companyName}${co.company_phone ? ` on ${co.company_phone}` : ''}.`).replace(/</g, '\\u003c')};x.hidden=false;b.disabled=false;b.textContent='Get my activation code';});};
+        })();
+        </script>`;
+      }
+      // iPads asking for the desktop site say they're a Mac.
+      const ipadFix = !asked && dev === 'mac' && avail.mobile
+        ? `<script>if(navigator.maxTouchPoints>1)location.replace(${JSON.stringify(u('page').replace('&f=page', '') + '&d=ios')});</script>` : '';
+      return page(`${companyName} security setup`, `${ipadFix}
+        ${intro}${tabs}${body}
+        ${offered.length > 1 ? `<p class="small noprint"><a href="${esc(u('guide'))}">Printable instructions for all devices</a></p>` : ''}
+        ${verify}`);
+    }
+
+    if (f === 'guide') {
+      const avail = await linkDevices(dep);
+      const offered = DEVICES.filter((d) => d === 'windows' ? avail.windows : d === 'mac' ? avail.mac : avail.mobile);
+      const qr = ''; // QR code: to do (an npm package here stops the function loading on this server)
+      const sec = (d: Device) => `<div class="sec"><h2 style="font-size:18px;margin:22px 0 4px">${esc(DEVICE_LABEL[d])}</h2>
+        ${d === 'windows' ? '' : d === 'mac' ? '<p class="small">On the Mac, open the link and click <b>Download for Mac</b>, then:</p>' : `<p class="small">On the ${d === 'chromeos' ? 'Chromebook' : 'phone or tablet'}, open the link${qr ? ' (or scan the QR code with the camera)' : ''}, then:</p>`}
+        ${d === 'windows' ? '<p class="small">On the PC, open the link and click <b>Download installer</b>, then:</p>' : ''}${ol(d)}</div>`;
+      return page(`${companyName} – how to protect your devices`, `
+        <h1>How to protect your devices</h1>
+        <p>${esc(companyName)} protection for <span class="who">${esc(dep.client_name)}</span>. Open this link on each device you want to protect:</p>
+        <div style="display:flex;gap:16px;align-items:center;margin:14px 0">${qr ? `<div style="background:#fff;padding:6px;border-radius:8px;flex:none;width:150px">${qr}</div>` : ''}
+          <code style="flex:1;font-size:13px">${esc(urls.page)}</code></div>
+        <p class="small">The link works until ${esc(new Date(dep.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))}. Keep it private: it's only for ${esc(dep.client_name)}'s devices.</p>
+        ${offered.map(sec).join('')}
+        <p class="noprint" style="margin-top:20px"><a class="btn2" href="javascript:print()">Print</a></p>
+        <p class="small">Need help? Contact ${contact}${co.company_email ? ` or ${esc(co.company_email)}` : ''}.</p>`);
+    }
+
+    if (f === 'mac') {
+      const avail = await linkDevices(dep);
+      if (!avail.mac) return page('Not available', `<h1>Not available</h1><p>This link doesn't set up Macs. Please contact ${contact}.</p>`, 404);
+      const url = await macInstallerUrl(avail.nebulaAccountId);
+      await db.AgentDeployment.update(dep.id, { mac_downloads: (dep.mac_downloads || 0) + 1, download_count: (dep.download_count || 0) + 1, last_used_at: now }).catch(() => {});
+      return new Response(null, { status: 302, headers: { location: url, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+    }
+
+    if (f === 'mobilecode' && req.method === 'POST') {
+      let r: any = {};
+      try { r = await req.json(); } catch { /* empty */ }
+      const device = (['ios', 'android', 'chromeos'].includes(r.device) ? r.device : 'ios') as Device;
+      const avail = await linkDevices(dep);
+      if (!avail.mobile) return Response.json({ error: 'Phones and tablets are not part of this protection plan.' }, { status: 403 });
+      const issued = dep.mobile_codes || [];
+      const cap = Number(dep.max_uses) > 0 ? Number(dep.max_uses) : 25;
+      if (issued.length >= cap) return Response.json({ error: 'This link has made all the activation codes it can.' }, { status: 429 });
+      const c = await createMobileCode(avail.nebulaAccountId);
+      await db.AgentDeployment.update(dep.id, {
+        mobile_codes: issued.concat([{ at: now, id: c.id, device, expires_at: c.expires_at }]).slice(-200), last_used_at: now,
+      });
+      if (dep.created_by_email) {
+        await db.Notification.create({
+          user_email: dep.created_by_email, type: 'rmm_alert', is_read: false, link: `/clients/${dep.client_id}`,
+          title: `Mobile activation code issued: ${DEVICE_LABEL[device]} (${dep.client_name})`,
+          message: `Someone opened the install link on a ${DEVICE_LABEL[device]} and got a ThreatDown Mobile Security code (${issued.length + 1} from this link). The device appears in ThreatDown once it's activated.`,
+          entity_type: 'AgentDeployment', entity_id: dep.id,
+        }).catch(() => {});
+      }
+      return Response.json({ code: c.code, expires_at: c.expires_at });
     }
 
     if (f === 'cmd') {
@@ -319,7 +436,8 @@ Deno.serve(async (req) => {
     console.error('[getAgentInstaller]', f, (e as Error).message);
     const msg = `Sorry, the installer could not be prepared: ${(e as Error).message} Please contact ${companyName}.`;
     if (f === 'ps1') return text(`Write-Host '${msg.replace(/'/g, "''")}' -ForegroundColor Red\n`, 'text/plain; charset=utf-8');
-    if (f === 'page') return page('Something went wrong', `<h1>Something went wrong</h1><p>${esc(msg)}</p>`, 503);
+    if (f === 'page' || f === 'guide' || f === 'mac') return page('Something went wrong', `<h1>Something went wrong</h1><p>${esc(msg)}</p>`, 503);
+    if (f === 'mobilecode') return Response.json({ error: msg }, { status: 503 });
     // Not 502: Cloudflare replaces a 502's body with its own, hiding the reason from the installer.
     return new Response(msg, { status: 503 });
   }

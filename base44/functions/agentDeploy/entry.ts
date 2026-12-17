@@ -8,6 +8,7 @@ import { quietStatus } from '../../shared/quietHours.ts';
 import {
   approvePending, ensureClientTenant, findNetlockPackage, installerBase, linkProblem, linkUrls, newToken, THREATDOWN_DETECT, threatdownPushScript,
 } from '../../shared/agentDeploy.ts';
+import { linkDevices } from '../../shared/deviceInstall.ts';
 
 // Client page → "Deploy agents". Makes, sends and tracks one-click installer links for NetLock
 // RMM + ThreatDown, and pushes ThreatDown to machines that already have NetLock, so neither
@@ -27,7 +28,7 @@ const publicLink = (d: any, base: string) => ({
   id: d.id, label: d.label || '', created_date: d.created_date, created_by_email: d.created_by_email || '',
   include_netlock: !!d.include_netlock, include_threatdown: !!d.include_threatdown, transfer: !!d.netlock_transfer,
   netlock_location_name: d.netlock_location_name || '', kind: d.kind || 'link', legacy_mode: d.legacy_mode || 'off', legacy_tools: d.legacy_tools || [], expires_at: d.expires_at, max_uses: d.max_uses || 0,
-  use_count: d.use_count || 0, download_count: d.download_count || 0, revoked: !!d.revoked, sent_to: d.sent_to || '',
+  use_count: d.use_count || 0, download_count: d.download_count || 0, mac_downloads: d.mac_downloads || 0, mobile_codes: (d.mobile_codes || []).length, revoked: !!d.revoked, sent_to: d.sent_to || '',
   last_used_at: d.last_used_at || null, devices: d.devices || [], problem: linkProblem(d), ...linkUrls(base, d.token),
 });
 
@@ -181,6 +182,10 @@ Deno.serve(async (req) => {
       const co = await companyFor(b);
       const name = co.company_trading_name || co.company_name;
       const urls = linkUrls(base, dep.token);
+      // Macs and phones only when the link covers them (ThreatDown site; Mobile Security seats for phones).
+      const devs = await linkDevices(dep).catch(() => ({ windows: true, mac: false, mobile: false }));
+      const where = ['Windows PC', devs.mac && 'Mac', devs.mobile && 'phone or tablet'].filter(Boolean) as string[];
+      const onEach = where.length > 1 ? `on each ${where.slice(0, -1).join(', ')} or ${where[where.length - 1]} you want protected` : 'on each Windows PC';
       const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
       const note = body.message ? `<p>${esc(String(body.message)).replace(/\n/g, '<br>')}</p>` : '';
       const logo = co.company_logo_url ? `<p style="margin:0 0 18px"><img src="${esc(co.company_logo_url)}" alt="${esc(name)}" style="max-height:56px;max-width:220px"></p>` : '';
@@ -188,11 +193,12 @@ Deno.serve(async (req) => {
         ${logo}<p>Hello,</p>${note}
         <p>${dep.netlock_transfer
           ? `To move your computer's support over to ${esc(name)}, click the button below on each Windows PC and follow the three short steps on the page. It replaces the previous support agent; nothing else on the computer changes.`
-          : `To set up ${esc(name)}'s protection and support on your computer, click the button below on each Windows PC and follow the three short steps on the page.`}</p>
-        <p style="margin:24px 0"><a href="${urls.page}" style="background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Set up my computer</a></p>
+          : `To set up ${esc(name)}'s protection${dep.include_netlock ? ' and support' : ''}, open the button below ${onEach} and follow the short steps on the page.`}</p>
+        ${where.length > 1 ? `<p style="color:#444;font-size:14px">The page shows the right steps for the device you open it on. There's also a <a href="${urls.guide}">printable guide</a> covering every device.</p>` : ''}
+        <p style="margin:24px 0"><a href="${urls.page}" style="background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">${where.length > 1 && !dep.netlock_transfer ? 'Set up my device' : 'Set up my computer'}</a></p>
         <p style="color:#666;font-size:13px">The link works until ${new Date(dep.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. If you have any questions, just reply to this email.</p>
         <p>Thanks,<br>${esc(name)}</p><p style="color:#999;font-size:12px">${esc(companyLine(co))}</p></div>`;
-      const subject = `Set up ${name} protection on your computer`;
+      const subject = `Set up ${name} protection on your ${where.length > 1 && !dep.netlock_transfer ? 'devices' : 'computer'}`;
       for (const addr of to) await b.asServiceRole.integrations.Core.SendEmail({ to: addr, from_name: name, subject, body: html });
       await db.AgentDeployment.update(dep.id, { sent_to: [dep.sent_to, ...to].filter(Boolean).join(', ').slice(0, 500) });
       await db.ClientCommsLog.create({

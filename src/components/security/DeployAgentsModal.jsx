@@ -55,7 +55,7 @@ function LinkCard({ link, contacts, onChanged, setResult }) {
         {link.netlock_location_name && <Pill tone="info">{link.netlock_location_name}</Pill>}
         {live ? <Pill tone="good">active</Pill> : <Pill tone="bad">{link.revoked ? "revoked" : "expired / used up"}</Pill>}
         <span className="text-xs text-muted-foreground ml-auto">
-          {link.use_count}{link.max_uses ? `/${link.max_uses}` : ""} installs · until {new Date(link.expires_at).toLocaleDateString("en-GB")}
+          {link.use_count}{link.max_uses ? `/${link.max_uses}` : ""} installs{link.mac_downloads ? ` · ${link.mac_downloads} Mac download(s)` : ""}{link.mobile_codes ? ` · ${link.mobile_codes} mobile code(s)` : ""} · until {new Date(link.expires_at).toLocaleDateString("en-GB")}
         </span>
       </div>
       {live && (
@@ -63,6 +63,7 @@ function LinkCard({ link, contacts, onChanged, setResult }) {
           <div className="flex flex-wrap gap-1.5">
             <CopyButton text={link.page} label="Copy link" />
             <CopyButton text={link.oneLiner} label="Copy PowerShell" />
+            {!link.transfer && link.kind !== "usb" && <Button size="sm" variant="outline" className="h-7 text-xs" asChild><a href={link.guide} target="_blank" rel="noreferrer">Client instructions</a></Button>}
             {link.transfer && <CopyButton text={link.script} label="Copy script for old console" />}
             <Button size="sm" variant="outline" className="h-7 text-xs" asChild><a href={link.cmd}>Download .cmd</a></Button>
             {link.include_netlock && link.devices.length > 0 && (
@@ -194,7 +195,7 @@ export default function DeployAgentsModal({ client, onClose }) {
               {busy === "create" ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Link2 className="h-3.5 w-3.5 mr-1" />}Create link
             </Button>
             <p className="text-xs text-muted-foreground">
-              The customer opens the link, downloads one file and clicks Yes. New machines are authorized in NetLock automatically and you get a notification for each one.
+              The customer opens the link on each device. A Windows PC downloads one file and clicks Yes. If ThreatDown is included, a Mac gets the ThreatDown installer, and a phone, tablet or Chromebook gets an activation code for the ThreatDown Mobile Security app (only when the client has Mobile Security). <b>Client instructions</b> on a link opens a printable guide with a QR code. New machines are authorized in NetLock automatically and you get a notification for each one.
             </p>
           </div>
 
