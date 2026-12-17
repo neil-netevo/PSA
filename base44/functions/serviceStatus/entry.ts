@@ -34,7 +34,8 @@ async function checkAll(sr: any, force: boolean) {
 const pick = (all: any[], sub: any) => {
   const on = all.filter((s) => s.enabled !== false);
   const ids = sub?.source_ids || [];
-  return ids.length ? on.filter((s) => ids.includes(s.id)) : on;
+  // "All services" means the standard set; briefing-only sources are sent only when a client picks them.
+  return ids.length ? on.filter((s) => ids.includes(s.id)) : on.filter((s) => s.in_default_report !== false);
 };
 
 async function sendReport(sr: any, base44: any, sub: any, all: any[], opts: { daily?: boolean } = {}) {

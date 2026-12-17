@@ -66,6 +66,21 @@ function cleanBriefing(b: any) {
   };
 }
 
+/** Live status of every enabled provider, plus the ten worst current issues across them (major first, then newest). */
+async function liveStatus(sr: any) {
+  const sources = (await sr.entities.StatusSource.list('sort_order', 200)).filter((s: any) => s.enabled !== false);
+  const results = await Promise.all(sources.map(async (s: any) => ({
+    s, r: await checkSource(s).catch((e) => ({ status: 'unknown', summary: String(e?.message || e), issues: [] } as any)),
+  })));
+  const status = results.map(({ s, r }) => ({ name: s.name, status: r.status, summary: r.summary, issues: (r.issues || []).slice(0, 5).map((i: any) => ({ title: i.title, state: i.state, impact: i.impact, updated: i.updated })) }));
+  const t = (i: any) => new Date(i.updated || i.started || 0).getTime() || 0;
+  const top = results.flatMap(({ s, r }) => (r.issues || []).filter((i: any) => i.state === 'active').map((i: any) => ({
+    service: s.name, title: i.title, impact: i.impact, started: i.started || null, updated: i.updated || null,
+    detail: i.detail || '', url: i.url || s.status_url || s.url,
+  }))).sort((a: any, b: any) => (a.impact === b.impact ? 0 : a.impact === 'major' ? -1 : 1) || t(b) - t(a)).slice(0, 10);
+  return { status, top };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return Response.json({ error: 'POST only' }, { status: 405 });
   const expected = Deno.env.get('BRIEFING_INGEST_TOKEN') || '';
@@ -80,17 +95,14 @@ Deno.serve(async (req) => {
     const last = recent[0];
     const since = last?.period_to || new Date(Date.now() - 72 * 3600e3).toISOString();
     const newsP = collectNews(since).catch((e) => ({ articles: [], cisa_kev_added: [], feeds_checked: 0, feed_errors: [String(e?.message || e)] }));
-    const sources = (await sr.entities.StatusSource.list('sort_order', 200)).filter((s: any) => s.enabled !== false);
-    const status = await Promise.all(sources.map(async (s: any) => {
-      const r = await checkSource(s).catch((e) => ({ status: 'unknown', summary: String(e?.message || e), issues: [] } as any));
-      return { name: s.name, status: r.status, summary: r.summary, issues: (r.issues || []).slice(0, 5).map((i: any) => ({ title: i.title, status: i.status, updated: i.updated })) };
-    }));
+    const { status, top } = await liveStatus(sr);
     return Response.json({
       today: londonDate(),
       now: new Date().toISOString(),
       cover_from: since,
       already_reported: recent.flatMap((r: any) => (r.sections || []).flatMap((s: any) => (s.items || []).map((i: any) => i.title))).slice(0, 150),
       service_status: status,
+      top_outages: top,
       news: await newsP,
       sections: SECTIONS,
     });
@@ -100,6 +112,7 @@ Deno.serve(async (req) => {
     const b = cleanBriefing(body.briefing);
     if (!b.headline || !b.item_count) return Response.json({ error: 'A briefing needs a headline and at least one item' }, { status: 400 });
     const briefing_date = londonDate();
+    b.top_outages = (await liveStatus(sr).catch(() => null))?.top || [];
     const [existing] = await sr.entities.DailyBriefing.filter({ briefing_date });
     const rec = existing
       ? await sr.entities.DailyBriefing.update(existing.id, { ...b, read_by: [] })

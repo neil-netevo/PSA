@@ -20,6 +20,22 @@ export const DEFAULT_SOURCES = [
   { name: 'QuickBooks', kind: 'statuspage', url: 'https://status.quickbooks.intuit.com', status_url: 'https://status.quickbooks.intuit.com', filter: 'EMEA', sort_order: 5 },
   { name: 'Amazon Web Services (AWS)', kind: 'aws', url: 'https://health.aws.amazon.com/public/currentevents', status_url: 'https://health.aws.amazon.com/health/status', filter: 'eu-west-1|eu-west-2|global', sort_order: 6 },
   { name: 'Microsoft Azure', kind: 'azure', url: 'https://status.cloud.microsoft', status_url: 'https://azure.status.microsoft', filter: '', sort_order: 7 },
+  { name: 'Cloudflare', kind: 'statuspage', url: 'https://www.cloudflarestatus.com', status_url: 'https://www.cloudflarestatus.com', filter: 'United Kingdom|Cloudflare Sites and Services', sort_order: 8, in_default_report: false },
+  { name: 'Zoom', kind: 'statuspage', url: 'https://www.zoomstatus.com', status_url: 'https://www.zoomstatus.com', filter: 'Zoom Meetings|Zoom Chat|Zoom Phone - (EMEA|Global)|Zoom Rooms|Zoom Mail|Zoom Whiteboard|Zoom Website', sort_order: 9, in_default_report: false },
+  { name: 'Dropbox', kind: 'statuspage', url: 'https://status.dropbox.com', status_url: 'https://status.dropbox.com', filter: '', sort_order: 10, in_default_report: false },
+  { name: 'Box', kind: 'statuspage', url: 'https://status.box.com', status_url: 'https://status.box.com', filter: '', sort_order: 11, in_default_report: false },
+  { name: 'GitHub', kind: 'statuspage', url: 'https://www.githubstatus.com', status_url: 'https://www.githubstatus.com', filter: '', sort_order: 12, in_default_report: false },
+  { name: 'Atlassian (Jira, Confluence)', kind: 'statuspage', url: 'https://status.atlassian.com', status_url: 'https://status.atlassian.com', filter: '', sort_order: 13, in_default_report: false },
+  { name: 'HubSpot', kind: 'statuspage', url: 'https://status.hubspot.com', status_url: 'https://status.hubspot.com', filter: '', sort_order: 14, in_default_report: false },
+  { name: 'Shopify', kind: 'statuspage', url: 'https://www.shopifystatus.com', status_url: 'https://www.shopifystatus.com', filter: '', sort_order: 15, in_default_report: false },
+  { name: 'ChatGPT (OpenAI)', kind: 'statuspage', url: 'https://status.openai.com', status_url: 'https://status.openai.com', filter: '', sort_order: 16, in_default_report: false },
+  { name: 'Claude', kind: 'statuspage', url: 'https://status.claude.com', status_url: 'https://status.claude.com', filter: '', sort_order: 17, in_default_report: false },
+  { name: '1Password', kind: 'statuspage', url: 'https://status.1password.com', status_url: 'https://status.1password.com', filter: '', sort_order: 18, in_default_report: false },
+  { name: 'LastPass', kind: 'statuspage', url: 'https://status.lastpass.com', status_url: 'https://status.lastpass.com', filter: '', sort_order: 19, in_default_report: false },
+  { name: 'GoDaddy', kind: 'statuspage', url: 'https://status.godaddy.com', status_url: 'https://status.godaddy.com', filter: '', sort_order: 20, in_default_report: false },
+  { name: '123 Reg', kind: 'statuspage', url: 'https://status.123-reg.co.uk', status_url: 'https://status.123-reg.co.uk', filter: '', sort_order: 21, in_default_report: false },
+  { name: 'Squarespace', kind: 'statuspage', url: 'https://status.squarespace.com', status_url: 'https://status.squarespace.com', filter: '', sort_order: 22, in_default_report: false },
+  { name: 'Wix', kind: 'statuspage', url: 'https://status.wix.com', status_url: 'https://status.wix.com', filter: '', sort_order: 23, in_default_report: false },
 ];
 
 const DAY = 24 * 3600 * 1000;
