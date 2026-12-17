@@ -9,6 +9,7 @@ import {
 import {
   APP_STORE, createMobileCode, DEVICE_LABEL, DEVICES, deviceFromUA, isMobile, linkDevices, macInstallerUrl, MOBILE_APP, PLAY_STORE, steps, type Device,
 } from '../../shared/deviceInstall.ts';
+import { qrSvg } from '../../shared/qr.ts';
 
 // PUBLIC (no sign-in): the customer-facing end of "Deploy agents". Everything hangs off the
 // unguessable token in ?t=, made by the staff function agentDeploy. See shared/agentDeploy.ts.
@@ -187,7 +188,8 @@ Deno.serve(async (req) => {
     if (f === 'guide') {
       const avail = await linkDevices(dep);
       const offered = DEVICES.filter((d) => d === 'windows' ? avail.windows : d === 'mac' ? avail.mac : avail.mobile);
-      const qr = ''; // QR code: to do (an npm package here stops the function loading on this server)
+      let qr = '';
+      try { qr = qrSvg(urls.page, 150); } catch (e) { console.warn('[getAgentInstaller] QR code', (e as Error).message); }
       const sec = (d: Device) => `<div class="sec"><h2 style="font-size:18px;margin:22px 0 4px">${esc(DEVICE_LABEL[d])}</h2>
         ${d === 'windows' ? '' : d === 'mac' ? '<p class="small">On the Mac, open the link and click <b>Download for Mac</b>, then:</p>' : `<p class="small">On the ${d === 'chromeos' ? 'Chromebook' : 'phone or tablet'}, open the link${qr ? ' (or scan the QR code with the camera)' : ''}, then:</p>`}
         ${d === 'windows' ? '<p class="small">On the PC, open the link and click <b>Download installer</b>, then:</p>' : ''}${ol(d)}</div>`;
