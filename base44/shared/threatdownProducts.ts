@@ -2,7 +2,7 @@
 // OneView v2 "à la carte" API: a site has one base subscription (ep or edr, for workstations
 // or workstations + servers), optionally mobile ("mob"), and add-on modules by catalogue code.
 // See https://cloud.malwarebytes.com/api/v2/oneview/docs (Subscriptions / add-ons).
-import { tdGet, tdPost, tdPut } from './threatdownApi.ts';
+import { tdGet, tdPostWrite, tdPut } from './threatdownApi.ts';
 
 // ThreatDown's reason is in the response body; put it in the message.
 const why = (e: any) => new Error(`${e?.message || e}${e?.detail ? `: ${String(e.detail).slice(0, 300)}` : ''}`);
@@ -111,7 +111,7 @@ export async function applyProducts(siteId: string, want: TdProductId[], seats: 
   if (dryRun) return { before: site.have, plan };
   try {
     if (plan.subscriptions) {
-      if (plan.subscriptions.method === 'POST') await tdPost(`/oneview/v2/sites/${siteId}/subscriptions`, subs[0]);
+      if (plan.subscriptions.method === 'POST') await tdPostWrite(`/oneview/v2/sites/${siteId}/subscriptions`, subs[0]);
       else await tdPut(`/oneview/v2/sites/${siteId}/subscriptions`, subs);
       // POST takes one subscription; anything else (mobile) goes on with a PUT afterwards.
       if (plan.subscriptions.method === 'POST' && subs.length > 1) await tdPut(`/oneview/v2/sites/${siteId}/subscriptions`, subs);

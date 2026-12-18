@@ -48,6 +48,8 @@ export const linkUrls = (base: string, token: string) => {
   const u = (f?: string) => `${base}?t=${encodeURIComponent(token)}${f ? `&f=${f}` : ''}`;
   return {
     page: u(),
+    // Printable "how to install" sheet for every device the link covers (doesn't count as a use).
+    guide: u('guide'),
     cmd: u('cmd'),
     ps1: u('ps1'),
     // For technicians: paste into an admin PowerShell window, or use as an Intune / GPO / RMM command.

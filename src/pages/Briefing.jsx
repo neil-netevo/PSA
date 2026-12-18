@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Newspaper, ExternalLink, CheckCircle2, ArrowRightLeft, Lightbulb, Loader2, AlertTriangle, Megaphone } from "lucide-react";
+import { Newspaper, ExternalLink, CheckCircle2, ArrowRightLeft, Lightbulb, Loader2, AlertTriangle, Megaphone, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const IMPACT = {
@@ -74,6 +74,39 @@ function Item({ it, b, si, ii }) {
   );
 }
 
+/** The ten worst live issues across the providers on the Service Status page, when the briefing was saved. */
+function TopOutages({ list }) {
+  return (
+    <div className="bg-card border border-border rounded-xl px-5 py-3">
+      <h3 className="text-sm font-semibold text-foreground pt-1 flex items-center gap-2">
+        <Activity className="h-4 w-4 text-primary" /> Top outages <span className="text-muted-foreground font-normal">({list.length})</span>
+      </h3>
+      {list.length === 0 ? (
+        <p className="text-sm text-muted-foreground py-3">No current issues reported by the services we watch.</p>
+      ) : (
+        <ol className="divide-y divide-border">
+          {list.map((o, i) => (
+            <li key={i} className="py-2.5 flex items-start gap-3">
+              <span className="text-xs text-muted-foreground w-4 pt-0.5 text-right">{i + 1}</span>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start gap-2">
+                  <p className="text-sm text-foreground flex-1"><span className="font-medium">{o.service}:</span> {o.title}</p>
+                  <span className={`px-1.5 py-0.5 rounded border text-[11px] whitespace-nowrap ${o.impact === "major" ? IMPACT.high : IMPACT.medium}`}>{o.impact === "major" ? "Major" : "Minor"}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground mt-0.5">
+                  {o.started && <span>Since {fmtShort(o.started)}</span>}
+                  {o.url && <a href={o.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">Status page <ExternalLink className="h-3 w-3" /></a>}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="text-[11px] text-muted-foreground pb-1">From each provider's own status page, checked when the briefing was saved. Full list on the Service Status page.</p>
+    </div>
+  );
+}
+
 export function BriefingBody({ b }) {
   return (
     <div className="space-y-4">
@@ -94,6 +127,7 @@ export function BriefingBody({ b }) {
           </div>
         )}
       </div>
+      {Array.isArray(b.top_outages) && <TopOutages list={b.top_outages} />}
       {(b.sections || []).map((s, i) => (
         <div key={i} className="bg-card border border-border rounded-xl px-5 py-3">
           <h3 className="text-sm font-semibold text-foreground pt-1">{s.title} <span className="text-muted-foreground font-normal">({s.items.length})</span></h3>

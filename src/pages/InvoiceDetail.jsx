@@ -27,7 +27,7 @@ import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceEmailModal from "@/components/invoices/InvoiceEmailModal";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
-import { itemPrice, itemQty } from "@/utils/invoiceItem";
+import { itemPrice, itemQty, fmtQty, itemDiscountPct, discountedLineTotal, invoiceDiscount } from "@/utils/invoiceItem";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const STATUS_COLORS = {
@@ -746,18 +746,29 @@ export default function InvoiceDetail() {
                           <div className="font-medium underline decoration-dotted hover:text-primary">{item.description || item.name}</div>
                           {item.short_description && <div className="text-xs text-muted-foreground mt-0.5 italic">{item.short_description}</div>}
                           {item.notes && <div className="text-xs text-muted-foreground mt-0.5 prose prose-xs max-w-none pointer-events-none" dangerouslySetInnerHTML={{ __html: item.notes }} />}
+                          {itemDiscountPct(item) > 0 && <div className="text-xs text-red-600 mt-0.5">Less {itemDiscountPct(item)}% discount (−£{(itemPrice(item) * itemQty(item) - discountedLineTotal(item)).toFixed(2)})</div>}
                         </div>
-                        <div className="col-span-1 text-right text-muted-foreground">{itemQty(item)}</div>
+                        <div className="col-span-1 text-right text-muted-foreground">{fmtQty(itemQty(item))}</div>
                         <div className="col-span-2 text-right text-foreground">£{itemPrice(item).toFixed(2)}</div>
                         {invVat && <div className="col-span-1 text-right text-muted-foreground">{item.vat_rate ?? 20}%</div>}
-                        <div className="col-span-2 text-right font-medium text-foreground">£{(itemPrice(item) * itemQty(item)).toFixed(2)}</div>
+                        <div className="col-span-2 text-right font-medium text-foreground">£{discountedLineTotal(item).toFixed(2)}</div>
                       </div>
                     ))}
                     
                     {/* Totals underneath line items - like physical invoice */}
                     <div className="mt-4 pt-4 border-t border-border flex flex-col items-end gap-2">
+                      {(() => { const d = invoiceDiscount(invoice); return d.amount > 0 && <>
+                        <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
+                          <div className="text-right text-muted-foreground">Subtotal:</div>
+                          <div className="col-span-2 text-right text-foreground font-medium">£{d.before.toFixed(2)}</div>
+                        </div>
+                        <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs text-red-600">
+                          <div className="text-right">Discount{d.pct > 0 ? ` (${d.pct}%)` : ""}:</div>
+                          <div className="col-span-2 text-right font-medium">−£{d.amount.toFixed(2)}</div>
+                        </div>
+                      </>; })()}
                       <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
-                        <div className="text-right text-muted-foreground">Subtotal:</div>
+                        <div className="text-right text-muted-foreground">{invoiceDiscount(invoice).amount > 0 ? "Net:" : "Subtotal:"}</div>
                         <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.subtotal || 0).toFixed(2)}</div>
                       </div>
                       {invVat && <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">

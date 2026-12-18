@@ -32,6 +32,12 @@
     "last_used_at": { "type": "string", "format": "date-time", "title": "Last used" },
     "sent_to": { "type": "string", "title": "Sent to" },
     "created_by_email": { "type": "string", "title": "Created by" },
+    "mac_downloads": { "type": "number", "title": "Mac installer downloads", "default": 0 },
+    "mobile_codes": {
+      "type": "array",
+      "title": "Mobile Security activation codes made from this link (ids, not the codes)",
+      "items": { "type": "object" }
+    },
     "devices": {
       "type": "array",
       "title": "Devices that ran the installer",

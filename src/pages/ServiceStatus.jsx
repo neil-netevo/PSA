@@ -167,7 +167,7 @@ export default function ServiceStatus() {
                     <td className="px-3 py-2.5 text-xs font-medium"><Link to={`/clients/${sub.client_id}`} className="hover:underline">{sub.client_name}</Link>{sub.enabled === false && <span className="text-muted-foreground"> (paused)</span>}</td>
                     <td className="px-3 py-2.5 text-xs"><PlanBadge plan={sub.plan} /></td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground">{(sub.recipients || []).join(", ") || <span className="text-red-600">No address</span>}</td>
-                    <td className="px-3 py-2.5 text-xs text-muted-foreground">{sub.source_ids?.length ? sub.source_ids.map(id => nameOf[id]).filter(Boolean).join(", ") : "All services"}{sub.only_when_issues && <span className="block">Only when there are issues</span>}</td>
+                    <td className="px-3 py-2.5 text-xs text-muted-foreground">{sub.source_ids?.length ? sub.source_ids.map(id => nameOf[id]).filter(Boolean).join(", ") : "All standard services"}{sub.only_when_issues && <span className="block">Only when there are issues</span>}</td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">{when(sub.last_sent_at)}{sub.last_result && <span className={`block ${/^Failed/.test(sub.last_result) ? "text-red-600" : ""}`}>{sub.last_result}</span>}</td>
                     <td className="px-3 py-2.5 text-xs whitespace-nowrap text-right">
                       <button title="Preview" onClick={() => doPreview(sub)} className="p-1.5 text-muted-foreground hover:text-foreground">{busy === `p${sub.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}</button>
@@ -318,7 +318,7 @@ function SourceModal({ source, onClose, onSaved }) {
   const save = async () => {
     if (!form.name || !form.url || !filterOk) return;
     setSaving(true);
-    const data = { name: form.name, kind: form.kind, url: form.url.trim(), status_url: (form.status_url || form.url).trim(), filter: form.filter || "", enabled: form.enabled !== false, sort_order: Number(form.sort_order) || 99 };
+    const data = { name: form.name, kind: form.kind, url: form.url.trim(), status_url: (form.status_url || form.url).trim(), filter: form.filter || "", enabled: form.enabled !== false, in_default_report: form.in_default_report !== false, sort_order: Number(form.sort_order) || 99 };
     try {
       if (source.id) await base44.entities.StatusSource.update(source.id, data);
       else await base44.entities.StatusSource.create({ ...data, status: "unknown" });
@@ -352,6 +352,7 @@ function SourceModal({ source, onClose, onSaved }) {
           <p className={`text-xs mt-1 ${filterOk ? "text-muted-foreground" : "text-red-600"}`}>{filterOk ? "Words separated by | . Keeps out other countries' problems. Empty includes everything." : "That pattern isn't valid."}</p>
         </div>
         <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={form.enabled !== false} onChange={e => set("enabled", e.target.checked)} className="rounded" /> Check this service</label>
+        <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={form.in_default_report !== false} onChange={e => set("in_default_report", e.target.checked)} className="rounded" /> Include in client emails set to "All services" (otherwise only in the morning briefing, or when a client picks it)</label>
         <div className="flex justify-between pt-1">
           {source.id ? <Button variant="outline" className="text-red-600" onClick={remove}>Remove</Button> : <span />}
           <div className="flex gap-2">

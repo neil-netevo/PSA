@@ -1,6 +1,7 @@
 // ThreatDown OneView (MSP, multi-tenant) client. Reads (GETs and list-style POST searches), plus
-// tdPut for one write: adding a plan's products to a site (shared/threatdownProducts.ts), which
-// staff confirm on the client's service first.
+// two writes that staff confirm on the client's service first: creating a client's site
+// (createSite) and adding a plan's products to it (shared/threatdownProducts.ts). Writes use a
+// token with the "write" scope; the API client needs that ticked in OneView → Integrate.
 //
 // .env: THREATDOWN_MODE=oneview, THREATDOWN_CLIENT_ID, THREATDOWN_CLIENT_SECRET
 //       THREATDOWN_API_URL (optional; default https://api.threatdown.com)
@@ -29,9 +30,11 @@ export class ThreatDownError extends Error {
   constructor(message: string, public status = 0, public detail = "") { super(message); }
 }
 
-let cached: { token: string; base: string; expires: number } | null = null;
+// One token per scope: "read" for everything, "read write" only for the calls that change OneView.
+const cache = new Map<string, { token: string; base: string; expires: number }>();
+let knownBase = "";
 
-async function requestToken(base: string, path: string, id: string, secret: string) {
+async function requestToken(base: string, path: string, id: string, secret: string, scope: string) {
   return await fetch(`${base}${path}`, {
     method: "POST",
     headers: {
@@ -39,35 +42,37 @@ async function requestToken(base: string, path: string, id: string, secret: stri
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
     },
-    body: new URLSearchParams({ grant_type: "client_credentials", scope: "read" }),
+    body: new URLSearchParams({ grant_type: "client_credentials", scope }),
     signal: AbortSignal.timeout(20_000),
   });
 }
 
 /** Bearer token for OneView, cached until a minute before it expires. */
-export async function getToken(): Promise<{ token: string; base: string }> {
+export async function getToken(scope = "read"): Promise<{ token: string; base: string }> {
   const c = threatdownConfig();
   if (c.mode !== "oneview") throw new ThreatDownError(`THREATDOWN_MODE is "${c.mode}"; only "oneview" is supported`);
   if (!c.clientId || !c.clientSecret) {
     throw new ThreatDownError("ThreatDown is not configured: set THREATDOWN_CLIENT_ID and THREATDOWN_CLIENT_SECRET in .env");
   }
-  if (cached && cached.expires > Date.now() + 60_000) return cached;
+  const hit = cache.get(scope);
+  if (hit && hit.expires > Date.now() + 60_000) return hit;
 
-  const bases = [...new Set([c.baseUrl, "https://api.threatdown.com", "https://api.malwarebytes.com"])];
+  const bases = [...new Set([knownBase, c.baseUrl, "https://api.threatdown.com", "https://api.malwarebytes.com"].filter(Boolean))];
   const paths = ["/oneview/oauth2/token", "/oauth2/token"];
   let last = "";
   for (const base of bases) {
     for (const path of paths) {
       let r: Response;
-      try { r = await requestToken(base, path, c.clientId, c.clientSecret); }
+      try { r = await requestToken(base, path, c.clientId, c.clientSecret, scope); }
       catch (e) { last = `${base}${path}: ${(e as Error).message}`; continue; }
       const text = await r.text();
       if (r.ok) {
         let j: any = {};
         try { j = JSON.parse(text); } catch { /* not JSON */ }
         if (j.access_token) {
-          cached = { token: j.access_token, base, expires: Date.now() + (Number(j.expires_in) || 3600) * 1000 };
-          return cached;
+          const t = { token: j.access_token, base, expires: Date.now() + (Number(j.expires_in) || 3600) * 1000 };
+          cache.set(scope, t); knownBase = base;
+          return t;
         }
       }
       if (r.status === 401 || r.status === 400 && /invalid_client/i.test(text)) {
@@ -81,8 +86,8 @@ export async function getToken(): Promise<{ token: string; base: string }> {
   throw new ThreatDownError(`Could not get a ThreatDown token. Last response: ${last}`);
 }
 
-async function call(method: "GET" | "POST" | "PUT", path: string, body?: any): Promise<any> {
-  const { token, base } = await getToken();
+async function call(method: "GET" | "POST" | "PUT", path: string, body?: any, scope = "read"): Promise<any> {
+  const { token, base } = await getToken(scope);
   const r = await fetch(`${base}${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -91,14 +96,19 @@ async function call(method: "GET" | "POST" | "PUT", path: string, body?: any): P
   });
   const text = await r.text();
   if (!r.ok) {
-    if (r.status === 401) cached = null;
+    if (r.status === 401) cache.delete(scope);
+    if (r.status === 403 && scope !== "read") {
+      throw new ThreatDownError("ThreatDown refused the change (403). The PSA's API client in OneView → Integrate needs write access, " +
+        "and the user it acts as needs permission to create and manage sites.", r.status, text.slice(0, 500));
+    }
     throw new ThreatDownError(`ThreatDown ${method} ${path} → ${r.status}`, r.status, text.slice(0, 500));
   }
   try { return JSON.parse(text); } catch { return text; }
 }
 export const tdGet = (path: string) => call("GET", path);
-export const tdPost = (path: string, body: any) => call("POST", path, body);
-export const tdPut = (path: string, body: any) => call("PUT", path, body);
+export const tdPost = (path: string, body: any) => call("POST", path, body); // list-style searches (read)
+export const tdPostWrite = (path: string, body: any) => call("POST", path, body, "read write");
+export const tdPut = (path: string, body: any) => call("PUT", path, body, "read write");
 
 /** First array found in a response: the list itself or {sites|endpoints|machines|items|data|results}. */
 export function listOf(data: any): any[] {
@@ -185,6 +195,30 @@ export async function listSiteEndpoints(nebulaAccountId: string): Promise<TdEndp
 /** A site by its OneView id (endpoint searches need its Nebula account id). */
 export async function getSite(siteId: string): Promise<TdSite | null> {
   return (await listSites()).find((s) => s.id === siteId) ?? null;
+}
+
+/**
+ * Who owns new sites: THREATDOWN_SITE_OWNER (comma-separated emails) if set, otherwise whoever
+ * owns most of the existing sites (the MSP's OneView admins).
+ */
+export function siteOwners(sites: TdSite[]): string[] {
+  const set = env("THREATDOWN_SITE_OWNER").split(",").map((s) => s.trim()).filter(Boolean);
+  if (set.length) return set;
+  const n = new Map<string, number>();
+  for (const s of sites) for (const o of s.raw?.account_owner || []) {
+    const e = String(typeof o === "string" ? o : o?.email || "").trim().toLowerCase();
+    if (e) n.set(e, (n.get(e) || 0) + 1);
+  }
+  const top = Math.max(0, ...n.values());
+  return [...n].filter(([, c]) => c === top && c > 0).map(([e]) => e);
+}
+
+/** Create a OneView site for a customer. The contact is the customer's; owners are OneView users. */
+export async function createSite(o: { company_name: string; firstname: string; lastname: string; email: string; account_owner: string[] }): Promise<TdSite> {
+  const r = await call("POST", "/oneview/v1/sites", o, "read write");
+  const site = normaliseSite(r || {});
+  if (!site.id) throw new ThreatDownError("ThreatDown did not return the new site's id.", 0, JSON.stringify(r).slice(0, 300));
+  return site;
 }
 
 // ---------------------------------------------------------------- matching helpers
