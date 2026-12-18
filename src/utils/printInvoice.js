@@ -2,7 +2,7 @@ import { showsVat } from "@/lib/vat";
 import { companyFor, companyHeaderHtml } from "@/lib/company";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { formatDate } from "@/lib/utils";
-import { itemPrice, itemQty } from "@/utils/invoiceItem";
+import { itemPrice, itemQty, fmtQty, itemDiscountPct, discountedLineTotal, invoiceDiscount } from "@/utils/invoiceItem";
 
 /** Opens the invoice in a new window laid out for printing, and starts the print dialog. */
 export async function printInvoice(inv, client) {
@@ -21,11 +21,11 @@ export async function printInvoice(inv, client) {
     <table><tr><th>Description</th><th>Qty</th><th>Price</th>${showsVat(inv) ? "<th>VAT%</th>" : ""}<th>Total</th></tr>
       ${(inv.items || []).map(item => {
         const fullDesc = item.name || item.description || "";
-        return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td><td>${itemQty(item)}</td><td>£${itemPrice(item).toFixed(2)}</td>${showsVat(inv) ? `<td>${item.vat_rate ?? 20}%</td>` : ""}<td>£${(itemPrice(item) * itemQty(item)).toFixed(2)}</td></tr>`;
+        return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}${itemDiscountPct(item) > 0 ? `<div class="desc-note" style="color:#b91c1c">Less ${itemDiscountPct(item)}% discount (−£${(itemPrice(item) * itemQty(item) - discountedLineTotal(item)).toFixed(2)})</div>` : ""}</td><td>${fmtQty(itemQty(item))}</td><td>£${itemPrice(item).toFixed(2)}</td>${showsVat(inv) ? `<td>${item.vat_rate ?? 20}%</td>` : ""}<td>£${discountedLineTotal(item).toFixed(2)}</td></tr>`;
       }).join("")}
     </table>
     <div style="text-align:right;margin-top:20px">
-      <p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
+      ${(() => { const d = invoiceDiscount(inv); return d.amount > 0 ? `<p>Subtotal: £${d.before.toFixed(2)}</p><p style="color:#b91c1c">Discount${d.pct > 0 ? ` (${d.pct}%)` : ""}: −£${d.amount.toFixed(2)}</p><p>Net: £${(inv.subtotal || 0).toFixed(2)}</p>` : `<p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>`; })()}
       ${showsVat(inv) ? `<p>VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>` : ""}
       <p class="total">Total: £${(inv.total || 0).toFixed(2)}</p>
       ${inv.amount_paid ? `<p>Paid: £${inv.amount_paid.toFixed(2)}</p><p>Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}

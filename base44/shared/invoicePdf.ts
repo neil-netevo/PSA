@@ -127,12 +127,15 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   y += 9;
 
   doc.setFont(undefined, 'normal').setFontSize(9);
+  let linesSum = 0;
   for (const item of (inv.items || [])) {
     // Items are stored as {price, qty} or {unit_price, quantity}; read both.
-    const qty = Number(item.qty ?? item.quantity) || 1;
+    const qty = Math.round((Number(item.qty ?? item.quantity) || 0) * 100) / 100 || 1; // up to 2 dp, e.g. 1.5
     const p = Number(item.price);
     const price = (Number.isFinite(p) && p !== 0) ? p : (Number(item.unit_price) || (Number.isFinite(p) ? p : 0));
-    const lineTotal = price * qty;
+    const discPct = Math.max(0, Math.min(100, Number(item.discount_percent) || 0));
+    const lineTotal = Math.round(price * qty * (1 - discPct / 100) * 100) / 100;
+    linesSum += lineTotal;
 
     const desc = String(item.description || item.name || '');
     const descLines = doc.splitTextToSize(desc, 103);
@@ -149,9 +152,17 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
     }
     if (item.notes && !item.hide_notes_from_pdf) {
       doc.setFontSize(7).setTextColor(120, 120, 120);
-      const nd = doc.splitTextToSize(item.notes, 103);
+      // Notes are rich text from the editor; print the words, not the HTML.
+      const plain = String(item.notes).replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{2,}/g, '\n').trim();
+      const nd = plain ? doc.splitTextToSize(plain, 103) : [];
       doc.text(nd, margin + 2, nextY);
       nextY += nd.length * 3.4;
+      doc.setFontSize(9).setTextColor(0, 0, 0);
+    }
+    if (discPct > 0) {
+      doc.setFontSize(7).setTextColor(185, 28, 28);
+      doc.text(`Less ${discPct}% discount (-£${(Math.round(price * qty * 100) / 100 - lineTotal).toFixed(2)})`, margin + 2, nextY);
+      nextY += 3.4;
       doc.setFontSize(9).setTextColor(0, 0, 0);
     }
 
@@ -170,7 +181,20 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   y += 3;
   const totalsX = 142;
   doc.setFont(undefined, 'normal').setFontSize(10).setTextColor(0, 0, 0);
-  doc.text('Subtotal:', totalsX, y);
+  // Invoice-level discount (percent or fixed £), taken off the lines after any line discounts.
+  const before = Math.round(linesSum * 100) / 100;
+  const invPct = Number(inv.invoice_discount_percent) || 0;
+  const invDisc = Math.min(before, invPct > 0 ? Math.round(before * invPct / 100 * 100) / 100 : Math.round((Number(inv.invoice_discount_amount) || 0) * 100) / 100);
+  if (invDisc > 0) {
+    doc.text('Subtotal:', totalsX, y);
+    doc.text(`£${before.toFixed(2)}`, pageW - margin - 2, y, { align: 'right' });
+    y += 6;
+    doc.setTextColor(185, 28, 28).text(`Discount${invPct > 0 ? ` (${invPct}%)` : ''}:`, totalsX, y);
+    doc.text(`-£${invDisc.toFixed(2)}`, pageW - margin - 2, y, { align: 'right' });
+    doc.setTextColor(0, 0, 0);
+    y += 6;
+    doc.text('Net:', totalsX, y);
+  } else doc.text('Subtotal:', totalsX, y);
   doc.text(`£${(inv.subtotal || 0).toFixed(2)}`, pageW - margin - 2, y, { align: 'right' });
   y += 6;
   if (withVat) {

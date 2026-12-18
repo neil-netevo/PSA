@@ -1,4 +1,4 @@
-import { itemPrice, itemQty } from "./invoiceItem";
+import { itemPrice, itemQty, fmtQty, itemDiscountPct, discountedLineTotal, invoiceDiscount } from "./invoiceItem";
 import html2canvas from 'html2canvas';
 import { showsVat } from "@/lib/vat";
 import jsPDF from 'jspdf';
@@ -41,6 +41,7 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
   const companyAddress = company.address_lines.join("<br>");
   const companyReg = company.company_reg_number || "";
   const withVat = showsVat(inv);
+  const disc = invoiceDiscount(inv);
   const companyVat = withVat && company.vat_registered ? (company.company_vat_number || "") : "";
 
   const bankName = company.bank_name || "";
@@ -131,17 +132,20 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
                 ${item.name || item.description || ""}
                 ${item.short_description ? `<div class="desc-note">${item.short_description}</div>` : ""}
                 ${item.notes && !item.hide_notes_from_pdf ? `<div class="desc-note" style="margin-top:4px;">${item.notes}</div>` : ""}
+                ${itemDiscountPct(item) > 0 ? `<div class="desc-note" style="margin-top:4px;color:#b91c1c;">Less ${itemDiscountPct(item)}% discount (−£${(itemPrice(item) * itemQty(item) - discountedLineTotal(item)).toFixed(2)})</div>` : ""}
               </td>
-              <td>${itemQty(item)}</td>
+              <td>${fmtQty(itemQty(item))}</td>
               <td>£${itemPrice(item).toFixed(2)}</td>
               ${withVat ? `<td>${item.vat_rate ?? 20}%</td>` : ""}
-              <td>£${(itemPrice(item) * itemQty(item)).toFixed(2)}</td>
+              <td>£${discountedLineTotal(item).toFixed(2)}</td>
             </tr>
           `).join("")}
         </table>
         <div class="totals-section">
           <div class="totals-column">
-            <div class="totals-row"><span>Subtotal:</span><span>£${(inv.subtotal || 0).toFixed(2)}</span></div>
+            ${disc.amount > 0 ? `<div class="totals-row"><span>Subtotal:</span><span>£${disc.before.toFixed(2)}</span></div>
+            <div class="totals-row" style="color:#b91c1c;"><span>Discount${disc.pct > 0 ? ` (${disc.pct}%)` : ""}:</span><span>−£${disc.amount.toFixed(2)}</span></div>
+            <div class="totals-row"><span>Net:</span><span>£${(inv.subtotal || 0).toFixed(2)}</span></div>` : `<div class="totals-row"><span>Subtotal:</span><span>£${(inv.subtotal || 0).toFixed(2)}</span></div>`}
             ${withVat ? `<div class="totals-row"><span>VAT:</span><span>£${(inv.vat_amount || 0).toFixed(2)}</span></div>` : ""}
             <div class="totals-row total-amt"><span>Total:</span><span>£${(inv.total || 0).toFixed(2)}</span></div>
             ${inv.amount_paid ? `<div class="totals-row"><span>Paid:</span><span>£${inv.amount_paid.toFixed(2)}</span></div>
